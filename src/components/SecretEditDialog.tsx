@@ -18,6 +18,7 @@ import type { HouseholdMember } from '../api/householdApi';
 import { useAuth } from '../auth/AuthContext';
 import { encryptAndPushConfig } from '../services/configPushService';
 import { memberDisplayName } from '../utils/userSecret';
+import KeyboardSafeView from './KeyboardSafeView';
 
 export interface SecretEditDialogProps {
   visible: boolean;
@@ -275,6 +276,8 @@ const SecretEditDialog: React.FC<SecretEditDialogProps> = ({
         onDismiss={onDismiss}
         contentContainerStyle={[styles.sheet, { backgroundColor: theme.colors.surface }]}
       >
+        {/* Bottom sheet: neither platform moves it for the keyboard, so pad it up on both. */}
+        <KeyboardSafeView iosBehavior="padding" style={styles.keyboard}>
         <View style={[styles.grabber, { backgroundColor: theme.colors.outlineVariant }]} />
         <Text variant="titleMedium" style={styles.title}>{title ?? secretKey}</Text>
         {!!description && (
@@ -309,6 +312,7 @@ const SecretEditDialog: React.FC<SecretEditDialogProps> = ({
             Save
           </Button>
         </View>
+        </KeyboardSafeView>
       </Modal>
     </Portal>
   );
@@ -316,6 +320,7 @@ const SecretEditDialog: React.FC<SecretEditDialogProps> = ({
 
 const styles = StyleSheet.create({
   sheet: { marginTop: 'auto', padding: 16, paddingBottom: 28, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
+  keyboard: { flex: 0 },
   grabber: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12 },
   title: { fontWeight: '600', marginBottom: 4 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
