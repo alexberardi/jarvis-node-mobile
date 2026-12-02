@@ -28,6 +28,9 @@ const DOMAIN_ICONS: Record<string, string> = {
   script: 'script-outline',
   media_player: 'speaker',
   kettle: 'kettle',
+  washer: 'washing-machine',
+  dryer: 'tumble-dryer',
+  dishwasher: 'dishwasher',
 };
 
 const ExternalDeviceDetailScreen = ({ navigation, route }: Props) => {
