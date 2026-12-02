@@ -61,7 +61,7 @@ export const startCameraWebRTC = async (
   householdId: string,
   deviceId: string,
   offer: string,
-): Promise<{ answer: string; session: string }> => {
+): Promise<{ answer: string; session: string; speaker: boolean }> => {
   const cc = getCommandCenterUrl();
   const res = await apiClient.post<string>(
     `${cc}/api/v0/households/${encodeURIComponent(householdId)}/cameras/${encodeURIComponent(deviceId)}/webrtc`,
@@ -79,7 +79,24 @@ export const startCameraWebRTC = async (
   if (!location.startsWith('/api/v0/cameras/webrtc/')) {
     throw new Error('The server did not return a live view session.');
   }
-  return { answer: res.data, session: `${cc}${location}` };
+  // The app offers listen-only, so the answer can't say whether talking is possible; cc says so here.
+  const speaker = String(res.headers['jarvis-camera-speaker'] ?? '') === '1';
+  return { answer: res.data, session: `${cc}${location}`, speaker };
+};
+
+/**
+ * renegotiateCameraWebRTC sends a new offer on a live view session and returns the answer: the
+ * app adds its talk channel only while Talk is held (jarvis-server camera-webrtc W6).
+ */
+export const renegotiateCameraWebRTC = async (session: string, offer: string): Promise<string> => {
+  const res = await apiClient.put<string>(session, offer, {
+    headers: { 'Content-Type': 'application/sdp' },
+    responseType: 'text',
+    transformResponse: (d: string, h) =>
+      String(h?.['content-type'] ?? '').includes('json') ? JSON.parse(d) : d,
+    timeout: 10000,
+  });
+  return res.data;
 };
 
 export const stopCameraWebRTC = async (session: string): Promise<void> => {
