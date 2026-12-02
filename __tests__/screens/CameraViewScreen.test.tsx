@@ -22,6 +22,11 @@ jest.mock('expo-av', () => {
   return { Video: (p: object) => <View testID="hls-video" {...p} />, ResizeMode: { CONTAIN: 'contain' } };
 });
 const mockGetUserMedia = jest.fn();
+const mockInCall = { start: jest.fn(), stop: jest.fn() };
+jest.mock('react-native-incall-manager', () => ({
+  __esModule: true,
+  default: { start: (...a: unknown[]) => mockInCall.start(...a), stop: () => mockInCall.stop() },
+}));
 jest.mock('react-native-webrtc', () => {
   const { View } = require('react-native');
   return {
@@ -160,4 +165,15 @@ it('says talking failed, not the microphone, when the server refuses the talk ch
   await act(async () => { fireEvent(screen.getByText('Hold to talk'), 'pressIn'); });
   expect(screen.getByText(/Couldn't start talking/)).toBeTruthy();
   expect(screen.queryByText('Talking')).toBeNull();
+});
+
+it('plays the camera on the loudspeaker while the live view is open', async () => {
+  const { session } = fakeSession('talk');
+  (openCameraSession as jest.Mock).mockResolvedValue(session);
+  const { unmount } = renderScreen();
+  await act(async () => {});
+  expect(mockInCall.start).toHaveBeenCalledWith({ media: 'video' });
+  expect(mockInCall.stop).not.toHaveBeenCalled();
+  unmount();
+  expect(mockInCall.stop).toHaveBeenCalledTimes(1);
 });

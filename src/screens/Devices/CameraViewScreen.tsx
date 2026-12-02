@@ -3,6 +3,7 @@ import { Video, ResizeMode } from 'expo-av';
 import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Chip, Text, useTheme } from 'react-native-paper';
+import InCallManager from 'react-native-incall-manager';
 import { MediaStreamTrack, RTCView, mediaDevices } from 'react-native-webrtc';
 
 import { startCameraStream, stopCameraStream, getCameraStreamUrl } from '../../api/cameraApi';
@@ -49,6 +50,13 @@ function WebRTCView({ householdId, deviceId, onFallback }: { householdId: string
   const [attempt, setAttempt] = useState(0);
   const fallback = useRef(onFallback);
   fallback.current = onFallback;
+
+  // WebRTC sets the phone up like a call, which plays to the earpiece; a camera plays on the
+  // loudspeaker (headphones and Bluetooth still win), like a video call.
+  useEffect(() => {
+    InCallManager.start({ media: 'video' });
+    return () => InCallManager.stop();
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
