@@ -68,6 +68,14 @@
           "data": [
             {
               "scheme": "com.jarvis.app"
+            },
+            {
+              "scheme": "jarvis",
+              "host": "auth-complete"
+            },
+            {
+              "scheme": "jarvis",
+              "host": "oauth-callback"
             }
           ],
           "category": [
