@@ -36,6 +36,9 @@ const DOMAIN_ICONS: Record<string, string> = {
   cover: 'window-shutter',
   media_player: 'speaker',
   kettle: 'kettle-outline',
+  washer: 'washing-machine',
+  dryer: 'tumble-dryer',
+  dishwasher: 'dishwasher',
 };
 const SWITCHABLE = new Set(['light', 'switch']);
 
