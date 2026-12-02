@@ -148,3 +148,16 @@ it('offers to try again when a live connection is lost', async () => {
   await act(async () => { fireEvent.press(screen.getByText('Try again')); });
   expect(openCameraSession).toHaveBeenCalledTimes(2);
 });
+
+it('says talking failed, not the microphone, when the server refuses the talk channel', async () => {
+  const { session, connect } = fakeSession('talk');
+  session.talk.mockRejectedValueOnce(new Error('Session not found'));
+  (openCameraSession as jest.Mock).mockResolvedValue(session);
+  mockGetUserMedia.mockResolvedValue({ getAudioTracks: () => [{ stop: jest.fn() }] });
+  renderScreen();
+  await act(async () => {});
+  connect();
+  await act(async () => { fireEvent(screen.getByText('Hold to talk'), 'pressIn'); });
+  expect(screen.getByText(/Couldn't start talking/)).toBeTruthy();
+  expect(screen.queryByText('Talking')).toBeNull();
+});

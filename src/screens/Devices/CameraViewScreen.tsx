@@ -144,12 +144,18 @@ function Controls({ session }: { session: CameraSession }) {
         const stream = await mediaDevices.getUserMedia({ audio: true, video: false });
         mic.current = stream.getAudioTracks()[0];
       }
-      if (!held.current) return; // let go while the phone asked for the microphone
+    } catch {
+      held.current = false;
+      setMicError("Jarvis can't use the microphone. Allow it in Settings, then hold to talk again.");
+      return;
+    }
+    if (!held.current) return; // let go while the phone asked for the microphone
+    try {
       await session.talk(mic.current);
       if (held.current) setTalking(true);
     } catch {
       held.current = false;
-      setMicError("Jarvis can't use the microphone. Allow it in Settings, then hold to talk again.");
+      setMicError("Couldn't start talking to the camera. Hold to talk again.");
     }
   };
   const stop = () => {
