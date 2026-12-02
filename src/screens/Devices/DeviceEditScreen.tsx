@@ -197,7 +197,7 @@ const DeviceEditScreen = ({ navigation, route }: Props) => {
       </Appbar.Header>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {device.is_controllable && (
+        {(device.is_controllable || device.domain === 'camera') && ( // a camera has no actions but can be watched
           <>
             <DeviceControlPanel
               householdId={householdId}

@@ -276,4 +276,18 @@ describe('DeviceEditScreen', () => {
     // Controls come first, with no section heading above them.
     expect(getByTestId('device-control-panel')).toBeTruthy();
   });
+
+  it('shows the control panel (View live) for a camera, which takes no actions', () => {
+    mockDevicesData = [{ ...mockDevice, domain: 'camera', is_controllable: false }];
+
+    const { getByTestId } = render(
+      <DeviceEditScreen
+        navigation={mockNavigation}
+        route={makeRoute({ deviceId: 'dev-1', householdId: 'hh-1' })}
+      />,
+      { wrapper },
+    );
+
+    expect(getByTestId('device-control-panel')).toBeTruthy();
+  });
 });

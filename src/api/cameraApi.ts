@@ -52,3 +52,36 @@ export const stopCameraStream = async (
 export const getCameraStreamUrl = (streamName: string, path: string): string => {
   return `${getCommandCenterUrl()}/api/v0/cameras/stream/${streamName}/${path}`;
 };
+
+/**
+ * startCameraWebRTC posts a WebRTC offer (WHEP, RFC 9725; jarvis-server docs/cc/camera-webrtc.md
+ * D2) and returns cc's answer and the session's URL, for stopCameraWebRTC.
+ */
+export const startCameraWebRTC = async (
+  householdId: string,
+  deviceId: string,
+  offer: string,
+): Promise<{ answer: string; session: string }> => {
+  const cc = getCommandCenterUrl();
+  const res = await apiClient.post<string>(
+    `${cc}/api/v0/households/${encodeURIComponent(householdId)}/cameras/${encodeURIComponent(deviceId)}/webrtc`,
+    offer,
+    {
+      headers: { 'Content-Type': 'application/sdp' },
+      responseType: 'text',
+      // The answer is SDP text; an error is cc's JSON {detail}.
+      transformResponse: (d: string, h) =>
+        String(h?.['content-type'] ?? '').includes('json') ? JSON.parse(d) : d,
+      timeout: 30000, // a package camera asks its node for the stream first
+    },
+  );
+  const location = String(res.headers.location ?? '');
+  if (!location.startsWith('/api/v0/cameras/webrtc/')) {
+    throw new Error('The server did not return a live view session.');
+  }
+  return { answer: res.data, session: `${cc}${location}` };
+};
+
+export const stopCameraWebRTC = async (session: string): Promise<void> => {
+  await apiClient.delete(session);
+};
