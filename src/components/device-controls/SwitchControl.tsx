@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
-import { Button, Switch, Text } from 'react-native-paper';
+import { Button, Chip, Switch, Text } from 'react-native-paper';
 
 import { controlDevice } from '../../api/smartHomeApi';
 import type { DeviceState } from '../../types/SmartHome';
@@ -26,12 +26,17 @@ const SwitchControl: React.FC<Props> = ({
   // A state that can't be read, or is neither on nor off (e.g. 'unknown'), is
   // indeterminate: show it as such, not as Off, and let the user pick the action.
   const isKnown = isOn || (s.state as string) === 'off';
+  // A device that lists modes (a fan's speeds) gets a chip per mode; the selected one is `mode`.
+  const modes = Array.isArray(s.modes) ? (s.modes as unknown[]).map(String) : [];
+  const mode = typeof s.mode === 'string' ? s.mode : null;
 
   const sendAction = useCallback(
-    async (action: string) => {
+    async (action: string, data?: Record<string, unknown>) => {
       setLoading(true);
       try {
-        const result = await controlDevice(householdId, deviceId, action);
+        const result = data
+          ? await controlDevice(householdId, deviceId, action, data)
+          : await controlDevice(householdId, deviceId, action);
         if (result.success) {
           onStateChange();
         } else {
@@ -88,6 +93,21 @@ const SwitchControl: React.FC<Props> = ({
           disabled={loading}
         />
       </View>
+      {modes.length > 0 && (
+        <View style={styles.modeRow}>
+          {modes.map((m) => (
+            <Chip
+              key={m}
+              testID={`switch-mode-${m}`}
+              selected={isOn && mode === m}
+              onPress={() => sendAction('set_mode', { mode: m })}
+              disabled={loading}
+            >
+              {m.charAt(0).toUpperCase() + m.slice(1).replace(/_/g, ' ')}
+            </Chip>
+          ))}
+        </View>
+      )}
     </View>
   );
 };
@@ -106,6 +126,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   rowButton: { flex: 1 },
+  modeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingTop: 4 },
 });
 
 export default SwitchControl;

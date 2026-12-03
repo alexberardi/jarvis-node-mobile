@@ -152,4 +152,31 @@ describe('SwitchControl', () => {
     fireEvent.press(getByTestId('switch-power-on'));
     await waitFor(() => expect(mockedControl).toHaveBeenCalledWith('hh-1', 'dev-1', 'turn_on'));
   });
+
+  it('shows a chip per mode and sends set_mode with the one tapped', async () => {
+    const state = makeState({
+      domain: 'fan',
+      state: { state: 'on', mode: 'medium', modes: ['low', 'medium', 'high'] },
+    });
+    const onStateChange = jest.fn();
+    const { getByText, queryByText } = render(
+      <SwitchControl householdId="hh-1" deviceId="dev-1" state={state} onStateChange={onStateChange} />,
+      { wrapper },
+    );
+    expect(getByText('Low')).toBeTruthy();
+    expect(getByText('Medium')).toBeTruthy();
+    expect(queryByText('Smart')).toBeNull();
+    fireEvent.press(getByText('High'));
+    await waitFor(() => expect(onStateChange).toHaveBeenCalled());
+    expect(mockedControl).toHaveBeenCalledWith('hh-1', 'dev-1', 'set_mode', { mode: 'high' });
+  });
+
+  it('shows no mode chips for a plain switch', () => {
+    const state = makeState({ state: { state: 'on' } });
+    const { queryByText } = render(
+      <SwitchControl householdId="hh-1" deviceId="dev-1" state={state} onStateChange={jest.fn()} />,
+      { wrapper },
+    );
+    expect(queryByText('Low')).toBeNull();
+  });
 });
