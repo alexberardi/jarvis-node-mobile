@@ -99,6 +99,30 @@ export const renegotiateCameraWebRTC = async (session: string, offer: string): P
   return res.data;
 };
 
+export interface CameraICEServer {
+  urls: string[];
+  username?: string;
+  credential?: string;
+}
+
+/**
+ * getCameraICEServers is the household's TURN server for the phone's own peer, with a login of its
+ * own (jarvis-server camera-webrtc W8): without it, away from home, the TURN server drops the
+ * phone's packets. None when the household has none or the server can't say (an older server):
+ * on the home network the view works without.
+ */
+export const getCameraICEServers = async (householdId: string): Promise<CameraICEServer[]> => {
+  try {
+    const res = await apiClient.get<{ ice_servers?: CameraICEServer[] }>(
+      `${getCommandCenterUrl()}/api/v0/households/${encodeURIComponent(householdId)}/cameras/ice-servers`,
+      { timeout: 10000 },
+    );
+    return res.data.ice_servers ?? [];
+  } catch {
+    return [];
+  }
+};
+
 export const stopCameraWebRTC = async (session: string): Promise<void> => {
   await apiClient.delete(session);
 };

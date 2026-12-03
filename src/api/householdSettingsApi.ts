@@ -85,7 +85,26 @@ export interface HouseholdSettings {
   'phone.twilio_auth_token': string | null;
   /** The Twilio number calls are placed from, E.164 (`+15551234567`); not secret. */
   'phone.twilio_from_number': string | null;
+  /**
+   * The household's TURN server for live camera view away from home (jarvis-server
+   * camera-webrtc D3, W8): a turn:/turns: URL, not secret. With the shared secret (TURN REST,
+   * coturn's static-auth-secret) every live view gets its own login that expires; the username
+   * and password are for TURN servers without one. The secret and password read back as
+   * `"********"` once set, `null` when not. ABSENT on servers without the setting.
+   */
+  'cameras.turn_url'?: string | null;
+  'cameras.turn_secret'?: string | null;
+  'cameras.turn_username'?: string | null;
+  'cameras.turn_credential'?: string | null;
 }
+
+/** The TURN keys, cleared together by Remove. */
+export const TURN_KEYS = [
+  'cameras.turn_url',
+  'cameras.turn_secret',
+  'cameras.turn_username',
+  'cameras.turn_credential',
+] as const;
 
 /** The three Twilio keys, which only work as a set (one account). */
 export const TWILIO_KEYS = [

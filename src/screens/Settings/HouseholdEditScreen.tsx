@@ -33,6 +33,7 @@ import TwilioSettingsCard, {
   twilioStateFromSettings,
   type TwilioState,
 } from '../../components/TwilioSettingsCard';
+import CameraTurnCard, { type TurnState, turnStateFromSettings } from '../../components/CameraTurnCard';
 import { useAuth } from '../../auth/AuthContext';
 import type { HouseholdSection, RootStackParamList } from '../../navigation/types';
 import {
@@ -149,6 +150,8 @@ const HouseholdEditScreen = ({ navigation, route }: Props) => {
 
   // The household's own Twilio account (write-only: only whether it is set).
   const [twilio, setTwilio] = useState<TwilioState>({ sidSet: false, tokenSet: false, fromNumber: null });
+  // undefined: a server without the TURN setting, so the card stays hidden.
+  const [turn, setTurn] = useState<TurnState | undefined>(undefined);
 
   // Home presence (device-local geofence — the precise coordinate never leaves
   // this phone; only home/away is ever reported). Opt-in: `enabled` defaults to
@@ -247,6 +250,7 @@ const HouseholdEditScreen = ({ navigation, route }: Props) => {
       setPersona(voice);
       setSavedPersona(voice);
       setTwilio(twilioStateFromSettings(settings));
+      setTurn('cameras.turn_url' in settings ? turnStateFromSettings(settings) : undefined);
     } catch (error) {
       console.error('[HouseholdEditScreen] Failed to load household settings', error);
     } finally {
@@ -1171,6 +1175,11 @@ const HouseholdEditScreen = ({ navigation, route }: Props) => {
           onChanged={loadHouseholdSettings}
         />
         </>
+        )}
+
+        {show('home') && isAdmin && turn && (
+          <CameraTurnCard householdId={householdId} state={turn} loading={webSearchLoading}
+            onChanged={loadHouseholdSettings} />
         )}
 
         {show('calls') && (
