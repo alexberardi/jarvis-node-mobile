@@ -41,7 +41,10 @@ const CameraViewScreen = ({ navigation, route }: Props) => {
   );
 };
 
-type Phase = { kind: 'connecting' } | { kind: 'live' } | { kind: 'lost' };
+type Phase = { kind: 'connecting' } | { kind: 'live' } | { kind: 'failed'; message: string };
+
+const LOST = 'The connection to the camera was lost.';
+const UNREACHABLE = "Couldn't reach Jarvis. Check your connection and try again.";
 
 function WebRTCView({ householdId, deviceId, onFallback }: { householdId: string; deviceId: string; onFallback: () => void }) {
   const theme = useTheme();
@@ -80,7 +83,7 @@ function WebRTCView({ householdId, deviceId, onFallback }: { householdId: string
             clearTimeout(timer);
             setPhase({ kind: 'live' });
           } else if (state === 'failed') {
-            if (live) setPhase({ kind: 'lost' });
+            if (live) setPhase({ kind: 'failed', message: LOST });
             else giveUp();
           }
         };
@@ -88,7 +91,13 @@ function WebRTCView({ householdId, deviceId, onFallback }: { householdId: string
         timer = setTimeout(() => { if (!live) giveUp(); }, CONNECT_LIMIT_MS);
         onState();
       })
-      .catch(() => giveUp()); // cc refused or isn't reachable over WebRTC: HLS says why if it fails too
+      .catch((err) => {
+        const status: number | undefined = err?.response?.status;
+        // cc answered, so the camera itself failed (off, unreachable) and HLS would fail the same
+        // way, only slower; 404/405 is a server without WebRTC, no answer may be a WebRTC-only block.
+        if (!status || status === 404 || status === 405) return giveUp();
+        if (!cancelled) setPhase({ kind: 'failed', message: err.response.data?.detail ?? "Couldn't open the camera." });
+      });
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -113,10 +122,11 @@ function WebRTCView({ householdId, deviceId, onFallback }: { householdId: string
         )}
         {phase.kind === 'live' && <LiveChip />}
       </View>
-      {phase.kind === 'lost' && (
+      {phase.kind === 'failed' && (
         <View style={styles.centered}>
-          <Text variant="bodyLarge" style={{ color: theme.colors.error, textAlign: 'center', marginBottom: 16 }}>
-            The connection to the camera was lost.
+          <Text variant="bodyLarge" accessibilityRole="alert"
+            style={{ color: theme.colors.error, textAlign: 'center', marginBottom: 16 }}>
+            {phase.message}
           </Text>
           <Button mode="contained" onPress={() => setAttempt((n) => n + 1)}>Try again</Button>
         </View>
@@ -219,7 +229,7 @@ function HlsView({ householdId, deviceId }: { householdId: string; deviceId: str
         setPhase('streaming');
       })
       .catch((err) => {
-        setError(err?.response?.data?.detail ?? err.message ?? 'Failed to start stream');
+        setError(err?.response?.data?.detail ?? (err?.response ? "Couldn't open the camera." : UNREACHABLE));
         setPhase('error');
       });
   }, [phase, householdId, deviceId]);
