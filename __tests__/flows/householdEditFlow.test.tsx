@@ -410,6 +410,23 @@ describe('Household edit — flow integration (rename, roles, members, invites, 
 
   // AD6: the household's own Twilio account. The GET masks the SID and token;
   // the screen shows only whether they are set, and only an admin may edit.
+  it('shows the TURN card to an admin on a server that has the setting, never the secret', async () => {
+    (getHouseholdSettings as jest.Mock).mockResolvedValueOnce({
+      'web_search.enabled': false, 'household.location': '', 'persona.household_prompt': '',
+      'cameras.turn_url': 'turn:t.example.com:3478', 'cameras.turn_secret': '********',
+      'cameras.turn_username': null, 'cameras.turn_credential': null,
+    });
+    const utils = renderScreen();
+    expect((await utils.findByTestId('turn-status')).props.children).toMatch(/^Set up: turn:t.example.com:3478/);
+    expect(utils.queryByText(/\*\*\*\*/)).toBeNull();
+  });
+
+  it('hides the TURN card on a server without the setting', async () => {
+    const utils = renderScreen();
+    await utils.findByTestId('twilio-edit');
+    expect(utils.queryByTestId('turn-card')).toBeNull();
+  });
+
   it('shows the household Twilio account as set without revealing secrets', async () => {
     (getHouseholdSettings as jest.Mock).mockResolvedValueOnce({
       'web_search.enabled': false,

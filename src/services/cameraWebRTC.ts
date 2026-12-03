@@ -1,6 +1,6 @@
 import { MediaStream, MediaStreamTrack, RTCPeerConnection } from 'react-native-webrtc';
 
-import { renegotiateCameraWebRTC, startCameraWebRTC, stopCameraWebRTC } from '../api/cameraApi';
+import { getCameraICEServers, renegotiateCameraWebRTC, startCameraWebRTC, stopCameraWebRTC } from '../api/cameraApi';
 
 // shortcut: react-native-webrtc 124's typings import 'event-target-shim/index', which that
 // package's exports map hides from TypeScript's bundler resolution, so its EventTarget methods
@@ -45,7 +45,9 @@ export async function openCameraSession(
   deviceId: string,
   isCancelled: () => boolean,
 ): Promise<CameraSession> {
-  const pc = new RTCPeerConnection();
+  const iceServers = await getCameraICEServers(householdId);
+  if (isCancelled()) throw new Error('cancelled');
+  const pc = new RTCPeerConnection({ iceServers });
   const stream = new MediaStream();
   let session: string | null = null;
   let closed = false;

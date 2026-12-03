@@ -1,7 +1,9 @@
-import { renegotiateCameraWebRTC, startCameraWebRTC, stopCameraWebRTC } from '../../src/api/cameraApi';
+import { RTCPeerConnection } from 'react-native-webrtc';
+
+import { getCameraICEServers, renegotiateCameraWebRTC, startCameraWebRTC, stopCameraWebRTC } from '../../src/api/cameraApi';
 import { openCameraSession } from '../../src/services/cameraWebRTC';
 
-jest.mock('../../src/api/cameraApi', () => ({ startCameraWebRTC: jest.fn(), stopCameraWebRTC: jest.fn(), renegotiateCameraWebRTC: jest.fn() }));
+jest.mock('../../src/api/cameraApi', () => ({ getCameraICEServers: jest.fn(), startCameraWebRTC: jest.fn(), stopCameraWebRTC: jest.fn(), renegotiateCameraWebRTC: jest.fn() }));
 
 /** A fake peer: gathering completes when the test says so; the answer settles the audio direction. */
 class MockPC {
@@ -56,7 +58,20 @@ beforeEach(() => {
   jest.clearAllMocks();
   MockPC.answeredAudio = 'recvonly';
   (stopCameraWebRTC as jest.Mock).mockResolvedValue(undefined);
+  (getCameraICEServers as jest.Mock).mockResolvedValue([]);
   (renegotiateCameraWebRTC as jest.Mock).mockImplementation(async (_s: string, offer: string) => `answer-to-${offer}`);
+});
+
+it("gives the peer the household's TURN server before it offers", async () => {
+  const turn = { urls: ['turn:turn.example.com:3478'], username: '1767225600:user2', credential: 'c' };
+  (getCameraICEServers as jest.Mock).mockResolvedValue([turn]);
+  (startCameraWebRTC as jest.Mock).mockResolvedValue(answered);
+  const opening = openCameraSession('hh', 'cam', () => false);
+  await tick();
+  expect(getCameraICEServers).toHaveBeenCalledWith('hh');
+  expect(RTCPeerConnection).toHaveBeenCalledWith({ iceServers: [turn] });
+  MockPC.last.gather();
+  await opening;
 });
 
 it('posts a listen-only offer once ICE gathering is complete and applies the answer', async () => {
