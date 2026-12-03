@@ -48,6 +48,23 @@ export const listNodes = async (householdId?: string): Promise<NodeInfo[]> => {
   return res.data;
 };
 
+/**
+ * Moves a node to a room and/or renames it (jarvisd 2026-12: PATCH /api/v0/nodes/{id}, any
+ * member of its household). A room matching one of the household's rooms is linked to it; it is
+ * where Jarvis thinks you are when you talk to that node.
+ */
+export const updateNode = async (
+  nodeId: string,
+  body: { room?: string; name?: string },
+): Promise<NodeInfo> => {
+  const res = await apiClient.patch<NodeInfo>(
+    `${getCommandCenterUrl()}/api/v0/nodes/${encodeURIComponent(nodeId)}`,
+    body,
+    { timeout: 10000 },
+  );
+  return res.data;
+};
+
 export const getNode = async (nodeId: string): Promise<NodeInfo> => {
   const res = await apiClient.get<NodeInfo>(
     `${getCommandCenterUrl()}/api/v0/admin/nodes/${nodeId}`,

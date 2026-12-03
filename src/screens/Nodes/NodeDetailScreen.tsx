@@ -41,6 +41,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { useSpeaksAs } from '../../hooks/useSpeaksAs';
 import { speaksAsLabel, type SpeaksAs } from '../../utils/speaksAs';
 import KeyboardSafeView from '../../components/KeyboardSafeView';
+import NodePlacementDialog from '../../components/NodePlacementDialog';
 
 type Nav = NativeStackNavigationProp<NodesStackParamList>;
 type Route = RouteProp<NodesStackParamList, 'NodeDetail'>;
@@ -218,6 +219,11 @@ export const OverviewTab = ({
         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2 }}>
           Last seen {formatLastSeen(node.last_seen, node.online)}
         </Text>
+        {node.room ? (
+          <Text testID="node-room" variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2 }}>
+            Room: {node.room}
+          </Text>
+        ) : null}
         {speaksAsText && (
           <View style={[styles.statusRow, { marginTop: 8 }]}>
             <Icon
@@ -649,6 +655,8 @@ const NodeDetailScreen = () => {
     }, [nodeId]),
   );
 
+  const [placing, setPlacing] = useState(false);
+
   const loadNode = useCallback(async () => {
     try {
       setError(null);
@@ -780,6 +788,12 @@ const NodeDetailScreen = () => {
         <Text variant="headlineSmall" style={{ fontWeight: 'bold', flex: 1 }}>
           {nodeDisplayName(node, desktop ? 'This computer' : 'Node')}
         </Text>
+        <IconButton
+          testID="node-placement-button"
+          icon="pencil-outline"
+          accessibilityLabel={desktop ? 'Rename or move' : 'Move to a room'}
+          onPress={() => setPlacing(true)}
+        />
       </View>
 
       <ScrollView
@@ -815,6 +829,16 @@ const NodeDetailScreen = () => {
           </ScrollView>
         </Modal>
       </Portal>
+      <NodePlacementDialog
+        node={node}
+        visible={placing}
+        showName={desktop}
+        onDismiss={() => setPlacing(false)}
+        onSaved={(n) => {
+          setPlacing(false);
+          setNode(n);
+        }}
+      />
     </KeyboardSafeView>
   );
 };
