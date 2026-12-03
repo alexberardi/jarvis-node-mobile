@@ -56,11 +56,14 @@ export const approvePairing = async (args: {
   code: string;
   householdId: string;
   room: string;
+  /** The computer's name in Jarvis; blank keeps the name it asked with. */
+  name?: string;
 }): Promise<ApproveResult> => {
   const res = await apiClient.post<ApproveResult>(`${base()}/approve`, {
     code: args.code,
     household_id: args.householdId,
     room: args.room.trim() || DEFAULT_PAIRING_ROOM,
+    ...(args.name?.trim() ? { name: args.name.trim() } : {}),
   });
   return res.data;
 };

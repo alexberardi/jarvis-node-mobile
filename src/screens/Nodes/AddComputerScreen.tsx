@@ -24,6 +24,7 @@ import {
 } from '../../api/pairingApi';
 import { useAuth } from '../../auth/AuthContext';
 import KeyboardSafeView from '../../components/KeyboardSafeView';
+import RoomPicker from '../../components/RoomPicker';
 
 /**
  * "Add a computer": how to get the Jarvis Automation agent, and approving it. The agent on a
@@ -53,6 +54,7 @@ const ApproveForm = ({
   const [code, setCode] = useState('');
   const [householdId, setHouseholdId] = useState(initial);
   const [room, setRoom] = useState(DEFAULT_PAIRING_ROOM);
+  const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
@@ -75,7 +77,10 @@ const ApproveForm = ({
     setError(null);
     try {
       await action();
-      if (mounted.current) setCode('');
+      if (mounted.current) {
+        setCode('');
+        setName('');
+      }
       onDone({ kind: 'ok', text: ok });
     } catch (err) {
       if (mounted.current) setError(pairingErrorMessage(err, fallback));
@@ -131,15 +136,17 @@ const ApproveForm = ({
         </Text>
       )}
 
+      <RoomPicker testID="pairing-room" householdId={householdId} value={room} onChange={setRoom} disabled={busy} />
       <TextInput
-        testID="pairing-room"
+        testID="pairing-name"
         mode="outlined"
         dense
-        label="Room"
-        value={room}
-        onChangeText={setRoom}
+        label="Name (optional)"
+        placeholder="The computer's own name"
+        value={name}
+        onChangeText={setName}
+        maxLength={64}
         disabled={busy}
-        autoCapitalize="none"
         style={{ marginBottom: 12 }}
       />
 
@@ -165,7 +172,7 @@ const ApproveForm = ({
           loading={busy}
           onPress={() =>
             run(
-              () => approvePairing({ code: typed, householdId, room }),
+              () => approvePairing({ code: typed, householdId, room, name }),
               `Approved. The computer asks to confirm ${householdName} before it joins, then shows up in your nodes.`,
               'Could not approve the computer',
             )

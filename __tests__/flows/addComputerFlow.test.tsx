@@ -90,7 +90,7 @@ describe('Add a computer — flow integration', () => {
     fireEvent.press(getByTestId('pairing-approve'));
 
     await waitFor(() =>
-      expect(approvePairing).toHaveBeenCalledWith({ code: 'ABCD-EFGH', householdId: 'hh-1', room: 'office' }),
+      expect(approvePairing).toHaveBeenCalledWith({ code: 'ABCD-EFGH', householdId: 'hh-1', room: 'office', name: '' }),
     );
     expect(await findByText(/Approved\. The computer asks to confirm Home before it joins/)).toBeTruthy();
     expect(getByTestId('pairing-code-input').props.value).toBe('');
