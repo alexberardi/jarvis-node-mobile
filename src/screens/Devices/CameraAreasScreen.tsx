@@ -273,7 +273,8 @@ const CameraAreasScreen = ({ navigation, route }: Props) => {
             title={kindLabel(a.kind)}
             description={`${a.points.length} corners`}
             onPress={() => { setSelected(i); setPoint(-1); setPlacing(false); }}
-            style={i === selected ? { backgroundColor: theme.colors.secondaryContainer } : undefined}
+            // a dropped style doesn't clear the background on Android, so unselected is transparent
+            style={{ backgroundColor: i === selected ? theme.colors.secondaryContainer : 'transparent' }}
             left={(p) => <List.Icon {...p} icon="vector-polygon" color={colorOf(a.kind)} />}
             right={() => isAdmin
               ? <IconButton icon="delete-outline" accessibilityLabel={`Delete ${kindLabel(a.kind)}`}
@@ -343,7 +344,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: 16, paddingBottom: 48 },
   picture: { width: '100%', aspectRatio: 4 / 3, backgroundColor: '#000', borderRadius: 8, overflow: 'hidden' },
-  placeholder: { backgroundColor: '#374151', justifyContent: 'flex-end', alignItems: 'center', padding: 8 },
+  placeholder: { backgroundColor: '#374151', justifyContent: 'flex-start', alignItems: 'center', padding: 8 },
   placeholderText: { color: '#d1d5db' },
   gap: { marginTop: 12 },
   row: { flexDirection: 'row', gap: 8, marginTop: 4, flexWrap: 'wrap' },
