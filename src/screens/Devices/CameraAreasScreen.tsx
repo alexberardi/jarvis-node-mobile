@@ -267,20 +267,21 @@ const CameraAreasScreen = ({ navigation, route }: Props) => {
           </Text>
         )}
         {areas.map((a, i) => (
-          <List.Item
-            key={a.id}
-            testID={`areas-item-${a.id}`}
-            title={kindLabel(a.kind)}
-            description={`${a.points.length} corners`}
-            onPress={() => { setSelected(i); setPoint(-1); setPlacing(false); }}
-            // a dropped style doesn't clear the background on Android, so unselected is transparent
-            style={{ backgroundColor: i === selected ? theme.colors.secondaryContainer : 'transparent' }}
-            left={(p) => <List.Icon {...p} icon="vector-polygon" color={colorOf(a.kind)} />}
-            right={() => isAdmin
-              ? <IconButton icon="delete-outline" accessibilityLabel={`Delete ${kindLabel(a.kind)}`}
-                  onPress={() => deleteArea(i)} testID={`areas-delete-${a.id}`} />
-              : null}
-          />
+          // The highlight sits on a plain View: List.Item's own background stays painted on Android once set.
+          <View key={a.id} style={{ backgroundColor: i === selected ? theme.colors.secondaryContainer : 'transparent' }}>
+            <List.Item
+              testID={`areas-item-${a.id}`}
+              accessibilityState={{ selected: i === selected }}
+              title={kindLabel(a.kind)}
+              description={`${a.points.length} corners`}
+              onPress={() => { setSelected(i); setPoint(-1); setPlacing(false); }}
+              left={(p) => <List.Icon {...p} icon="vector-polygon" color={colorOf(a.kind)} />}
+              right={() => isAdmin
+                ? <IconButton icon="delete-outline" accessibilityLabel={`Delete ${kindLabel(a.kind)}`}
+                    onPress={() => deleteArea(i)} testID={`areas-delete-${a.id}`} />
+                : null}
+            />
+          </View>
         ))}
 
         {isAdmin && problem && dirty && <HelperText type="info" visible>{problem}</HelperText>}
