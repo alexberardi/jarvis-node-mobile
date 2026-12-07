@@ -16,7 +16,7 @@ jest.mock('../../src/api/cameraApi', () => ({
   stopCameraStream: jest.fn(() => Promise.resolve()),
   getCameraStreamUrl: (name: string, path: string) => `http://cc/stream/${name}/${path}`,
 }));
-jest.mock('../../src/auth/AuthContext', () => ({ useAuth: () => ({ state: { accessToken: 't' } }) }));
+jest.mock('../../src/auth/AuthContext', () => ({ useAuth: () => ({ state: { accessToken: 't', households: [{ id: 'h1', role: 'member' }] } }) }));
 jest.mock('expo-av', () => {
   const { View } = require('react-native');
   return { Video: (p: object) => <View testID="hls-video" {...p} />, ResizeMode: { CONTAIN: 'contain' } };

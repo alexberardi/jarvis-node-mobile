@@ -8,6 +8,7 @@ import { MediaStreamTrack, RTCView, mediaDevices } from 'react-native-webrtc';
 
 import { startCameraStream, stopCameraStream, getCameraStreamUrl } from '../../api/cameraApi';
 import { useAuth } from '../../auth/AuthContext';
+import CameraWatchDialog from '../../components/CameraWatchDialog';
 import type { DevicesStackParamList } from '../../navigation/types';
 import { events, openCameraSession, type CameraSession } from '../../services/cameraWebRTC';
 
@@ -25,18 +26,23 @@ const CameraViewScreen = ({ navigation, route }: Props) => {
   const { deviceId, householdId, deviceName } = route.params;
   const theme = useTheme();
   const [mode, setMode] = useState<'webrtc' | 'hls'>('webrtc');
+  const [watch, setWatch] = useState(false);
+  const { state: auth } = useAuth();
+  const isAdmin = auth.households.find((h) => h.id === householdId)?.role === 'admin';
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
         <Appbar.Content title={deviceName} />
+        {isAdmin && <Appbar.Action icon="tune-variant" accessibilityLabel="What Jarvis watches for" onPress={() => setWatch(true)} testID="camera-watch-open" />}
       </Appbar.Header>
       {mode === 'webrtc' ? (
         <WebRTCView householdId={householdId} deviceId={deviceId} onFallback={() => setMode('hls')} />
       ) : (
         <HlsView householdId={householdId} deviceId={deviceId} />
       )}
+      {isAdmin && <CameraWatchDialog visible={watch} householdId={householdId} deviceId={deviceId} onDismiss={() => setWatch(false)} />}
     </View>
   );
 };

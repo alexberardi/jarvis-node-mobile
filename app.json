@@ -21,8 +21,8 @@
         "applinks:docs.jarvisautomation.dev"
       ],
       "infoPlist": {
-        "NSCameraUsageDescription": "Camera access is used to scan QR codes for node pairing and to take photos you send to Jarvis in chat.",
-        "NSPhotoLibraryUsageDescription": "Photo library access lets you choose photos to send to Jarvis in chat.",
+        "NSCameraUsageDescription": "Camera access is used to scan QR codes for node pairing, to take photos you send to Jarvis in chat, and to take photos of your face so your cameras can recognise you.",
+        "NSPhotoLibraryUsageDescription": "Photo library access lets you choose photos to send to Jarvis in chat, and photos of faces for facial recognition.",
         "NSMicrophoneUsageDescription": "Microphone access is required to send voice commands to Jarvis and to talk through your cameras.",
         "NSLocalNetworkUsageDescription": "Jarvis needs local network access to discover your self-hosted server.",
         "NSLocationWhenInUseUsageDescription": "Jarvis uses your location while the app is open to tell whether you're home, so it can respond to your presence. Your precise location stays on this device — only 'home' or 'away' is ever sent.",
@@ -106,14 +106,14 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Camera access is used to scan QR codes for node pairing and to take photos you send to Jarvis in chat."
+          "cameraPermission": "Camera access is used to scan QR codes for node pairing, to take photos you send to Jarvis in chat, and to take photos of your face so your cameras can recognise you."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Photo library access lets you choose photos to send to Jarvis in chat.",
-          "cameraPermission": "Camera access is used to scan QR codes for node pairing and to take photos you send to Jarvis in chat."
+          "photosPermission": "Photo library access lets you choose photos to send to Jarvis in chat, and photos of faces for facial recognition.",
+          "cameraPermission": "Camera access is used to scan QR codes for node pairing, to take photos you send to Jarvis in chat, and to take photos of your face so your cameras can recognise you."
         }
       ],
       [
@@ -125,7 +125,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Photo library access lets you choose photos to send to Jarvis in chat.",
+          "photosPermission": "Photo library access lets you choose photos to send to Jarvis in chat, and photos of faces for facial recognition.",
           "savePhotosPermission": "Jarvis saves pictures and videos from your inbox to your photo library when you tap Save.",
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": []
