@@ -159,7 +159,7 @@ const CameraAreasScreen = ({ navigation, route }: Props) => {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="Areas" subtitle={deviceName} />
+        <Appbar.Content title={`${deviceName} areas`} />
         {isAdmin && (
           <Appbar.Action icon="content-save" accessibilityLabel="Save areas" testID="areas-save"
             disabled={!cfg || !dirty || !!problem || saving} onPress={() => void save()} />
