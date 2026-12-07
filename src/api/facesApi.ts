@@ -118,7 +118,16 @@ export const enrolMe = async (hh: string, uris: string[]): Promise<EnrolResult> 
 export const addGuest = async (hh: string, name: string, uris: string[]): Promise<EnrolResult> =>
   (await apiClient.post<EnrolResult>(`${base(hh)}/guests`, await photoForm(uris, name), upload)).data;
 
-/** problemsOf lists each unusable photo's problem in order ("Photo 2: too blurred"), from a result or a 422. */
+/** The server's reasons a photo couldn't be used (jarvis-server porch_faces.go, faces/quality.go), said plainly. */
+const PROBLEMS: Record<string, string> = {
+  'no face': 'No face found',
+  'more than one face': 'More than one face: use a photo of just this person',
+  'too small': 'Face too small: move closer or crop the photo',
+  'turned away': 'Turned too far: face the camera a bit more',
+  'too blurred': 'Too blurry: hold still in good light',
+};
+
+/** problemsOf lists each unusable photo's problem in order ("Photo 2: Too blurry: …"), from a result or a 422. */
 export function problemsOf(r: unknown): string[] {
   const p =
     (r as EnrolResult)?.problems ??
@@ -126,7 +135,7 @@ export function problemsOf(r: unknown): string[] {
   if (!p) return [];
   return Object.entries(p)
     .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([n, why]) => `Photo ${n}: ${why}`);
+    .map(([n, why]) => `Photo ${n}: ${PROBLEMS[why] ?? why}`);
 }
 
 const porchUrl = (hh: string, device: string) =>

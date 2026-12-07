@@ -51,7 +51,7 @@ import { formatLastSeen } from '../../utils/serverTime';
 const DAYS = [7, 30, 90, 365];
 
 /** The three guided shots for a member's own face. */
-export const SHOTS = ['Look straight at the camera', 'Turn your head slightly left', 'Turn your head slightly right'];
+export const SHOTS = ['Look straight at the camera', 'Turn your head just a little to the left', 'Turn your head just a little to the right'];
 
 /** FacePicture is a guest's or stranger's face crop, loaded with the session's token. */
 export const FacePicture = ({ hh, faceId, size = 48 }: { hh: string; faceId: number; size?: number }) => {
@@ -265,7 +265,7 @@ const FacialRecognitionScreen = () => {
                   <>
                     <Text variant="bodySmall" style={[muted, styles.gap]}>
                       {faces.my_faces === 0
-                        ? 'Three photos of yourself in good light: straight on, then turned slightly left and right. Jarvis keeps only a description of your face, not the photos.'
+                        ? 'Three photos of yourself in good light: straight on, then with your head turned just a little to the left and to the right. Jarvis keeps only a description of your face, not the photos.'
                         : `${faces.my_faces === 1 ? '1 photo' : `${faces.my_faces} photos`} of you. Add more if Jarvis doesn’t recognise you.`}
                     </Text>
                     <View style={styles.chips}>
