@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { Alert } from 'react-native';
 
 import FacialRecognitionScreen, { SHOTS } from '../../src/screens/Household/FacialRecognitionScreen';
 import { PaperWrapper } from '../testUtils';
@@ -11,8 +12,10 @@ import { PaperWrapper } from '../testUtils';
 let mockRole = 'admin';
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ goBack: jest.fn(), navigate: jest.fn() }) }));
 jest.mock('../../src/auth/AuthContext', () => ({
-  useAuth: () => ({ state: { activeHouseholdId: 'h1', households: [{ id: 'h1', name: 'Home', role: mockRole }] } }),
+  useAuth: () => ({ state: { activeHouseholdId: 'h1', accessToken: 'tok', households: [{ id: 'h1', name: 'Home', role: mockRole }] } }),
 }));
+const mockListMembers = jest.fn();
+jest.mock('../../src/api/householdApi', () => ({ listHouseholdMembers: (...a: unknown[]) => mockListMembers(...a) }));
 jest.mock('../../src/api/apiClient', () => ({ __esModule: true, default: {}, getCurrentAccessToken: () => 'tok' }));
 jest.mock('expo-image-picker', () => ({
   CameraType: { front: 'front', back: 'back' },
@@ -27,6 +30,7 @@ const mockApi = {
   listStrangers: jest.fn(),
   enrolMe: jest.fn(),
   claimStranger: jest.fn(),
+  removeAddedFaces: jest.fn(),
 };
 jest.mock('../../src/api/facesApi', () => {
   const actual = jest.requireActual('../../src/api/facesApi');
@@ -37,6 +41,7 @@ jest.mock('../../src/api/facesApi', () => {
     listStrangers: (...a: unknown[]) => mockApi.listStrangers(...a),
     enrolMe: (...a: unknown[]) => mockApi.enrolMe(...a),
     claimStranger: (...a: unknown[]) => mockApi.claimStranger(...a),
+    removeAddedFaces: (...a: unknown[]) => mockApi.removeAddedFaces(...a),
   };
 });
 
@@ -89,6 +94,7 @@ it('a member sees the state but no switches, and can say that’s me', async () 
   expect(queryByTestId('faces-enabled')).toBeNull();
   expect(queryByTestId('faces-add-guest')).toBeNull();
   expect(queryByText('Save as guest')).toBeNull();
+  expect(queryByText('This is…')).toBeNull();
   await act(async () => { fireEvent.press(getByText('That’s me')); });
   expect(mockApi.claimStranger).toHaveBeenCalledWith('h1', 'g1');
 });
@@ -111,4 +117,54 @@ it('a member’s own face is three guided front-camera shots, sent together, wit
   expect((ImagePicker.launchCameraAsync as jest.Mock).mock.calls[0][0]).toMatchObject({ cameraType: 'front' });
   expect(mockApi.enrolMe).toHaveBeenCalledWith('h1', ['file:///1.jpg', 'file:///2.jpg', 'file:///3.jpg']);
   await waitFor(() => expect(getByTestId('faces-problems')).toHaveTextContent(/Photo 3: Turned too far: face the camera a bit more/));
+});
+
+const STRANGER = { id: 'g1', faces: 2, visits: 2, first_seen: '2026-12-05T10:00:00Z', last_seen: '2026-12-06T10:00:00Z', face_id: 7 };
+
+it('an admin saves a stranger to a member with "This is…"', async () => {
+  mockApi.getFaces.mockResolvedValue(ON);
+  mockApi.listStrangers.mockResolvedValue([STRANGER]);
+  mockApi.claimStranger.mockResolvedValue(undefined);
+  mockListMembers.mockResolvedValue([
+    { user_id: 1, username: 'alex', display_name: 'Alex', email: 'a@x.test', role: 'admin' },
+    { user_id: 11, username: 'sam', display_name: null, email: 's@x.test', role: 'member' },
+  ]);
+  const { getByTestId, getByText, queryByTestId } = renderScreen();
+  await flush();
+  await act(async () => { fireEvent.press(getByText('This is…')); });
+  expect(mockListMembers).toHaveBeenCalledWith('h1', 'tok');
+  expect(getByTestId('faces-member-save')).toBeDisabled();
+  fireEvent.press(getByText('sam'));
+  await act(async () => { fireEvent.press(getByTestId('faces-member-save')); });
+  expect(mockApi.claimStranger).toHaveBeenCalledWith('h1', 'g1', 11);
+  await waitFor(() => expect(queryByTestId('faces-member-dialog')).toBeNull());
+});
+
+it('"This is…" shows the server’s error and keeps the picker open', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockApi.getFaces.mockResolvedValue(ON);
+  mockApi.listStrangers.mockResolvedValue([STRANGER]);
+  mockApi.claimStranger.mockRejectedValue({ response: { status: 404, data: { detail: 'Member not found' } } });
+  mockListMembers.mockResolvedValue([{ user_id: 11, username: 'sam', email: 's@x.test', role: 'member' }]);
+  const { getByTestId, getByText } = renderScreen();
+  await flush();
+  await act(async () => { fireEvent.press(getByText('This is…')); });
+  fireEvent.press(getByText('sam'));
+  await act(async () => { fireEvent.press(getByTestId('faces-member-save')); });
+  expect(alert).toHaveBeenCalledWith('Facial recognition', 'Member not found');
+  expect(getByTestId('faces-member-dialog')).toBeTruthy();
+});
+
+it('a member sees faces others added to them and can remove one', async () => {
+  mockRole = 'member';
+  const alert = jest.spyOn(Alert, 'alert');
+  mockApi.getFaces.mockResolvedValue({ ...ON, my_faces: 4, added_faces: [{ id: 'g9', by: 1, by_name: 'Carl', at: '2026-12-07T15:00:00Z', faces: 2 }] });
+  mockApi.removeAddedFaces.mockResolvedValue(undefined);
+  const { getByTestId, getByText } = renderScreen();
+  await flush();
+  expect(getByTestId('faces-added-g9')).toHaveTextContent(/Added from the door by Carl, Dec 7\. Not you\? Remove it\./);
+  fireEvent.press(getByText('Remove'));
+  const buttons = alert.mock.calls.at(-1)![2]!;
+  await act(async () => { buttons.find((b) => b.text === 'Remove')!.onPress!(); });
+  expect(mockApi.removeAddedFaces).toHaveBeenCalledWith('h1', 'g9');
 });

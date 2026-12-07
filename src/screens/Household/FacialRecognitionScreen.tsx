@@ -1,8 +1,8 @@
 /**
  * Facial recognition for the active household (jarvis-server docs/cc/faces.md): the switch
  * (household admins; the first time on needs the D4 warning accepted), People you may know and
- * how long unreviewed faces are kept, the member's own face, the guests and the strangers to
- * review. The server enforces every rule; the screen only hides what the caller's role can't use.
+ * how long unreviewed faces are kept, the member's own face (with the faces others saved to them),
+ * the guests and the strangers to review. The server enforces every rule; the screen only hides what the caller's role can't use.
  */
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -20,6 +20,7 @@ import {
   HelperText,
   Icon,
   Portal,
+  RadioButton,
   Switch,
   Text,
   TextInput,
@@ -40,13 +41,15 @@ import {
   listStrangers,
   problemsOf,
   putFaces,
+  removeAddedFaces,
   removeGuest,
   saveStranger,
   type Stranger,
 } from '../../api/facesApi';
+import { type HouseholdMember, listHouseholdMembers } from '../../api/householdApi';
 import { settingErrorMessage } from '../../api/householdSettingsApi';
 import { useAuth } from '../../auth/AuthContext';
-import { formatLastSeen } from '../../utils/serverTime';
+import { formatLastSeen, parseServerDate } from '../../utils/serverTime';
 
 const DAYS = [7, 30, 90, 365];
 
@@ -91,6 +94,7 @@ const FacialRecognitionScreen = () => {
   const [problems, setProblems] = useState<string[]>([]);
   const [shots, setShots] = useState<string[] | null>(null); // the guided capture, while it runs
   const [naming, setNaming] = useState<{ kind: 'stranger'; s: Stranger } | { kind: 'guest'; photos: string[] } | null>(null);
+  const [claiming, setClaiming] = useState<Stranger | null>(null); // "This is…": the member picker, while open
 
   const load = useCallback(async () => {
     if (!hh) return;
@@ -288,6 +292,18 @@ const FacialRecognitionScreen = () => {
                     )}
                   </>
                 )}
+                {(faces.added_faces ?? []).map((a) => (
+                  <View key={a.id} style={[styles.row, styles.item]} testID={`faces-added-${a.id}`}>
+                    <Text variant="bodySmall" style={styles.flex}>
+                      Added from the door by {a.by_name || 'a household admin'}
+                      {day(a.at) && `, ${day(a.at)}`}. Not you? Remove it.
+                    </Text>
+                    <Button compact textColor={theme.colors.error} disabled={busy}
+                      onPress={() => confirm('Remove this face?', 'Jarvis stops recognising this face as you. Your own photos stay.', 'Remove', () => void run(() => removeAddedFaces(hh, a.id), 'Could not remove the face.'))}>
+                      Remove
+                    </Button>
+                  </View>
+                ))}
                 {problems.length > 0 && (
                   <View testID="faces-problems" style={{ marginTop: 8 }}>
                     <Text variant="labelLarge" style={{ color: theme.colors.error }}>Some photos couldn’t be used</Text>
@@ -351,6 +367,7 @@ const FacialRecognitionScreen = () => {
                           <Button compact disabled={busy} onPress={() => void run(() => claimStranger(hh, s.id), 'Could not add it to your face.')}>That’s me</Button>
                           {isAdmin && (
                             <>
+                              <Button compact disabled={busy} onPress={() => setClaiming(s)}>This is…</Button>
                               <Button compact mode="contained-tonal" disabled={busy} onPress={() => setNaming({ kind: 'stranger', s })}>Save as guest</Button>
                               <Button compact textColor={theme.colors.error} disabled={busy}
                                 onPress={() => confirm('Forget this person?', 'Their faces, pictures and visits are deleted now.', 'Forget', () => void run(() => ignoreStranger(hh, s.id), 'Could not forget them.'))}>
@@ -375,6 +392,16 @@ const FacialRecognitionScreen = () => {
         onDismiss={() => setWarning(false)}
         onAccept={async (region) => {
           if (await update({ enabled: true, accept_warning: true, region })) setWarning(false);
+        }}
+      />
+      <MemberDialog
+        hh={hh}
+        token={auth.accessToken ?? ''}
+        stranger={claiming}
+        busy={busy}
+        onDismiss={() => setClaiming(null)}
+        onSave={async (m) => {
+          if (claiming && (await run(() => claimStranger(hh, claiming.id, m.user_id), 'Could not save it to them.'))) setClaiming(null);
         }}
       />
       <NameDialog
@@ -423,6 +450,62 @@ const WarningDialog = ({ visible, busy, onDismiss, onAccept }: { visible: boolea
         <Dialog.Actions>
           <Button onPress={onDismiss} disabled={busy}>Cancel</Button>
           <Button onPress={() => onAccept(region.trim())} disabled={!ready || busy} loading={busy} testID="faces-turn-on">Turn on</Button>
+        </Dialog.Actions>
+      </Dialog>
+    </Portal>
+  );
+};
+
+/** day is a server time as "Dec 7", or '' when it can't be read. */
+const day = (at: string) => parseServerDate(at)?.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) ?? '';
+
+const memberName = (m: HouseholdMember) => m.display_name || m.username || m.email;
+
+/** "This is…": a household admin saves a stranger to a member, who is told and can remove it. */
+const MemberDialog = ({ hh, token, stranger, busy, onDismiss, onSave }: {
+  hh: string; token: string; stranger: Stranger | null; busy: boolean; onDismiss: () => void; onSave: (m: HouseholdMember) => void;
+}) => {
+  const [members, setMembers] = useState<HouseholdMember[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState('');
+  useEffect(() => {
+    if (!stranger) return;
+    let live = true;
+    setPicked('');
+    setMembers(null);
+    setError(null);
+    listHouseholdMembers(hh, token)
+      .then((list) => live && setMembers(list))
+      .catch((err) => live && setError(settingErrorMessage(err, 'Could not load the members.')));
+    return () => { live = false; };
+  }, [stranger, hh, token]);
+  const member = members?.find((m) => String(m.user_id) === picked);
+  return (
+    <Portal>
+      <Dialog visible={stranger !== null} onDismiss={onDismiss} testID="faces-member-dialog">
+        <Dialog.Title>Who is this?</Dialog.Title>
+        <Dialog.ScrollArea style={{ paddingHorizontal: 24 }}>
+          <ScrollView>
+            <View style={[styles.row, { marginVertical: 12 }]}>
+              {stranger && <FacePicture hh={hh} faceId={stranger.face_id} size={56} />}
+              <Text variant="bodySmall" style={[styles.flex, { marginLeft: 12 }]}>
+                Jarvis recognises them as this member from now on. They get a notification and can remove the face if it isn’t them.
+              </Text>
+            </View>
+            {error && <HelperText type="error" visible testID="faces-members-error">{error}</HelperText>}
+            {!members && !error && <ActivityIndicator style={{ marginVertical: 12 }} />}
+            {members && (
+              <RadioButton.Group value={picked} onValueChange={setPicked}>
+                {members.map((m) => (
+                  <RadioButton.Item key={m.user_id} label={memberName(m)} value={String(m.user_id)} position="leading" labelStyle={{ textAlign: 'left' }} testID={`faces-member-${m.user_id}`} />
+                ))}
+              </RadioButton.Group>
+            )}
+          </ScrollView>
+        </Dialog.ScrollArea>
+        <Dialog.Actions>
+          <Button onPress={onDismiss} disabled={busy}>Cancel</Button>
+          <Button onPress={() => member && onSave(member)} disabled={!member || busy} loading={busy} testID="faces-member-save">Save</Button>
         </Dialog.Actions>
       </Dialog>
     </Portal>

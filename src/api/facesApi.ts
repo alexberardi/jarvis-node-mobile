@@ -16,6 +16,17 @@ export interface FacesState {
   guests: FaceGuest[];
   /** How many faces the signed-in member has enrolled. */
   my_faces: number;
+  /** Of those, the groups someone else saved to the member; absent on older servers. */
+  added_faces?: AddedFaces[];
+}
+
+/** Faces someone else saved to the member, by the stranger's group they came from. */
+export interface AddedFaces {
+  id: string;
+  by: number;
+  by_name: string;
+  at: string;
+  faces: number;
 }
 
 export interface FaceGuest {
@@ -73,8 +84,15 @@ export const ignoreStranger = async (hh: string, group: string): Promise<void> =
   await apiClient.delete(`${base(hh)}/strangers/${encodeURIComponent(group)}`);
 };
 
-export const claimStranger = async (hh: string, group: string): Promise<void> => {
-  await apiClient.post(`${base(hh)}/strangers/${encodeURIComponent(group)}/claim`);
+/** claimStranger saves a stranger to the caller ("That's me"), or (household admins) to the member userId. */
+export const claimStranger = async (hh: string, group: string, userId?: number): Promise<void> => {
+  const url = `${base(hh)}/strangers/${encodeURIComponent(group)}/claim`;
+  await (userId === undefined ? apiClient.post(url) : apiClient.post(url, { user_id: userId }));
+};
+
+/** removeAddedFaces deletes faces someone else saved to the caller; their own stay. */
+export const removeAddedFaces = async (hh: string, group: string): Promise<void> => {
+  await apiClient.delete(`${base(hh)}/me/added/${encodeURIComponent(group)}`);
 };
 
 export const removeGuest = async (hh: string, id: string): Promise<void> => {
