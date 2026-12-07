@@ -709,6 +709,8 @@ const NodeDetailScreen = () => {
   // The settings-backed cards need this phone to hold the node's key; a node that
   // has none yet (needs_k2) opens the settings screen, which offers to make one.
   const settingsOpen = !!(hasSettingsAccess || node.needs_k2);
+  // A key this phone holds is stale once the node reports needs_k2 (its key was reset).
+  const keyUsable = hasSettingsAccess === true && !node.needs_k2;
   const noKeyNote = 'Set up on another phone: import its key';
   const openSettings = (tab: NodeSettingsTab) =>
     settingsOpen ? () => navigation.navigate('NodeSettings', { nodeId, room, tab }) : undefined;
@@ -728,7 +730,7 @@ const NodeDetailScreen = () => {
       subtitle: settingsOpen ? 'Sign-ins and API keys' : noKeyNote,
       // The node's view of the household Credentials list; a node without a key yet goes to
       // its settings, which offer to make one.
-      onPress: hasSettingsAccess
+      onPress: keyUsable
         ? () => navigation.navigate('Credentials', { nodeId })
         : openSettings('integrations'),
     },
@@ -768,7 +770,7 @@ const NodeDetailScreen = () => {
       subtitle: 'Find smart devices near it',
       onPress: () => navigation.getParent()?.navigate('SmartHomeSetup', { screen: 'DeviceDiscovery', params: { nodeId } }),
     },
-    ...(hasSettingsAccess
+    ...(keyUsable
       ? [{
           key: 'export-key',
           icon: 'key-variant',
@@ -802,7 +804,7 @@ const NodeDetailScreen = () => {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         <OverviewTab node={node} canDelete={canDelete} speaksAs={speaksAs}>
-          {node.needs_k2 && !hasSettingsAccess && (
+          {node.needs_k2 && (
             <Surface style={[styles.keyBanner, { backgroundColor: theme.colors.secondaryContainer }]} elevation={0}>
               <Text variant="bodyMedium" style={{ flex: 1 }}>
                 This phone needs an encryption key for this node before it can change its settings.

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 
 import NodeDetailScreen, { PackagesTab } from '../../src/screens/Nodes/NodeDetailScreen';
@@ -111,6 +111,22 @@ describe('NodeDetailScreen — node kinds', () => {
     // Stored data is gated on the key like the other settings-backed cards.
     fireEvent.press(second.getByTestId('node-card-data'));
     expect(mockNavigate).toHaveBeenCalledWith('NodeSettings', { nodeId: 'node-1', room: 'Kitchen', tab: 'stored_data' });
+  });
+
+  it('treats the old key as gone once the node needs a new one (its key was reset)', async () => {
+    (getNode as jest.Mock).mockResolvedValue({ ...PI, needs_k2: true });
+    (hasK2 as jest.Mock).mockResolvedValue(true);
+    const { findByTestId, getByTestId, queryByTestId } = renderScreen();
+    await findByTestId('node-card-credentials');
+    await waitFor(() => expect(hasK2).toHaveBeenCalled());
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+
+    expect(queryByTestId('node-card-export-key')).toBeNull();
+    fireEvent.press(getByTestId('node-key-banner'));
+    expect(mockNavigate).toHaveBeenCalledWith('NodeSettings', { nodeId: 'node-1', room: 'Kitchen' });
+    fireEvent.press(getByTestId('node-card-credentials'));
+    expect(mockNavigate).toHaveBeenCalledWith('NodeSettings', { nodeId: 'node-1', room: 'Kitchen', tab: 'integrations' });
+    expect(mockNavigate).not.toHaveBeenCalledWith('Credentials', expect.anything());
   });
 
   it('gives a Pi its device cards, a voice profile card, and no stats row', async () => {

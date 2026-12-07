@@ -75,6 +75,16 @@ describe('Credentials list', () => {
     expect(mockNavigate).toHaveBeenCalledWith('CredentialDetail', { id: 'service:OpenWeather', nodeId: undefined });
   });
 
+  it('offers to set up a new key for a node whose key was reset, though this phone holds the old one', async () => {
+    (listNodes as jest.Mock).mockResolvedValue([node('k', 'Kitchen'), { ...node('o', 'Office'), needs_k2: true }]);
+    const utils = renderWith(<CredentialsScreen />);
+    expect(await utils.findByText('It needs a new encryption key')).toBeTruthy();
+    expect(utils.getByText('Set up key')).toBeTruthy();
+    expect(fetchSettingsSnapshot).not.toHaveBeenCalledWith('o');
+    fireEvent.press(utils.getByTestId('credentials-node-o'));
+    expect(mockNavigate).toHaveBeenCalledWith('NodeSettings', { nodeId: 'o', room: 'Office', tab: 'integrations' });
+  });
+
   it('shows one node’s credentials when opened from its card', async () => {
     mockParams = { nodeId: 'k' };
     const utils = renderWith(<CredentialsScreen />);

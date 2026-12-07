@@ -39,7 +39,8 @@ export function useCredentials(onlyNodeId?: string) {
     queries: nodes.map((n) => ({
       queryKey: snapshotQueryKey(n.node_id),
       queryFn: async (): Promise<SettingsSnapshot> => {
-        if (!(await hasK2(n.node_id))) throw new NoKeyError('This phone has no key for it');
+        // needs_k2: the node has no key (reset from the web app), so a local one is stale.
+        if (n.needs_k2 || !(await hasK2(n.node_id))) throw new NoKeyError('This phone has no key for it');
         return fetchSettingsSnapshot(n.node_id);
       },
       staleTime: 60_000,

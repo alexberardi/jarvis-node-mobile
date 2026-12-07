@@ -39,7 +39,7 @@ export const SnapshotStatus = ({ state, error, onRetry, onProvisionKey, emptyMes
   let action: React.ReactNode = null;
   switch (state) {
     case 'needs_k2':
-      message = error ?? "This node doesn't have an encryption key yet.";
+      message = error ?? 'This node needs a new encryption key.';
       action = (
         <Button
           mode="contained"
