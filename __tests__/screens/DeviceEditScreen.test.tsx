@@ -290,4 +290,18 @@ describe('DeviceEditScreen', () => {
 
     expect(getByTestId('device-control-panel')).toBeTruthy();
   });
+
+  it('opens a camera\'s areas, and offers them only on a camera', () => {
+    mockDevicesData = [{ ...mockDevice, domain: 'camera', name: 'Doorbell' }];
+    const { getByTestId, rerender, queryByTestId } = render(
+      <DeviceEditScreen navigation={mockNavigation} route={makeRoute({ deviceId: 'dev-1', householdId: 'hh-1' })} />,
+      { wrapper },
+    );
+    fireEvent.press(getByTestId('camera-areas-row'));
+    expect(mockNavigate).toHaveBeenCalledWith('CameraAreas', { deviceId: 'dev-1', householdId: 'hh-1', deviceName: 'Doorbell' });
+
+    mockDevicesData = [mockDevice];
+    rerender(<DeviceEditScreen navigation={mockNavigation} route={makeRoute({ deviceId: 'dev-1', householdId: 'hh-1' })} />);
+    expect(queryByTestId('camera-areas-row')).toBeNull();
+  });
 });
