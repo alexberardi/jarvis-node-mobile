@@ -96,7 +96,7 @@ it('a member sees the state but no switches, and can say that’s me', async () 
 it('a member’s own face is three guided front-camera shots, sent together, with each problem shown', async () => {
   mockRole = 'member';
   mockApi.getFaces.mockResolvedValue(ON);
-  mockApi.enrolMe.mockResolvedValue({ added: 2, problems: { '3': 'turned too far away' } });
+  mockApi.enrolMe.mockResolvedValue({ added: 2, problems: { '3': 'turned away' } });
   (ImagePicker.launchCameraAsync as jest.Mock)
     .mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///1.jpg' }] })
     .mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///2.jpg' }] })
@@ -110,5 +110,5 @@ it('a member’s own face is three guided front-camera shots, sent together, wit
   }
   expect((ImagePicker.launchCameraAsync as jest.Mock).mock.calls[0][0]).toMatchObject({ cameraType: 'front' });
   expect(mockApi.enrolMe).toHaveBeenCalledWith('h1', ['file:///1.jpg', 'file:///2.jpg', 'file:///3.jpg']);
-  await waitFor(() => expect(getByTestId('faces-problems')).toHaveTextContent(/Photo 3: turned too far away/));
+  await waitFor(() => expect(getByTestId('faces-problems')).toHaveTextContent(/Photo 3: Turned too far: face the camera a bit more/));
 });
