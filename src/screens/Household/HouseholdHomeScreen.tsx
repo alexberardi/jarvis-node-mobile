@@ -84,6 +84,7 @@ const HouseholdHomeScreen = () => {
     { key: 'home', title: 'Name, location & time zone', description: household?.name ?? '', icon: 'home-edit-outline', onPress: () => openSection('home') },
     { key: 'presence', title: 'Presence', description: 'Home/away, on this phone', icon: 'map-marker-radius-outline', onPress: () => openSection('presence') },
     { key: 'smart-home', title: 'Smart home', description: 'Primary node, Home Assistant', icon: 'home-automation', onPress: () => navigation.navigate('Settings', { view: 'smart_home' }) },
+    { key: 'faces', title: 'Facial recognition', description: 'Members, guests, people you may know', icon: 'face-recognition', onPress: () => navigation.navigate('FacialRecognition') },
     { key: 'calls', title: 'Phone calls', description: 'Twilio, phonebook', icon: 'phone-outline', onPress: () => openSection('calls') },
   ];
 
