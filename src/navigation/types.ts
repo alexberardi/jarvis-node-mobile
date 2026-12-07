@@ -61,6 +61,7 @@ export type DevicesStackParamList = {
   RoomDetail: { roomId: string };
   DeviceDiscovery: { nodeId: string };
   CameraView: { deviceId: string; householdId: string; deviceName: string };
+  CameraAreas: { deviceId: string; householdId: string; deviceName: string };
 };
 
 export type SmartHomeSetupParamList = {

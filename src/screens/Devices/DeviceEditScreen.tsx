@@ -232,6 +232,19 @@ const DeviceEditScreen = ({ navigation, route }: Props) => {
             onPress={() => setEditOpen(true)}
           />
           <Divider />
+          {device.domain === 'camera' && (
+            <>
+              <List.Item
+                testID="camera-areas-row"
+                title="Areas"
+                description="Where Jarvis looks for people and vehicles"
+                left={(props) => <List.Icon {...props} icon="vector-polygon" />}
+                right={(props) => <List.Icon {...props} icon="chevron-right" />}
+                onPress={() => navigation.navigate('CameraAreas', { deviceId, householdId, deviceName: device.name })}
+              />
+              <Divider />
+            </>
+          )}
           <List.Accordion
             testID="device-details"
             title="Technical details"

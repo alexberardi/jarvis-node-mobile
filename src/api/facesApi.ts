@@ -1,6 +1,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { getCommandCenterUrl } from '../config/serviceConfig';
+import type { Area } from '../screens/Devices/porchAreas';
 import apiClient from './apiClient';
 
 /** A household's facial recognition (jarvis-server docs/cc/faces.md). */
@@ -51,7 +52,7 @@ export interface EnrolResult {
 /** A camera's porch feed and "Recognise faces" (docs/cc/porch-feed.md, faces.md). */
 export interface PorchConfig {
   enabled: boolean;
-  areas: unknown[];
+  areas: Area[];
   faces?: boolean;
 }
 
