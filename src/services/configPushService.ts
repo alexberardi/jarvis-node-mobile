@@ -1,6 +1,7 @@
 import { aesGcmEncrypt, randomBytes } from 'jarvis-crypto';
 
 import { getK2 } from './k2Service';
+import { nodeNeedsK2 } from '../api/nodeApi';
 import { pushConfigToNode } from '../api/smartHomeApi';
 
 /**
@@ -37,6 +38,10 @@ export const encryptAndPushConfig = async (
   const k2 = await getK2(nodeId);
   if (!k2) {
     throw new Error(`No K2 key found for node ${nodeId}`);
+  }
+  // The node's key was reset (or never set): it can't read a push sealed with ours.
+  if (await nodeNeedsK2(nodeId)) {
+    throw new Error('This node needs a new encryption key. Set it up in its settings first.');
   }
 
   // Generate 12-byte nonce

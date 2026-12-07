@@ -76,6 +76,7 @@ describe('useSettingsSnapshot: a node with no encryption key', () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
+  // The node's heartbeat clears needs_k2 only seconds later, so getNode still says true here.
   it('sets up a key and then loads the snapshot', async () => {
     mockHasK2.mockResolvedValue(false);
     mockGetNode.mockResolvedValue({ node_id: 'desk-1', needs_k2: true });
@@ -130,14 +131,24 @@ describe('useSettingsSnapshot: a node with no encryption key', () => {
     expect(mockRequest).toHaveBeenCalledWith('pi-1', false);
   });
 
-  it('does not look the node up when this phone has its key', async () => {
+  it('asks a node that has a key when this phone holds one too', async () => {
     mockHasK2.mockResolvedValue(true);
+    mockGetNode.mockResolvedValue({ node_id: 'pi-1', needs_k2: false });
 
     const { result } = renderHook(() => useSettingsSnapshot({ nodeId: 'pi-1' }));
 
     await waitFor(() => expect(result.current.state).toBe('loaded'));
-    expect(mockGetNode).not.toHaveBeenCalled();
     expect(mockRequest).toHaveBeenCalledWith('pi-1', false);
+  });
+
+  it('offers a new key when the node lost its key (reset) though this phone holds the old one', async () => {
+    mockHasK2.mockResolvedValue(true);
+    mockGetNode.mockResolvedValue({ node_id: 'pi-1', needs_k2: true });
+
+    const { result } = renderHook(() => useSettingsSnapshot({ nodeId: 'pi-1' }));
+
+    await waitFor(() => expect(result.current.state).toBe('needs_k2'));
+    expect(mockRequest).not.toHaveBeenCalled();
   });
 
   it('falls back to asking the node when the node lookup fails', async () => {

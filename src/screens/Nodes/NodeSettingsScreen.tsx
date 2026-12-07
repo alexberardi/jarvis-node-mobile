@@ -47,7 +47,7 @@ import {
   AgentEntry,
   FastPathEntry,
 } from '../../services/settingsDecryptService';
-import { listNodes, NodeInfo } from '../../api/nodeApi';
+import { listNodes, NodeInfo, nodeNeedsK2 } from '../../api/nodeApi';
 import { HouseholdMember, listHouseholdMembers } from '../../api/householdApi';
 import {
   CommandSummary,
@@ -322,6 +322,8 @@ const NodeSettingsScreen: React.FC = () => {
   }, []);
 
   const [provisioningK2, setProvisioningK2] = useState(false);
+  // Set once this screen makes a key: the node's heartbeat clears needs_k2 a few seconds later.
+  const provisionedRef = useRef(false);
 
   const provisionAndLoad = useCallback(async () => {
     setProvisioningK2(true);
@@ -329,6 +331,7 @@ const NodeSettingsScreen: React.FC = () => {
       const keyPair = await generateK2(nodeId);
       await provisionK2ToNode(nodeId, keyPair.k2, keyPair.kid, keyPair.createdAt);
       await storeK2(keyPair);
+      provisionedRef.current = true;
       // Small delay for node to process K2
       await new Promise((r) => setTimeout(r, 1000));
       setLoadState('loading');
@@ -349,9 +352,9 @@ const NodeSettingsScreen: React.FC = () => {
       return;
     }
 
-    // Check if we have K2 for this node
+    // A key on this phone is no use if the node has none (its key was reset): make a new one.
     const k2Exists = await hasK2(nodeId);
-    if (!k2Exists) {
+    if (!k2Exists || (!provisionedRef.current && (await nodeNeedsK2(nodeId)))) {
       setLoadState('needs_k2');
       return;
     }
@@ -1748,7 +1751,7 @@ const NodeSettingsScreen: React.FC = () => {
             Encryption Key Required
           </Text>
           <Text variant="bodyMedium" style={{ textAlign: 'center', opacity: 0.7, marginBottom: 20, paddingHorizontal: 24 }}>
-            This node doesn't have an encryption key yet. Generate one to securely view and edit settings.
+            This node needs a new encryption key. Generate one to view and edit its settings; other phones will need to set it up again.
           </Text>
           <Button
             mode="contained"

@@ -66,8 +66,10 @@ jest.mock('../../src/services/configPushService', () => ({
 
 // --- Other API mocks ---
 const mockListNodes = jest.fn();
+const mockNodeNeedsK2 = jest.fn().mockResolvedValue(false);
 jest.mock('../../src/api/nodeApi', () => ({
   listNodes: (...args: unknown[]) => mockListNodes(...args),
+  nodeNeedsK2: (...args: unknown[]) => mockNodeNeedsK2(...args),
 }));
 
 // --- Stored Data (command-data over MQTT) ---
@@ -1026,3 +1028,49 @@ describe('NodeSettingsScreen — Sync of a mixed service', () => {
   });
 });
 
+
+describe('NodeSettingsScreen — a node whose key was reset', () => {
+  const { generateK2, storeK2 } = jest.requireMock('../../src/services/k2Service');
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockHasK2.mockResolvedValue(true); // this phone still holds the old key
+    mockRequestSettingsSnapshot.mockResolvedValue({ request_id: 'req-1' });
+    mockPollSettingsResult.mockResolvedValue({
+      status: 'fulfilled',
+      snapshot: { ciphertext: 'ct', nonce: 'n', tag: 't' },
+    });
+    mockDecryptSettingsSnapshot.mockResolvedValue(snapshotWithAgents());
+  });
+
+  it('offers a new key instead of asking the node, and Generate replaces the old one', async () => {
+    // Stays true: the node's heartbeat clears it only seconds after the new key lands.
+    mockNodeNeedsK2.mockResolvedValue(true);
+    const pair = { k2: 'new', kid: 'k2-new', nodeId: 'node-abc', createdAt: '2026-12-06T00:00:00Z' };
+    generateK2.mockResolvedValue(pair);
+    mockProvisionK2.mockResolvedValue(undefined);
+
+    const { findByTestId, getByText } = render(<NodeSettingsScreen />, { wrapper });
+
+    await findByTestId('node-settings-needs-k2');
+    expect(getByText(/needs a new encryption key/)).toBeTruthy();
+    expect(mockNodeNeedsK2).toHaveBeenCalledWith('node-abc');
+    expect(mockRequestSettingsSnapshot).not.toHaveBeenCalled();
+
+    fireEvent.press(getByText('Generate Encryption Key'));
+
+    await waitFor(() => expect(mockDecryptSettingsSnapshot).toHaveBeenCalled(), { timeout: 3000 });
+    expect(mockProvisionK2).toHaveBeenCalledWith('node-abc', 'new', 'k2-new', '2026-12-06T00:00:00Z');
+    expect(storeK2).toHaveBeenCalledWith(pair);
+    expect(mockRequestSettingsSnapshot).toHaveBeenCalledWith('node-abc');
+  });
+
+  it('loads as before when the node still has its key', async () => {
+    mockNodeNeedsK2.mockResolvedValue(false);
+
+    const { queryByTestId } = render(<NodeSettingsScreen />, { wrapper });
+
+    await waitFor(() => expect(mockDecryptSettingsSnapshot).toHaveBeenCalled());
+    expect(queryByTestId('node-settings-needs-k2')).toBeNull();
+  });
+});

@@ -7,6 +7,7 @@ import { ActivityIndicator, Appbar, Card, Divider, Icon, List, Text, useTheme } 
 import type { NodesStackParamList } from '../../navigation/types';
 import StatusTag from '../../components/StatusTag';
 import { anySet, isPersonal, needsSetup, type Credential } from '../../utils/credentials';
+import { nodeDisplayName } from '../../utils/nodeKind';
 import { joinNames, useCredentials } from './useCredentials';
 
 type Nav = NativeStackNavigationProp<NodesStackParamList>;
@@ -94,10 +95,18 @@ const CredentialsScreen = () => {
                 r.state === 'checking'
                   ? 'Asking the node…'
                   : r.state === 'no_key'
-                    ? 'This phone has no key for it'
+                    ? r.node.needs_k2
+                      ? 'It needs a new encryption key'
+                      : 'This phone has no key for it'
                     : r.error
               }
-              onPress={r.state === 'no_key' ? () => navigation.navigate('ImportKey') : undefined}
+              onPress={
+                r.state !== 'no_key'
+                  ? undefined
+                  : r.node.needs_k2 // no phone has a usable key: this one makes it in the node's settings
+                    ? () => navigation.navigate('NodeSettings', { nodeId: r.node.node_id, room: nodeDisplayName(r.node, '') || null, tab: 'integrations' })
+                    : () => navigation.navigate('ImportKey')
+              }
               left={() => (
                 <View style={[styles.icon, { backgroundColor: theme.colors.surfaceVariant }]}>
                   {r.state === 'checking' ? <ActivityIndicator size={16} /> : <Icon source="key-remove" size={20} color={theme.colors.onSurfaceVariant} />}
@@ -105,7 +114,7 @@ const CredentialsScreen = () => {
               )}
               right={() =>
                 r.state === 'no_key' ? (
-                  <View style={styles.right}><StatusTag label="Import key" tone="off" /></View>
+                  <View style={styles.right}><StatusTag label={r.node.needs_k2 ? 'Set up key' : 'Import key'} tone="off" /></View>
                 ) : null
               }
             />

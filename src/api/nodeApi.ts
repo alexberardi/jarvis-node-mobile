@@ -74,6 +74,18 @@ export const getNode = async (nodeId: string): Promise<NodeInfo> => {
 };
 
 /**
+ * True when jarvisd says the node has no encryption key (K2): a new node, or one whose key
+ * was reset from the web app. A key this phone still holds for it is then stale.
+ */
+export const nodeNeedsK2 = async (nodeId: string): Promise<boolean> => {
+  try {
+    return (await getNode(nodeId)).needs_k2 === true;
+  } catch {
+    return false; // can't tell: carry on with the local key as before
+  }
+};
+
+/**
  * Factory reset (the "Delete node" action) — jarvisd's tracked flow (D10).
  *
  * `POST /api/v0/admin/nodes/{id}/factory-reset` creates a persisted

@@ -12,7 +12,7 @@ import {
   pollSettingsResult,
   provisionK2ToNode,
 } from '../api/nodeSettingsApi';
-import { generateK2, hasK2, storeK2 } from '../services/k2Service';
+import { generateK2, storeK2 } from '../services/k2Service';
 import {
   decryptSettingsSnapshot,
   MissingK2KeyError,
@@ -33,7 +33,7 @@ export type SnapshotState =
   | 'needs_k2';
 
 export const NEEDS_K2_MESSAGE =
-  "This device doesn't have an encryption key yet, so it can't share its commands or settings.";
+  'This device needs a new encryption key before it can share its commands or settings.';
 
 interface UseSettingsSnapshotOptions {
   /** Specific node ID to fetch from. If omitted, uses the first available node. */
@@ -60,13 +60,13 @@ interface UseSettingsSnapshotReturn {
 }
 
 /**
- * True when neither this phone nor the node has K2. Such a node drops snapshot requests
- * (it has nothing to seal them with), so asking would only time out. A desktop computer
- * gets a new node id each time it signs in again and starts in this state. A node that
+ * True when the node has no K2, whatever this phone holds. Such a node drops snapshot requests
+ * (it has nothing to seal them with), so asking would only time out. A desktop computer gets a
+ * new node id each time it signs in again and starts in this state; a node whose key was reset
+ * from the web app is in it too, and a key this phone still holds for it is stale. A node that
  * holds a key from another phone is still asked (it answers; decryption says no_access).
  */
-async function keyMissingOnBothSides(nodeId: string): Promise<boolean> {
-  if (await hasK2(nodeId)) return false;
+async function nodeHasNoKey(nodeId: string): Promise<boolean> {
   try {
     const node = await getNode(nodeId);
     return node.needs_k2 === true;
@@ -86,6 +86,7 @@ export function useSettingsSnapshot(
   const [resolvedNodeId, setResolvedNodeId] = useState<string | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  const provisionedRef = useRef(false);
 
   const cleanup = useCallback(() => {
     if (pollTimerRef.current) {
@@ -114,7 +115,8 @@ export function useSettingsSnapshot(
       if (!mountedRef.current) return;
       setResolvedNodeId(targetNodeId);
 
-      if (await keyMissingOnBothSides(targetNodeId)) {
+      // After provisionKey the heartbeat clears needs_k2 a few seconds later: don't ask again.
+      if (!provisionedRef.current && (await nodeHasNoKey(targetNodeId))) {
         if (mountedRef.current) {
           setError(NEEDS_K2_MESSAGE);
           setState('needs_k2');
@@ -220,6 +222,7 @@ export function useSettingsSnapshot(
       const pair = await generateK2(target);
       await provisionK2ToNode(target, pair.k2, pair.kid, pair.createdAt);
       await storeK2(pair); // only once the node has acknowledged it
+      provisionedRef.current = true;
     } catch (err) {
       console.error('[useSettingsSnapshot] Key setup failed', err);
       if (mountedRef.current) {
