@@ -56,17 +56,18 @@ describe('getSignalAutomations', () => {
 describe('setSignalAutomation', () => {
   it('PUTs instruction + enabled to the kind endpoint and returns the result', async () => {
     mockPut.mockResolvedValue({
-      data: { success: true, instruction: 'Lock up', enabled: true, delivery: 'automatic', cleared: false },
+      data: { success: true, instruction: 'Lock up', enabled: true, delivery: 'automatic', push: true, cleared: false },
     });
-    const res = await setSignalAutomation('hh-1', 'presence.left', 'Lock up', true, 'automatic');
+    const res = await setSignalAutomation('hh-1', 'presence.left', 'Lock up', true, 'automatic', true);
     expect(mockPut).toHaveBeenCalledWith(
       'http://cc.test/api/v0/mobile/household/hh-1/signal-automations/presence.left',
-      { instruction: 'Lock up', enabled: true, delivery: 'automatic' },
+      { instruction: 'Lock up', enabled: true, delivery: 'automatic', push: true },
     );
     expect(res).toEqual({
       instruction: 'Lock up',
       enabled: true,
       delivery: 'automatic',
+      push: true,
       cleared: false,
     });
   });
@@ -75,10 +76,10 @@ describe('setSignalAutomation', () => {
     mockPut.mockResolvedValue({
       data: { success: true, instruction: '', enabled: false, delivery: 'notification', cleared: true },
     });
-    const res = await setSignalAutomation('hh-1', 'appt.upcoming', '', false, 'notification');
+    const res = await setSignalAutomation('hh-1', 'appt.upcoming', '', false, 'notification', false);
     expect(mockPut).toHaveBeenCalledWith(
       'http://cc.test/api/v0/mobile/household/hh-1/signal-automations/appt.upcoming',
-      { instruction: '', enabled: false, delivery: 'notification' },
+      { instruction: '', enabled: false, delivery: 'notification', push: false },
     );
     expect(res.cleared).toBe(true);
   });

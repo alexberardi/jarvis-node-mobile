@@ -35,6 +35,7 @@ const CATALOG = [
     instruction: '',
     enabled: false,
     delivery: 'notification',
+    push: false,
   },
   {
     kind: 'appt.upcoming',
@@ -47,6 +48,7 @@ const CATALOG = [
     instruction: 'Old text',
     enabled: true,
     delivery: 'automatic',
+    push: false,
   },
 ];
 
@@ -103,6 +105,7 @@ it('saves a typed instruction with the enable toggle + delivery via the API', as
       'Lock the door',
       true,
       'notification',
+      false,
     ),
   );
 });
@@ -128,7 +131,28 @@ it('changing Delivery to Automatic makes the card dirty and saves that choice', 
       'Old text',
       true,
       'notification',
+      false,
     ),
+  );
+});
+
+it('a push alone is a rule: the switch turns it on and saves without an instruction', async () => {
+  mockSet.mockResolvedValue({
+    instruction: '',
+    enabled: true,
+    delivery: 'notification',
+    push: true,
+    cleared: false,
+  });
+  const { getByTestId, queryByTestId } = renderScreen();
+  await waitFor(() => getByTestId('automation-presence.left'));
+  // How to act only matters with an instruction.
+  expect(queryByTestId('delivery-automatic-presence.left')).toBeNull();
+  fireEvent(getByTestId('push-presence.left'), 'valueChange', true);
+  expect(getByTestId('enabled-presence.left').props.value).toBe(true);
+  fireEvent.press(getByTestId('save-presence.left'));
+  await waitFor(() =>
+    expect(mockSet).toHaveBeenCalledWith('hh-1', 'presence.left', '', true, 'notification', true),
   );
 });
 

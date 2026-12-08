@@ -40,6 +40,8 @@ export interface SignalAutomation {
   enabled: boolean;
   /** How a fired automation is delivered (defaults to "notification"). */
   delivery: DeliveryMode;
+  /** "Send me a push notification" when it fires, with or without an instruction. */
+  push: boolean;
 }
 
 const base = (householdId: string) =>
@@ -60,12 +62,13 @@ export interface SetAutomationResult {
   instruction: string;
   enabled: boolean;
   delivery: DeliveryMode;
+  push: boolean;
   cleared: boolean;
 }
 
 /**
  * Set one signal kind's rule (requires household admin). A blank instruction
- * clears the rule.
+ * and no push clear the rule.
  */
 export const setSignalAutomation = async (
   householdId: string,
@@ -73,18 +76,21 @@ export const setSignalAutomation = async (
   instruction: string,
   enabled: boolean,
   delivery: DeliveryMode,
+  push: boolean,
 ): Promise<SetAutomationResult> => {
   const res = await apiClient.put<{
     success: boolean;
     instruction: string;
     enabled: boolean;
     delivery: DeliveryMode;
+    push?: boolean;
     cleared: boolean;
-  }>(`${base(householdId)}/${encodeURIComponent(kind)}`, { instruction, enabled, delivery });
+  }>(`${base(householdId)}/${encodeURIComponent(kind)}`, { instruction, enabled, delivery, push });
   return {
     instruction: res.data.instruction,
     enabled: res.data.enabled,
     delivery: res.data.delivery,
+    push: res.data.push === true,
     cleared: res.data.cleared,
   };
 };
