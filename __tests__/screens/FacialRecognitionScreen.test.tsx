@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Alert } from 'react-native';
+import { Dialog } from 'react-native-paper';
 
 import FacialRecognitionScreen, { SHOTS } from '../../src/screens/Household/FacialRecognitionScreen';
 import { PaperWrapper } from '../testUtils';
@@ -129,15 +130,19 @@ it('an admin saves a stranger to a member with "This is…"', async () => {
     { user_id: 1, username: 'alex', display_name: 'Alex', email: 'a@x.test', role: 'admin' },
     { user_id: 11, username: 'sam', display_name: null, email: 's@x.test', role: 'member' },
   ]);
-  const { getByTestId, getByText, queryByTestId } = renderScreen();
+  const { getByTestId, getByText, UNSAFE_getAllByType } = renderScreen();
   await flush();
+  // The member picker, by its visible prop: Paper animates a closing dialog out over real time.
+  const picker = () => UNSAFE_getAllByType(Dialog).find((d) => d.props.testID === 'faces-member-dialog')!;
+  expect(picker().props.visible).toBe(false);
   await act(async () => { fireEvent.press(getByText('This is…')); });
+  expect(picker().props.visible).toBe(true);
   expect(mockListMembers).toHaveBeenCalledWith('h1', 'tok');
   expect(getByTestId('faces-member-save')).toBeDisabled();
   fireEvent.press(getByText('sam'));
   await act(async () => { fireEvent.press(getByTestId('faces-member-save')); });
   expect(mockApi.claimStranger).toHaveBeenCalledWith('h1', 'g1', 11);
-  await waitFor(() => expect(queryByTestId('faces-member-dialog')).toBeNull());
+  expect(picker().props.visible).toBe(false);
 });
 
 it('"This is…" shows the server’s error and keeps the picker open', async () => {
