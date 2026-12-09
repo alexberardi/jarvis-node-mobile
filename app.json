@@ -147,7 +147,9 @@
         "expo-build-properties",
         {
           "android": {
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "-keep class com.github.druk.dnssd.** { *; }\n-keep class expo.modules.adapters.react.apploader.** { *; }"
           }
         }
       ],
