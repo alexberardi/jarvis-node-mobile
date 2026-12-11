@@ -40,6 +40,9 @@ BEZEL_RGB = (255, 255, 255, 36)
 # name (sans .png) → headline. Keep to ~28 chars/line, max 2 lines.
 HEADLINES: dict[str, str] = {
     "home": "Ask anything.\nControl everything.",
+    "camera-live": "See who's at the door,\nand talk to them",
+    "camera-areas": "Show Jarvis\nwhere to look",
+    "faces": "Name the people\nwho visit",
     "devices": "Every device,\norganized by room",
     "routines": "Routines that\nrun your day",
     "routine-edit": "Build automations,\nstep by step",

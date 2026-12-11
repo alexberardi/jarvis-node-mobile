@@ -46,6 +46,8 @@ WHAT YOU CAN DO
 • Organize devices into rooms (rooms can nest — Upstairs > Bedroom) so Jarvis picks the right device when you say "the bedroom light".
 • Design routines that trigger by voice or run quietly in the background, then drop alerts into your inbox.
 • Browse the Pantry — an open package store of voice commands, background tasks, and integrations. Install on whichever nodes you choose.
+• Watch your cameras live and talk through them, and draw the porch areas Jarvis watches.
+• Opt in to facial recognition so Jarvis greets your household by name at the door; faces stay on your server.
 • Enroll your voice profile so Jarvis recognizes which household member is speaking.
 • Invite family members to a shared household with admin / power-user / member roles.
 
@@ -94,8 +96,8 @@ Sign-in for review:
 
 Setting the server URL points the app at our hosted demo Jarvis backend so the rest of the app can be exercised without a physical Pi node. The full provisioning flow requires a physical Pi Zero voice node and is not testable in the simulator, but the rest of the app (chat, browsing routines, browsing devices, browsing the Pantry package store, settings, household management) is fully exercisable with the demo account above.
 
-Camera permission: only used to scan QR codes during node pairing.
-Microphone permission: used to capture speech for the in-app voice chat. Audio is sent to the user's own Jarvis server for transcription via Whisper and is not transmitted to Jarvis Automation infrastructure.
+Camera permission: used to scan QR codes during node pairing, to take photos the user sends to Jarvis in chat, and, only if the household turns facial recognition on, to take photos of the user's own face. Face photos are sent only to the user's own Jarvis server, which keeps a numeric face description and discards the photos; nothing goes to Jarvis Automation infrastructure.
+Microphone permission: used to capture speech for the in-app voice chat, and to talk through a home camera's speaker while the Talk button is held. Audio goes only to the user's own Jarvis server and is not transmitted to Jarvis Automation infrastructure.
 Local network permission: used to auto-discover the Jarvis server on the user's Wi-Fi.
 
 No analytics, advertising, or tracking SDKs.
@@ -126,8 +128,8 @@ PLAY_APP_ACCESS_INSTRUCTIONS = f"""Sign-in is required. To reach the hosted demo
 
 This points the app at our hosted demo backend. The Chat, Devices, Pantry, Routines, and Household tabs, and Settings (from the avatar), are all exercisable without a physical Pi node. The Provisioning flow requires a real Pi Zero and is not testable on an emulator.
 
-Camera: QR scanning during node pairing.
-Microphone: speech capture for the in-app voice chat; audio is sent to the user's own Jarvis server for Whisper transcription.
+Camera: QR scanning during node pairing, photos for chat, and (opt-in) photos of the user's own face for facial recognition; sent only to the user's own Jarvis server.
+Microphone: speech capture for the in-app voice chat and talking through a home camera while Talk is held; audio goes only to the user's own Jarvis server.
 Local network: server auto-discovery.
 
 No analytics or tracking. Open source: https://docs.jarvisautomation.dev"""
@@ -135,46 +137,36 @@ No analytics or tracking. Open source: https://docs.jarvisautomation.dev"""
 # ── Release notes (What's New) ───────────────────────────────────────────────
 # Customer-facing changes from v1.0.4 to v1.0.5 (mobile main since 0b6b3a1, 2026-09-16).
 # ASC limit: 4000 chars. Pushed by push_release_notes.py.
-WHATS_NEW = """Jarvis now works from your computer and your chat apps, shows what's playing, and does more on its own.
+WHATS_NEW = """See who's at the door, talk to them, and let Jarvis answer when you can't.
 
 NEW
-• Computers as nodes: add a Mac, Windows or Linux computer to your household, approve it from the app, and talk to Jarvis there too.
-• Chat channels: link your account on Discord or Slack and talk to Jarvis there, including voice clips. Jarvis shows what it heard and answers in text.
-• Now playing: see what every node is playing, with cover art, a seek bar and controls, plus a mini-player above the tabs.
-• Photos in chat: attach a picture and ask Jarvis about it, when your server's model can see images.
-• Pictures and videos in your Inbox: view them, save them, or share them.
-• Things Jarvis did on its own: Inbox cards show what ran in the background and its answer, and watch alerts get their own layout. Household switches decide how much Jarvis may do without asking.
-• Simple routines: describe what Jarvis should do in plain words, or switch to the step-by-step editor.
-• Phone calls: choose which commands can be used on a call, and set up your household's Twilio number.
-• Several Pantry stores: choose which store each package comes from, and see where an installed package came from.
-• Household time zone, from the Household screen.
+• Camera live view: watch your cameras live with sound, and hold Talk to speak through the camera's speaker. The microphone opens only while you hold the button.
+• Porch areas: draw where Jarvis should look on each camera (porch, path, driveway, street, bins), so it watches the places that matter.
+• Facial recognition (opt-in, off by default): add a few photos of your face and Jarvis can greet you and your household by name at the door. Faces it doesn't know appear under People you may know, where you can name them, save them to a guest, or remove them. Face data stays on your own server.
+• Doorbell alerts: a press notifies everyone in the household with a snapshot from the camera.
+• Push for any signal: every automation signal now has a "Send me a push notification" switch.
+• Rooms and names for nodes: move a node to a room and rename a computer from the app.
+• Fan speeds: devices that list speeds or modes get quick speed chips.
+• Washer, dryer and dishwasher icons.
 
 IMPROVED
-• Adding a node: the app finds nodes on your network that are ready to set up.
-• Bluetooth pairing shows devices as they're found, and you can pair mid-scan. Device scans let you pick the node and cancel.
-• A switch or light whose state can't be read now says Unknown instead of guessing.
-• Inbox buttons show whether their action worked.
-• Node updates compare versions correctly and fetch the node's own release.
-• Voice settings explain why they can't load, and show the automatic wake sensitivity.
-• Chat has a new look, with a waveform while Jarvis is thinking.
-• Setting up: one server address on the landing screen, and a node is never handed an address it can't reach.
-• Clearer dark mode, readable chips and consistent page titles throughout.
+• Camera live view works away from home through your household's TURN server, with a card to set it up.
+• A camera that can't be opened says why instead of "Network Error".
+• A node whose encryption key was reset can be set up again on a phone that had the old key.
 
 FIXED
-• Voice from Android phones is transcribed correctly.
-• You're signed out cleanly after a password reset, and the app recovers its session if it opened while your phone was locked.
-• Times from your server always show in your time zone; an offline node never says "Just now".
-• The photo picker and the message box behave when the keyboard is open.
+• On Android, signing in to a service for a package (OAuth) returns to the app.
+• The secret editor stays above the keyboard.
 • General stability improvements."""
 
 # Play limit: 500 chars per language.
 PLAY_RELEASE_NOTES = (
-    "New: computers as nodes; talk to Jarvis from Discord or Slack; now "
-    "playing card; photos in chat and in your Inbox; see what Jarvis did on "
-    "its own; simple routines; phone-call settings; several Pantry stores.\n"
-    "Improved: find nodes on your network, live Bluetooth pairing, clearer "
-    "device states and Inbox buttons, a new chat look.\n"
-    "Fixed: Android voice, clean sign-out, correct times, keyboard issues."
+    "New: live camera view with sound and hold to talk; porch areas; opt-in "
+    "facial recognition that greets your household at the door; doorbell "
+    "alerts with a snapshot; push for any signal; rooms and names for nodes; "
+    "fan speed chips.\n"
+    "Improved: live view away from home, clearer camera errors.\n"
+    "Fixed: OAuth sign-ins on Android, the secret editor and the keyboard."
 )
 assert len(PLAY_RELEASE_NOTES) <= 500, "Play release notes exceed 500 chars"
 
@@ -212,17 +204,19 @@ AGE_RATING_ATTRS = {
 
 # ── Screenshot ordering (used by every store push) ───────────────────────────
 # Captured 2026-11-23 after the IA redesign (dark mode, iPhone 17 Pro Max sim, a
-# `sandbox --profile rich --llm scripted --lan` household). Play takes the first 8 (PLAY_SHOTS);
-# the last two are App Store only.
+# `sandbox --profile rich --llm scripted --lan` household); the camera and faces shots on
+# 2026-12-10 the same way, the camera fed a generated porch picture and the faces generated
+# people (no real house or person). Play takes the first 8 (PLAY_SHOTS); the last two are App
+# Store only. The App Store takes 10: rooms, routine-edit and settings-household made room.
 SHOTS = [
     "home.png",
+    "camera-live.png",
+    "faces.png",
+    "camera-areas.png",
     "household.png",
     "devices.png",
-    "rooms.png",
     "routines.png",
-    "routine-edit.png",
     "inbox.png",
     "nav-pantry.png",
-    "settings-household.png",
     "auth-landing.png",
 ]
