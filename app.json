@@ -154,6 +154,7 @@
         }
       ],
       "./plugins/withJarvisAppIntents.js",
+      "./plugins/withGradleMemory.js",
       "@bacons/apple-targets",
       "@react-native-community/datetimepicker",
       "expo-font",
