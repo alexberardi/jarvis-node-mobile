@@ -82,12 +82,14 @@ API URLs configured in `src/config/env.ts`. Dev mode uses localhost.
 ## Deployment
 
 - **EAS Build** profiles: development, staging, production
-- **CI/CD**: `.github/workflows/ci.yml`. Every PR and push runs the type check (`npx tsc --noEmit`) and Jest (`npm test -- --ci --coverage`). Every push to `main` (or a manual dispatch) also builds iOS and Android locally on the runner with the `production` profile and submits them with `eas submit` to TestFlight and Google Play internal testing. Store listing text and screenshots are pushed by `scripts/store/` (run by the user only).
+- **CI/CD**: `.github/workflows/ci.yml`. Every PR and push runs the type check (`npx tsc --noEmit`) and Jest (`npm test -- --ci --coverage`). Every push to `main` (or a manual dispatch) also builds Android on the runner with the `production` profile and submits it to Google Play internal testing.
+- **iOS builds on the Mac mini** (`jarvis@10.0.0.210`), not GitHub. A launchd agent runs `scripts/mini/watch-main.sh` every 5 minutes: when `main` has a new commit and CI's type check and tests passed on it, it builds it with `scripts/mini/ios-testflight.sh` (Expo prebuild + `xcodebuild`, signed and uploaded with the App Store Connect API key) and posts the result to the commit as the `iOS TestFlight (Mac mini)` status. Only `main` runs there: pull requests never run code on the mini. Logs: `~/.jarvis-ios-build/logs/` on the mini.
+  Install (once, on the mini): put the API key at `~/.jarvis-asc/key.p8` (mode 600) and `ASC_KEY_PATH`, `ASC_KEY_ID`, `ASC_ISSUER_ID` in `~/.jarvis-asc/env`; copy `scripts/mini/watch-main.sh` to `~/.jarvis-ios-build/` and `scripts/mini/io.jarvis.node-mobile-ios.plist` to `~/Library/LaunchAgents/`, then `launchctl load` it. Copy the watcher again when it changes on `main`. Store listing text and screenshots are pushed by `scripts/store/` (run by the user only).
 - iOS and Android supported
 
 ## Merging (agents)
 
-**A merge to `main` ships to testers.** Every push to `main` runs `.github/workflows/ci.yml`, which builds iOS and Android with the `production` EAS profile and submits them to TestFlight and Play internal testing. Treat every merge as a release to the user's household.
+**A merge to `main` ships to testers.** Every push to `main` runs `.github/workflows/ci.yml`, which builds Android with the `production` EAS profile and submits it to Play internal testing, and the Mac mini then builds iOS and uploads it to TestFlight (see Deployment). Treat every merge as a release to the user's household.
 
 **Verify** before opening a PR (the same gates CI runs on every PR, `.github/workflows/ci.yml`):
 
@@ -95,14 +97,14 @@ API URLs configured in `src/config/env.ts`. Dev mode uses localhost.
 npm ci && npx tsc --noEmit && npm test -- --ci
 ```
 
-An agent may squash-merge **its own** PR into `main` once every CI check has passed, then check main's CI (and the build it starts) after the merge. **Hold for the user's review** instead, with a note saying why, when the PR touches:
+An agent may squash-merge **its own** PR into `main` once every CI check has passed, then check main's CI (and the builds it starts, including the `iOS TestFlight (Mac mini)` status) after the merge. **Hold for the user's review** instead, with a note saying why, when the PR touches:
 
 - release and native config: `eas.json`, `app.json`, `app.config.*`, `plugins/**`, `targets/**`, `native/**`, `ios/**`, `android/**`, `scripts/store/**`, `.github/**`;
 - auth, crypto and pairing: `modules/jarvis-crypto/**`, `src/auth/**`, `src/services/tokenStorage.ts`, `src/services/clearUserData.ts`, `src/services/oauthService.ts`, `src/services/qr*Service.ts`, `src/services/*presence*`, `src/config/env.ts`;
 - the test setup: `jest.config.js`, or deletes or renames a test (`**/__tests__/**`, `**/*.test.ts*`), or weakens one to get green;
 - anything marked "needs review" by its author.
 
-**Never** run `eas build`, `eas submit`, the `scripts/store/*` uploaders or any other store command by hand, never push a tag, and never trigger the deploy workflow manually: builds and submissions happen only in CI on merge. Never merge someone else's PR, never force-push to `main`.
+**Never** run `eas build`, `eas submit`, the `scripts/store/*` uploaders or any other store command by hand, never push a tag, and never trigger the deploy workflow manually: builds and submissions happen only on merge (GitHub CI for Android, the Mac mini for iOS). Never merge someone else's PR, never force-push to `main`.
 
 ## Dependencies
 

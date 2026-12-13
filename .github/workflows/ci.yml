@@ -55,81 +55,7 @@ jobs:
           path: coverage/
           retention-days: 14
 
-  build-and-submit:
-    name: Build iOS & Submit to TestFlight
-    needs: [lint-and-typecheck, test]
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: macos-15
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Setup EAS
-        uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # v9
-        with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
-
-      - name: Select Xcode 26
-        run: |
-          XCODE26=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | head -1)
-          if [ -n "$XCODE26" ]; then
-            sudo xcode-select -s "$XCODE26"
-            echo "Selected $XCODE26"
-          else
-            echo "Available Xcode versions:"
-            ls -d /Applications/Xcode*.app
-            echo "::warning::Xcode 26 not available on this runner — build may fail App Store upload"
-          fi
-          xcodebuild -version
-
-      - name: Write Apple API key
-        run: echo "$APPLE_API_KEY_P8" > ${{ github.workspace }}/apple-api-key.p8
-        env:
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-
-      # appVersionSource is "local", so the binary's build number comes from
-      # app.json. Local (--local) builds don't auto-increment it, so derive a
-      # monotonic CFBundleVersion/versionCode from the CI run number — every
-      # push gets a unique, increasing build number and TestFlight/Play stop
-      # rejecting "already submitted this version". The marketing version
-      # (expo.version) is still bumped by hand for real releases.
-      #
-      # run_number stays the same when a job is re-run (only run_attempt goes
-      # up), so a re-run after the upload landed resubmits the same number and
-      # App Store Connect rejects it ("build number N has already been used").
-      # Use run_number * 100 + run_attempt: unique per attempt, still
-      # increasing across runs, and far below Play's 2100000000 limit.
-      - name: Set build number from CI run
-        run: |
-          n=$(( ${{ github.run_number }} * 100 + ${{ github.run_attempt }} ))
-          jq --arg n "$n" \
-            '.expo.ios.buildNumber = $n | .expo.android.versionCode = ($n | tonumber)' \
-            app.json > app.json.tmp && mv app.json.tmp app.json
-          echo "Build number set to $n (run ${{ github.run_number }}, attempt ${{ github.run_attempt }})"
-          grep -E '"buildNumber"|"versionCode"' app.json
-
-      - name: Build iOS locally
-        run: eas build --platform ios --profile production --local --non-interactive --output ${{ github.workspace }}/build.ipa
-        env:
-          EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/apple-api-key.p8
-          EXPO_ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          EXPO_ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-
-      - name: Submit to TestFlight
-        run: eas submit --platform ios --profile production --path ${{ github.workspace }}/build.ipa --non-interactive
-        env:
-          EXPO_ASC_API_KEY_PATH: ${{ github.workspace }}/apple-api-key.p8
-          EXPO_ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          EXPO_ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+  # iOS builds on the Mac mini from main, not here: scripts/mini/watch-main.sh.
 
   build-and-submit-android:
     name: Build Android & Submit to Play Store
@@ -164,7 +90,7 @@ jobs:
         env:
           GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
 
-      # See iOS job: derive a monotonic versionCode from the CI run number and
+      # Derive a monotonic versionCode from the CI run number and
       # attempt so local builds always get a unique, increasing Play Store
       # version code, re-runs included.
       - name: Set build number from CI run
