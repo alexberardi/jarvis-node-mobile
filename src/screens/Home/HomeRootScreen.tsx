@@ -1,8 +1,9 @@
 import { useFocusEffect } from '@react-navigation/native';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 
 import { useHomePreference } from '../../hooks/useHomePreference';
+import { pendingIntentSeq, subscribePendingIntent } from '../../navigation/deepLinks';
 import BoardsScreen from './BoardsScreen';
 import HomeScreen from './HomeScreen';
 
@@ -16,6 +17,18 @@ const HomeRootScreen = () => {
   const [chatOpen, setChatOpen] = useState(false);
   const boards = pref === 'boards';
   const showChat = !boards || chatOpen;
+
+  // A quick-open link (://chat, ://stt) always means the chat, even when Home opens to Boards.
+  // The chat itself consumes the intent; this only uncovers it.
+  const seenSeq = useRef(0);
+  const showChatForLink = useCallback(() => {
+    if (pendingIntentSeq() !== seenSeq.current) {
+      seenSeq.current = pendingIntentSeq();
+      setChatOpen(true);
+    }
+  }, []);
+  useEffect(() => subscribePendingIntent(showChatForLink), [showChatForLink]);
+  useFocusEffect(showChatForLink);
 
   // Android back from a chat opened on Boards returns to Boards.
   useFocusEffect(

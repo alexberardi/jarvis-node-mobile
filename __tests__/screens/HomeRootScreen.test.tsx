@@ -53,3 +53,13 @@ it('follows the preference the moment Settings changes it', async () => {
   expect(await AsyncStorage.getItem('@jarvis/home_opens_to')).toBe('boards');
 });
 
+
+it('a quick-open link shows the chat even when Home opens to Boards', async () => {
+  const { setPendingIntent } = require('../../src/navigation/deepLinks');
+  await AsyncStorage.setItem('@jarvis/home_opens_to', 'boards');
+  const { findByText, getByText } = render(<HomeRootScreen />);
+  await findByText('boards visible');
+  act(() => setPendingIntent('chat'));
+  expect(getByText('chat with back')).toBeTruthy();
+  expect(getByText('boards hidden', { includeHiddenElements: true })).toBeTruthy();
+});
