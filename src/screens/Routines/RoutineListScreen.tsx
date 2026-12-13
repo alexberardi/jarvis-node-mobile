@@ -20,6 +20,7 @@ import {
 
 import { getSmartHomeConfig } from '../../api/smartHomeApi';
 import { deleteRoutine, listRoutines, runRoutineNow } from '../../api/routineApi';
+import StarButton from '../../components/boards/StarButton';
 import { listNodes } from '../../api/nodeApi';
 import { useAuth } from '../../auth/AuthContext';
 import { RoutinesStackParamList } from '../../navigation/types';
@@ -231,6 +232,7 @@ const RoutineListScreen = () => {
                   ].filter(Boolean).join(' \u00b7 ')}
                 </Text>
               </View>
+              <StarButton type="routine" refId={item.id} name={item.name} testID={`routine-star-${item.id}`} />
               {running === item.id ? (
                 <View testID={`routine-running-${item.id}`} style={styles.running}>
                   <ActivityIndicator size={16} />

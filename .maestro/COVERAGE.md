@@ -46,6 +46,7 @@ reason is in its `properties.skip_reason`).
 | Home/HomeScreen: quick-open deep links (deepLinks.ts) | flow | deep-links.yaml (com.jarvis.app://chat, open, stt) |
 | Home/HomeScreen: Universal Link (https://docs.jarvisautomation.dev/app/...) | not tested | iOS-only entry point; Android has no App Link for it |
 | Home/HomeScreen: chat (send, scripted reply) | flow | home-chat.yaml |
+| Home/HomeRootScreen + BoardsScreen: Boards preference, Favorites, ★, new board, Arrange, robot → chat | flow | home-boards.yaml |
 | Home/HomeScreen: chat tool calls (control_device, set_timer, shopping_list add) | flow | home-chat-tools.yaml (the sandbox's node is not running, so the reply is the scripted "node is offline" one: the call reached node dispatch) |
 | Devices/DevicesScreen, Routines list, Pantry tab (they open and show seeded data) | flow | nav-tabs.yaml |
 | Devices/DevicesScreen: open a device, the Rooms button | flow | devices.yaml |

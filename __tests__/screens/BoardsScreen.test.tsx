@@ -1,0 +1,148 @@
+import React from 'react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { PaperProvider } from 'react-native-paper';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+import BoardsScreen from '../../src/screens/Home/BoardsScreen';
+import { createBoard, deleteBoard, listBoards, saveBoard, selectBoard } from '../../src/api/boardsApi';
+import { lightTheme } from '../../src/theme';
+
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => {
+  const mockReact = require('react');
+  return {
+    useNavigation: () => ({ navigate: mockNavigate }),
+    useFocusEffect: (cb: () => void) => mockReact.useEffect(cb, [cb]),
+    useIsFocused: () => true,
+  };
+});
+jest.mock('../../src/auth/AuthContext', () => ({ useAuth: () => ({ state: { activeHouseholdId: 'hh' } }) }));
+jest.mock('../../src/api/boardsApi', () => ({
+  ...jest.requireActual('../../src/api/boardsApi'),
+  listBoards: jest.fn(),
+  createBoard: jest.fn(),
+  saveBoard: jest.fn(),
+  deleteBoard: jest.fn(),
+  selectBoard: jest.fn(),
+}));
+jest.mock('../../src/api/smartHomeApi', () => ({
+  listDevices: jest.fn().mockResolvedValue([
+    { id: 'd1', household_id: 'hh', name: 'Lamp', domain: 'light', is_controllable: true, room_id: null },
+    { id: 'd2', household_id: 'hh', name: 'Fan', domain: 'switch', is_controllable: true, room_id: null },
+  ]),
+  listRooms: jest.fn().mockResolvedValue([]),
+  getDeviceState: jest.fn().mockResolvedValue({ state: { state: 'off' } }),
+  controlDevice: jest.fn(),
+}));
+jest.mock('../../src/api/routineApi', () => ({ listRoutines: jest.fn().mockResolvedValue([]), runRoutineNow: jest.fn() }));
+jest.mock('../../src/api/inboxApi', () => ({ getUnreadCount: jest.fn().mockResolvedValue(0) }));
+jest.mock('../../src/hooks/usePlayback', () => ({
+  usePlayback: () => ({ data: [] }),
+  usePlaybackControl: () => ({ mutate: jest.fn() }),
+}));
+jest.mock('../../src/screens/Devices/DevicesScreen', () => ({ DOMAIN_ICONS: {} }));
+jest.mock('../../src/components/Draggable', () => ({ __esModule: true, default: ({ children }: any) => children }));
+jest.mock('../../src/components/YouAvatar', () => () => null);
+
+const tile = (ref: string) => ({ type: 'device', size: 'small', ref });
+const board = (over: Record<string, unknown>) => ({
+  kind: 'custom', visibility: 'private', owner_user_id: 1, can_edit: true, tiles: [], updated_at: '', ...over,
+});
+const FAV = board({ id: 'favorites', kind: 'favorites', name: 'Favorites', tiles: [] });
+const LIVING = board({ id: 'brd_1', name: 'Living room', tiles: [tile('d1'), tile('d2')] });
+
+let client: QueryClient;
+afterEach(() => client?.clear());
+
+const renderScreen = (onOpenChat = jest.fn()) => {
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <PaperProvider theme={lightTheme}>
+        <BoardsScreen visible onOpenChat={onOpenChat} />
+      </PaperProvider>
+    </QueryClientProvider>,
+  );
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (listBoards as jest.Mock).mockResolvedValue({ boards: [FAV, LIVING], last_board_id: 'brd_1' });
+  (selectBoard as jest.Mock).mockResolvedValue(undefined);
+  (deleteBoard as jest.Mock).mockResolvedValue(undefined);
+  (saveBoard as jest.Mock).mockImplementation(async (_hh, id, body) => ({ ...(id === 'favorites' ? FAV : LIVING), ...body }));
+});
+
+it('opens the last board picked, and switching boards saves the pick', async () => {
+  const { findByText, getByTestId, getByText } = renderScreen();
+  await findByText('Living room');
+  await findByText('Lamp');
+  fireEvent.press(getByTestId('board-picker'));
+  fireEvent.press(await waitFor(() => getByTestId('board-option-favorites')));
+  await waitFor(() => expect(selectBoard).toHaveBeenCalledWith('hh', 'favorites'));
+  expect(getByText('Star devices, routines and scenes to add them here.')).toBeTruthy();
+});
+
+it('moves a tile by tapping it then its new place, and Done saves the order', async () => {
+  const { findByText, getByTestId } = renderScreen();
+  await findByText('Lamp');
+  fireEvent.press(getByTestId('board-arrange'));
+  fireEvent.press(getByTestId('arrange-tile-0'));
+  fireEvent.press(getByTestId('arrange-tile-1'));
+  await act(async () => fireEvent.press(getByTestId('arrange-done')));
+  expect(saveBoard).toHaveBeenCalledWith('hh', 'brd_1', {
+    name: 'Living room', visibility: 'private', tiles: [tile('d2'), tile('d1')],
+  });
+});
+
+it('Cancel discards every change made in Arrange', async () => {
+  const { findByText, getByTestId, queryByTestId } = renderScreen();
+  await findByText('Lamp');
+  fireEvent.press(getByTestId('board-arrange'));
+  fireEvent.press(getByTestId('arrange-remove-0'));
+  fireEvent.press(getByTestId('arrange-visibility'));
+  fireEvent.press(getByTestId('arrange-cancel'));
+  expect(queryByTestId('arrange-done')).toBeNull();
+  expect(saveBoard).not.toHaveBeenCalled();
+  await findByText('Lamp');
+});
+
+it('a new board opens in Arrange, and Cancel removes it', async () => {
+  (createBoard as jest.Mock).mockResolvedValue(board({ id: 'brd_new', name: 'Kitchen', tiles: [] }));
+  const { findByText, getByTestId } = renderScreen();
+  await findByText('Living room');
+  fireEvent.press(getByTestId('board-picker'));
+  fireEvent.press(await waitFor(() => getByTestId('board-new')));
+  fireEvent.changeText(getByTestId('board-name-input'), 'Kitchen');
+  await act(async () => fireEvent.press(getByTestId('board-name-save')));
+  expect(createBoard).toHaveBeenCalledWith('hh', { name: 'Kitchen', visibility: 'private', tiles: [] });
+  await findByText('Kitchen');
+  await act(async () => fireEvent.press(getByTestId('arrange-cancel')));
+  expect(deleteBoard).toHaveBeenCalledWith('hh', 'brd_new');
+});
+
+it('Favorites cannot be renamed, shared or deleted', async () => {
+  (listBoards as jest.Mock).mockResolvedValue({ boards: [{ ...FAV, tiles: [tile('d1')] }], last_board_id: 'favorites' });
+  const { findByText, getByTestId, queryByTestId } = renderScreen();
+  await findByText('Lamp');
+  fireEvent.press(getByTestId('board-arrange'));
+  expect(queryByTestId('arrange-rename')).toBeNull();
+  expect(queryByTestId('arrange-visibility')).toBeNull();
+  expect(queryByTestId('arrange-delete')).toBeNull();
+  expect(queryByTestId('arrange-resize-0')).toBeNull(); // Favorites tiles are small
+});
+
+it('a board I cannot edit has no Arrange', async () => {
+  (listBoards as jest.Mock).mockResolvedValue({ boards: [FAV, { ...LIVING, can_edit: false }], last_board_id: 'brd_1' });
+  const { findByText, queryByTestId } = renderScreen();
+  await findByText('Lamp');
+  expect(queryByTestId('board-arrange')).toBeNull();
+});
+
+it('the robot icon opens the chat', async () => {
+  const onOpenChat = jest.fn();
+  const { findByText, getByTestId } = renderScreen(onOpenChat);
+  await findByText('Living room');
+  fireEvent.press(getByTestId('home-open-chat'));
+  expect(onOpenChat).toHaveBeenCalled();
+});

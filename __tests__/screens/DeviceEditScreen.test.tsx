@@ -94,6 +94,7 @@ jest.mock('../../src/api/smartHomeApi', () => ({
   controlDevice: jest.fn(),
 }));
 
+jest.mock('../../src/components/boards/StarButton', () => () => null);
 jest.mock('../../src/components/device-controls/DeviceControlPanel', () => {
   const { View, Text } = require('react-native');
   return function MockDeviceControlPanel() {

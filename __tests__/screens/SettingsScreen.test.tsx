@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent, waitFor, within } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -207,7 +207,7 @@ describe('SettingsScreen', () => {
     const { getByText, getByTestId } = render(<SettingsScreen />, { wrapper });
     fireEvent.press(getByTestId('you-tab-preferences'));
 
-    expect(getByText('Chat')).toBeTruthy();
+    expect(within(getByTestId('settings-section-chat')).getByText('Chat')).toBeTruthy();
     expect(getByText('Auto-play responses')).toBeTruthy();
     expect(
       getByText('Automatically speak Jarvis responses aloud'),

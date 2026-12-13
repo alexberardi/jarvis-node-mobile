@@ -33,6 +33,7 @@ import { HelpProvider } from '../../components/HelpProvider';
 import { useConfig } from '../../contexts/ConfigContext';
 import { helpCopy } from '../../copy/help';
 import { useThemePreference, ThemePreference } from '../../theme/ThemeProvider';
+import { HomeOpensTo, setHomeOpensTo, useHomePreference } from '../../hooks/useHomePreference';
 import {
   getSmartHomeConfig,
   updateSmartHomeConfig,
@@ -112,6 +113,7 @@ const SettingsScreen = () => {
     useConfig();
   const queryClient = useQueryClient();
   const { paperTheme, themePreference, setThemePreference } = useThemePreference();
+  const homeOpensTo = useHomePreference();
 
   const [urlInput, setUrlInput] = useState(manualUrl ?? '');
   const [saving, setSaving] = useState(false);
@@ -593,6 +595,28 @@ const SettingsScreen = () => {
         </Card.Content>
       </Card>
 
+      )}
+
+      {/* Home (BOARDS.md Q9): per device */}
+      {isPrefs && homeOpensTo && (
+      <Card style={styles.card} testID="settings-section-home">
+        <Card.Content>
+          <Text variant="titleMedium" style={styles.sectionTitle}>
+            Home opens to
+          </Text>
+          <SegmentedButtons
+            value={homeOpensTo}
+            onValueChange={(v) => setHomeOpensTo(v as HomeOpensTo)}
+            buttons={[
+              { value: 'chat', label: 'Chat', icon: 'chat-outline', testID: 'home-opens-chat' },
+              { value: 'boards', label: 'Boards', icon: 'view-dashboard-outline', testID: 'home-opens-boards' },
+            ]}
+          />
+          <Text variant="bodySmall" style={[styles.hint, { marginTop: 8 }]}>
+            Boards show your favorite devices, routines and scenes. Just this phone.
+          </Text>
+        </Card.Content>
+      </Card>
       )}
 
       {/* Chat */}

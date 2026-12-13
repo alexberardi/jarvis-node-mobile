@@ -83,7 +83,8 @@ const waitForSheetToClose = () =>
     InteractionManager.runAfterInteractions(() => setTimeout(resolve, SHEET_CLOSE_DELAY_MS));
   });
 
-const HomeScreen = () => {
+/** `onBack` is set when Boards opened the chat (the robot icon): it shows a back arrow. */
+const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
   const navigation = useNavigation<Nav>();
   const isFocused = useIsFocused();
   const theme = useTheme();
@@ -570,7 +571,18 @@ const HomeScreen = () => {
       {/* Header */}
       <View style={[styles.header, { borderBottomColor: theme.colors.outlineVariant }]}>
         <View style={styles.titleRow}>
-          <YouAvatar />
+          {onBack ? (
+            <IconButton
+              icon="arrow-left"
+              size={22}
+              onPress={onBack}
+              testID="chat-back"
+              accessibilityLabel="Back to boards"
+              style={{ marginLeft: -8, marginRight: 0 }}
+            />
+          ) : (
+            <YouAvatar />
+          )}
           <Text variant="headlineSmall" style={styles.title}>
             Jarvis
           </Text>
