@@ -8,7 +8,7 @@ jest.mock('../../src/theme/ThemeProvider', () => ({
   useThemePreference: () => ({ paperTheme: jest.requireActual('../../src/theme').lightTheme }),
 }));
 jest.mock('@expo/vector-icons', () => ({ MaterialCommunityIcons: () => null }));
-jest.mock('../../src/screens/Home/HomeScreen', () => () => null);
+jest.mock('../../src/navigation/HomeStackNavigator', () => () => null);
 jest.mock('../../src/navigation/DevicesStackNavigator', () => () => null);
 jest.mock('../../src/navigation/StoreStackNavigator', () => () => null);
 jest.mock('../../src/navigation/RoutinesStackNavigator', () => () => null);

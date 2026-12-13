@@ -30,6 +30,7 @@ import DeviceControlPanel from '../../components/device-controls/DeviceControlPa
 import type { DeviceListItem, JarvisButton, Room } from '../../types/SmartHome';
 import type { DevicesStackParamList } from '../../navigation/types';
 import KeyboardSafeView from '../../components/KeyboardSafeView';
+import StarButton from '../../components/boards/StarButton';
 
 type Props = NativeStackScreenProps<DevicesStackParamList, 'DeviceEdit'>;
 
@@ -194,6 +195,9 @@ const DeviceEditScreen = ({ navigation, route }: Props) => {
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
         <Appbar.Content title={device.name} />
+        <View style={{ marginRight: 12 }}>
+          <StarButton type={device.domain === 'scene' ? 'scene' : 'device'} refId={device.id} name={device.name} testID="device-star" />
+        </View>
       </Appbar.Header>
 
       <ScrollView contentContainerStyle={styles.content}>

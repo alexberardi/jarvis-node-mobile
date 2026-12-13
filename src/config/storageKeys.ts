@@ -101,3 +101,5 @@ export const PRESENCE_NOTIFY_ENABLED_KEY = '@jarvis/presence_notify_enabled';
 export const PRESENCE_PENDING_QUEUE_KEY = '@jarvis/presence_pending_queue';
 
 // Routines are server-owned (command-center) — no local routine storage keys.
+/** What Home opens to on this device: 'chat' (default) | 'boards' (BOARDS.md Q9) */
+export const HOME_OPENS_TO_KEY = '@jarvis/home_opens_to';

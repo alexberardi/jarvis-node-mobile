@@ -1,0 +1,153 @@
+appId: com.jarvis.nodemobile
+name: Home boards, favorites and a custom board
+# Home and boards (jarvis-server docs/BOARDS.md; src/screens/Home/HomeRootScreen.tsx,
+# BoardsScreen.tsx) as the seeded superuser: a seeded light is starred on its device screen;
+# You → Preferences → "Home opens to: Boards"; Home shows Favorites with the light (no live
+# state in the sandbox, so it reads "Not responding"), and a long press opens its device
+# screen inside the Home tab. A throwaway board is created from the dropdown, opens in
+# Arrange with Add tile, gets a heading and is saved; the robot icon shows the chat and its
+# back arrow returns to Boards. Then the board is deleted and the light un-starred.
+#
+# State: Home's preference is per device and clearState resets it. If the flow dies after
+# the star, the light stays in the superuser's Favorites; if it dies after the board is made,
+# an "E2E board <time>" stays: delete it from Arrange by hand. Neither breaks the next run.
+tags:
+  - home
+  - e2e
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+  DEVICE_NAME: "Kitchen Ceiling"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+
+# Star the light on its device screen
+- tapOn:
+    id: "tab-devices"
+- extendedWaitUntil:
+    visible:
+      text: ${DEVICE_NAME}
+    timeout: 20000
+- tapOn:
+    text: ${DEVICE_NAME}
+- extendedWaitUntil:
+    visible:
+      id: "device-star"
+    timeout: 15000
+- tapOn:
+    id: "device-star"
+- extendedWaitUntil:
+    visible:
+      id: "device-star"
+      selected: true
+    timeout: 10000
+- back
+
+# Home opens to Boards (You → Preferences)
+- runFlow: subflows/open-settings.yaml
+- tapOn:
+    id: "you-tab-preferences"
+- scrollUntilVisible:
+    element:
+      id: "home-opens-boards"
+    direction: DOWN
+- tapOn:
+    id: "home-opens-boards"
+- back
+- tapOn:
+    id: "tab-home"
+- extendedWaitUntil:
+    visible:
+      id: "board-picker"
+    timeout: 15000
+- assertVisible:
+    text: "Favorites"
+- extendedWaitUntil:
+    visible:
+      text: ${DEVICE_NAME}
+    timeout: 20000
+
+# A long press opens the device's controls, and Back returns to Home
+- longPressOn:
+    text: ${DEVICE_NAME}
+- extendedWaitUntil:
+    visible:
+      id: "device-star"
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      id: "board-picker"
+    timeout: 10000
+
+# A new board opens in Arrange with Add tile; add a heading and save
+- evalScript: ${output.board = 'E2E board ' + Date.now()}
+- tapOn:
+    id: "board-picker"
+- tapOn:
+    id: "board-new"
+- tapOn:
+    id: "board-name-input"
+- inputText: ${output.board}
+- tapOn:
+    id: "board-name-save"
+- extendedWaitUntil:
+    visible:
+      id: "add-tile-type-heading"
+    timeout: 15000
+- tapOn:
+    id: "add-tile-type-heading"
+- tapOn:
+    id: "add-tile-heading"
+- inputText: "Upstairs"
+- tapOn:
+    id: "add-tile-heading-add"
+- tapOn:
+    id: "arrange-done"
+- extendedWaitUntil:
+    visible:
+      id: "board-arrange"
+    timeout: 15000
+- assertVisible:
+    text: "Upstairs"
+- assertVisible:
+    text: ${output.board}
+
+# The robot shows the chat; its back arrow returns to Boards
+- tapOn:
+    id: "home-open-chat"
+- extendedWaitUntil:
+    visible:
+      id: "chat-back"
+    timeout: 10000
+- tapOn:
+    id: "chat-back"
+- extendedWaitUntil:
+    visible:
+      text: "Upstairs"
+    timeout: 10000
+
+# Clean up: delete the board (back to Favorites), then un-star the light in Arrange
+- tapOn:
+    id: "board-arrange"
+- tapOn:
+    id: "arrange-delete"
+# The alert's destructive button (RN puts the last button in the positive slot).
+- tapOn:
+    id: "android:id/button1"
+- extendedWaitUntil:
+    visible:
+      text: ${DEVICE_NAME}
+    timeout: 15000
+- tapOn:
+    id: "board-arrange"
+- tapOn:
+    id: "arrange-remove-0"
+- tapOn:
+    id: "arrange-done"
+- extendedWaitUntil:
+    visible:
+      id: "board-empty"
+    timeout: 15000

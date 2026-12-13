@@ -182,8 +182,15 @@ export type StoreStackParamList = {
   };
 };
 
+export type HomeStackParamList = {
+  HomeRoot: undefined;
+  DeviceEdit: DevicesStackParamList['DeviceEdit'];
+  CameraView: DevicesStackParamList['CameraView'];
+  CameraAreas: DevicesStackParamList['CameraAreas'];
+};
+
 export type MainTabParamList = {
-  HomeTab: undefined;
+  HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined;
   DevicesTab: NavigatorScreenParams<DevicesStackParamList> | undefined;
   StoreTab: NavigatorScreenParams<StoreStackParamList> | undefined;
   RoutinesTab: NavigatorScreenParams<RoutinesStackParamList> | undefined;

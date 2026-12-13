@@ -33,7 +33,7 @@ import { nodeDisplayName } from '../../utils/nodeKind';
 
 type Nav = NativeStackNavigationProp<DevicesStackParamList>;
 
-const DOMAIN_ICONS: Record<string, string> = {
+export const DOMAIN_ICONS: Record<string, string> = {
   light: 'lightbulb-outline',
   switch: 'power-plug-outline',
   fan: 'fan',

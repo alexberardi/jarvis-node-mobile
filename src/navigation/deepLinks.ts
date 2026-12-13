@@ -79,10 +79,19 @@ type Listener = () => void;
 let pending: QuickOpenIntent | null = null;
 const listeners = new Set<Listener>();
 
+// Counts intents ever stashed, so Home can tell a link arrived even after the chat consumed it.
+let seq = 0;
+
 export const setPendingIntent = (intent: QuickOpenIntent | null): void => {
   pending = intent;
-  if (intent) listeners.forEach((listener) => listener());
+  if (intent) {
+    seq += 1;
+    listeners.forEach((listener) => listener());
+  }
 };
+
+/** How many intents have been stashed so far (Home on Boards shows the chat when it grows). */
+export const pendingIntentSeq = (): number => seq;
 
 export const peekPendingIntent = (): QuickOpenIntent | null => pending;
 

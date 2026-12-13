@@ -19,6 +19,7 @@ tool can automate.
 | `auth-logout.yaml` | Log Out lands on Landing, and a relaunch stays logged out |
 | `nav-tabs.yaml` | the five tabs open (pick them by `tab-home`, `tab-devices`, `tab-pantry`, `tab-routines`, `tab-household`), and Devices, Routines and Nodes show seeded data; Pantry shows its gate (the rich sandbox has Pantry off) or, with Pantry on, the pantry |
 | `home-chat.yaml` | a chat message gets the scripted model's exact reply (`CHAT_MESSAGE` → `CHAT_REPLY`) |
+| `home-boards.yaml` | ★ on a device screen; Home opens to Boards (Preferences); Favorites shows the light and a long press opens it; a new board opens in Arrange, gets a heading, saves; the robot opens chat and back returns; cleanup deletes the board and un-stars |
 | `home-chat-tools.yaml` | the scripted model's tool turns (`DEVICE_`, `TIMER_`, `LIST_MESSAGE`: control_device, set_timer, a shopping-list add) reach the node's dispatch: the sandbox's node is not running, so each gets its `*_REPLY_OFFLINE` |
 | `inbox.yaml` | the seeded inbox opens from Home; the deep-research item shows its markdown and sources (InboxDetail), the interactive list its rows and live "Add {n}" count (InteractiveList), the deployed adapter its details (AdapterDeployed) |
 | `inbox-suggestion.yaml` | the seeded suggestion card's "Never suggest this" opens the server's answer (InboxCallbackResult), Suppressed suggestions lists it, and the flow un-blocks it |

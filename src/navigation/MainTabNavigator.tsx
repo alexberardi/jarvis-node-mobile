@@ -8,7 +8,7 @@ import DevicesStackNavigator from './DevicesStackNavigator';
 import HouseholdStackNavigator from './NodesStackNavigator';
 import RoutinesStackNavigator from './RoutinesStackNavigator';
 import StoreStackNavigator from './StoreStackNavigator';
-import HomeScreen from '../screens/Home/HomeScreen';
+import HomeStackNavigator from './HomeStackNavigator';
 import { MainTabParamList } from './types';
 import { useThemePreference } from '../theme/ThemeProvider';
 
@@ -42,12 +42,12 @@ const MainTabNavigator = () => {
     >
       <Tab.Screen
         name="HomeTab"
-        component={HomeScreen}
+        component={HomeStackNavigator}
         options={{
-          tabBarLabel: 'Chat',
+          tabBarLabel: 'Home',
           tabBarButtonTestID: 'tab-home',
           tabBarIcon: ({ color, size }) => (
-            <MaterialCommunityIcons name="chat-outline" color={color} size={size} />
+            <MaterialCommunityIcons name="view-dashboard-outline" color={color} size={size} />
           ),
         }}
       />
