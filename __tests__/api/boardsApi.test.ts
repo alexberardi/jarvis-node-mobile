@@ -1,11 +1,14 @@
 import apiClient from '../../src/api/apiClient';
 import {
+  commandLabel,
+  countdownText,
   isStarred,
   layoutRows,
   listBoards,
   moveTile,
   isKnownTile,
   nextSize,
+  packageSize,
   saveBoard,
   selectBoard,
   withStar,
@@ -61,11 +64,31 @@ it('cycles a tile through the sizes its type allows', () => {
 });
 
 it('knows its own tile types, and leaves the size of one it does not know alone', () => {
-  const pkg = { type: 'package', size: 'wide', ref: 'weather.forecast' } as any;
+  const future = { type: 'clock', size: 'wide', ref: 'x' } as any;
   expect(isKnownTile({ type: 'camera' })).toBe(true);
-  expect(isKnownTile(pkg)).toBe(false);
+  expect(isKnownTile({ type: 'package' })).toBe(true);
+  expect(isKnownTile(future)).toBe(false);
   expect(isKnownTile({ type: 'toString' } as any)).toBe(false);
-  expect(nextSize(pkg)).toBe('wide');
+  expect(nextSize(future)).toBe('wide');
+});
+
+describe('package tiles', () => {
+  const pkg = (size: BoardTile['size']) => ({ type: 'package', size, ref: 'weather.forecast' }) as BoardTile;
+  it('renders a package tile at a size its shape allows, else the shape default', () => {
+    expect(packageSize(pkg('small'), { sizes: ['small', 'wide'] } as any)).toBe('small');
+    expect(packageSize(pkg('large'), { sizes: ['wide', 'small'] } as any)).toBe('wide');
+    expect(packageSize(pkg('large'), undefined)).toBe('large');
+  });
+  it('reads a command name and a countdown', () => {
+    expect(commandLabel('get_weather')).toBe('Get weather');
+    expect(commandLabel('')).toBe('This package');
+    const now = Date.parse('2026-12-14T10:00:00Z');
+    expect(countdownText('2026-12-14T10:11:30Z', now)).toBe('12 min left');
+    expect(countdownText('2026-12-14T12:00:00Z', now)).toBe('2 h left');
+    expect(countdownText('2026-12-14T11:05:00Z', now)).toBe('1 h 5 min left');
+    expect(countdownText('2026-12-14T10:00:00Z', now)).toBeNull();
+    expect(countdownText('garbage', now)).toBeNull();
+  });
 });
 
 it('stars by appending a small tile and un-stars by removing it', () => {

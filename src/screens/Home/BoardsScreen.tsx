@@ -23,19 +23,22 @@ import {
   createBoard,
   deleteBoard,
   FAVORITES_ID,
+  getTileData,
   layoutRows,
   moveTile,
   nextSize,
+  packageSize,
   selectBoard,
   tileKey,
   TILE_SIZES,
+  tileDataKey,
 } from '../../api/boardsApi';
 import { getUnreadCount } from '../../api/inboxApi';
 import { listRoutines } from '../../api/routineApi';
 import { listDevices, listRooms } from '../../api/smartHomeApi';
 import { useAuth } from '../../auth/AuthContext';
 import AddTileDialog from '../../components/boards/AddTileDialog';
-import BoardTile, { TileContext, tileIcon, tileTitle } from '../../components/boards/BoardTile';
+import BoardTile, { TILE_POLL_MS, TileContext, tileIcon, tileTitle } from '../../components/boards/BoardTile';
 import Draggable, { type DragHandlers } from '../../components/Draggable';
 import YouAvatar from '../../components/YouAvatar';
 import { boardsKey, putBoardInCache, useBoards, useSaveBoard } from '../../hooks/useBoards';
@@ -196,10 +199,23 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
   const dragHandlers = useRef<DragHandlers<number>>({ start: () => {}, move: () => {}, end: () => {} });
   const heldIndex = useRef<number | null>(null);
 
+  // Package tiles' data, one request per board (jarvis-server docs/PACKAGE-TILES.md 4b).
+  const live = focused && foreground && visible && !arranging;
+  const hasPackages = board.tiles.some((t) => t.type === 'package');
+  const tileData = useQuery({
+    queryKey: tileDataKey(hh ?? '', board.id),
+    queryFn: () => getTileData(hh!, board.id),
+    enabled: !!hh && hasPackages && !arranging,
+    staleTime: 5_000,
+    retry: 0,
+    refetchInterval: (q) => (!live ? false : q.state.data?.some((e) => e.state === 'loading') ? 2_000 : TILE_POLL_MS),
+  });
+  const packages = useMemo(() => new Map((tileData.data ?? []).map((e) => [e.index, e])), [tileData.data]);
+
   const ctx: TileContext = useMemo(
     () => ({
       householdId: hh ?? '',
-      live: focused && foreground && visible && !arranging,
+      live,
       devices: new Map((devices.data ?? []).map((d) => [d.id, d])),
       routines: new Map((routines.data ?? []).map((r) => [r.id, r])),
       rooms: new Map((rooms.data ?? []).map((r) => [r.id, r])),
@@ -208,8 +224,10 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
       openDevice: (d) => navigation.navigate('DeviceEdit', { deviceId: d.id, householdId: d.household_id }),
       openCamera: (d) => navigation.navigate('CameraView', { deviceId: d.id, householdId: d.household_id, deviceName: d.name }),
       openNowPlaying: () => navigation.navigate('NowPlaying'),
+      packages: tileData.data,
+      refreshPackages: () => qc.invalidateQueries({ queryKey: tileDataKey(hh ?? '', board.id) }),
     }),
-    [hh, focused, foreground, visible, arranging, devices.data, routines.data, rooms.data,
+    [hh, live, board.id, tileData.data, qc, devices.data, routines.data, rooms.data,
       devices.isFetched, routines.isFetched, rooms.isFetched, navigation],
   );
 
@@ -250,6 +268,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
     rooms.refetch();
     qc.invalidateQueries({ queryKey: ['deviceState', hh] });
     qc.invalidateQueries({ queryKey: ['playback', hh] });
+    if (hasPackages) tileData.refetch();
   };
 
   const renderCell = (i: number) => {
@@ -263,12 +282,14 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
             ctx={ctx}
             testID={`board-tile-${i}`}
             onRemove={board.can_edit ? () => removeTileNow(i) : undefined}
+            pkg={packages.get(i)}
           />
         </View>
       );
     }
     const isSel = selected === i;
-    const canResize = !isFav && (TILE_SIZES[t.type]?.length ?? 0) > 1;
+    // shortcut: a package tile isn't resized yet (its sizes are its shape's, from tile-data), as on the web.
+    const canResize = !isFav && t.type !== 'package' && (TILE_SIZES[t.type]?.length ?? 0) > 1;
     return (
       <View key={tileKey(t, i)} style={styles.cell} ref={(v) => { cells.current[key] = v; }} collapsable={false}>
         <Draggable payload={i} handlers={dragHandlers}>
@@ -323,7 +344,9 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
       .mutateAsync({ id: board.id, body: { name: board.name, visibility: board.visibility, tiles: board.tiles.filter((_, j) => j !== i) } })
       .catch(() => setSnack('Could not remove the tile'));
 
-  const rows = layoutRows(tiles);
+  // A package tile flows at the size its shape allows (packageSize), outside Arrange.
+  const shown = arranging ? tiles : tiles.map((t, i) => (t.type === 'package' ? { ...t, size: packageSize(t, packages.get(i)) } : t));
+  const rows = layoutRows(shown);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]} testID="boards-screen">
@@ -431,7 +454,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
           {rows.map((r) => (
             <View key={r.join('-')} style={styles.row}>
               {r.map(renderCell)}
-              {r.length === 1 && tiles[r[0]].size === 'small' && <View style={styles.cell} />}
+              {r.length === 1 && shown[r[0]].size === 'small' && <View style={styles.cell} />}
             </View>
           ))}
           {tiles.length === 0 && !arranging && (

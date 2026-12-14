@@ -1,0 +1,86 @@
+import React from 'react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { PaperProvider } from 'react-native-paper';
+
+import PackageTile from '../../src/components/boards/PackageTile';
+import { sendInteractiveCallback } from '../../src/api/commandCenterApi';
+import { awaitOutcome } from '../../src/components/InteractiveElementsSection';
+import type { PackageTileEntry } from '../../src/api/boardsApi';
+import { lightTheme } from '../../src/theme';
+
+jest.mock('../../src/api/commandCenterApi', () => ({ sendInteractiveCallback: jest.fn() }));
+jest.mock('../../src/components/InteractiveElementsSection', () => ({ awaitOutcome: jest.fn() }));
+
+const tile = { type: 'package', size: 'wide', ref: 'shopping.list' } as const;
+const entry = (over: Partial<PackageTileEntry>): PackageTileEntry => ({
+  index: 0, ref: 'shopping.list', state: 'ready', command: 'shopping_list', title: 'Shopping', node_id: 'n1', ...over,
+});
+
+const renderTile = (e: PackageTileEntry | undefined, notify = jest.fn(), refresh = jest.fn()) =>
+  render(
+    <PaperProvider theme={lightTheme}>
+      <PackageTile tile={tile} size="wide" entry={e} testID="t" notify={notify} refresh={refresh} />
+    </PaperProvider>,
+  );
+
+beforeEach(() => jest.clearAllMocks());
+
+it('draws a list with its rows and the count left over', () => {
+  const { getByText } = renderTile(entry({ data: { shape: 'list', rows: [{ title: 'Milk', subtitle: '2' }, { title: 'Eggs' }], more: 3 } }));
+  expect(getByText('Shopping')).toBeTruthy();
+  expect(getByText('Milk')).toBeTruthy();
+  expect(getByText('Eggs')).toBeTruthy();
+  expect(getByText('and 3 more')).toBeTruthy();
+});
+
+it('draws a value, a status with its countdown, and a notice', () => {
+  const ends = new Date(Date.now() + 12 * 60_000 - 1000).toISOString();
+  expect(renderTile(entry({ data: { shape: 'value', value: '18°', label: 'Light rain' } })).getByText('18°')).toBeTruthy();
+  expect(renderTile(entry({ data: { shape: 'status', title: 'Dryer', status: 'Drying', ends_at: ends } })).getByText(/Drying · 12 min left/)).toBeTruthy();
+  expect(renderTile(entry({ data: { shape: 'list', notice: 'Connect your account' } })).getByText('Connect your account')).toBeTruthy();
+});
+
+it('shows not installed and a broken tile without offering to delete them (P8)', () => {
+  const a = renderTile(entry({ state: 'not_installed', title: undefined }));
+  expect(a.getByText('Shopping list')).toBeTruthy();
+  expect(a.getByText('Not installed')).toBeTruthy();
+  const b = renderTile(entry({ state: 'error', error: 'bad shape' }));
+  expect(b.getByText("This tile isn't working")).toBeTruthy();
+  expect(b.getByText('bad shape')).toBeTruthy();
+  expect(b.queryByText(/delete/i)).toBeNull();
+});
+
+it('offline keeps the last data with its buttons off, or says the node is offline', () => {
+  const button = { id: 'b1', label: 'Clear', command: 'shopping_list', callback: 'clear', data: {} };
+  const a = renderTile(entry({ state: 'offline', node_name: 'Kitchen', as_of: '2026-12-14T10:00:00Z',
+    data: { shape: 'value', value: '3', label: 'items', buttons: [button] } }));
+  expect(a.getByText('3')).toBeTruthy();
+  expect(a.getByText(/Kitchen is offline/)).toBeTruthy();
+  expect(a.getByTestId('t-button-b1')).toBeDisabled();
+  const b = renderTile(entry({ state: 'offline', node_name: 'Kitchen' }));
+  expect(b.getByText('Not available: Kitchen is offline')).toBeTruthy();
+});
+
+it('a button runs its callback on the tile\'s node, reports a failure and asks for new data', async () => {
+  jest.useFakeTimers();
+  (sendInteractiveCallback as jest.Mock).mockResolvedValue({ id: 'job1' });
+  (awaitOutcome as jest.Mock).mockResolvedValue({ failed: true, message: 'List is locked' });
+  const notify = jest.fn();
+  const refresh = jest.fn();
+  const button = { id: 'b1', label: 'Clear', command: 'shopping_list', callback: 'clear', data: { all: true } };
+  const { getByTestId } = renderTile(entry({ data: { shape: 'value', value: '3', label: 'items', buttons: [button] } }), notify, refresh);
+  await act(async () => fireEvent.press(getByTestId('t-button-b1')));
+  expect(sendInteractiveCallback).toHaveBeenCalledWith({
+    command_name: 'shopping_list', callback_name: 'clear', data: { all: true }, target_node_id: 'n1', navigation_type: 'stack',
+  });
+  await waitFor(() => expect(notify).toHaveBeenCalledWith('List is locked'));
+  expect(refresh).toHaveBeenCalledTimes(1);
+  act(() => jest.advanceTimersByTime(2000));
+  expect(refresh).toHaveBeenCalledTimes(2);
+  jest.useRealTimers();
+});
+
+it('a loading tile with no data yet is a placeholder', () => {
+  expect(renderTile(entry({ state: 'loading' })).getByLabelText('Shopping: loading')).toBeTruthy();
+  expect(renderTile(undefined).getByLabelText('shopping.list: loading')).toBeTruthy();
+});

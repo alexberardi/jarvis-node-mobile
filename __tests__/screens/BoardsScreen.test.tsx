@@ -4,7 +4,7 @@ import { PaperProvider } from 'react-native-paper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import BoardsScreen from '../../src/screens/Home/BoardsScreen';
-import { createBoard, deleteBoard, listBoards, saveBoard, selectBoard } from '../../src/api/boardsApi';
+import { createBoard, deleteBoard, getTileData, listBoards, saveBoard, selectBoard } from '../../src/api/boardsApi';
 import { lightTheme } from '../../src/theme';
 
 const mockNavigate = jest.fn();
@@ -24,6 +24,7 @@ jest.mock('../../src/api/boardsApi', () => ({
   saveBoard: jest.fn(),
   deleteBoard: jest.fn(),
   selectBoard: jest.fn(),
+  getTileData: jest.fn(),
 }));
 jest.mock('../../src/api/smartHomeApi', () => ({
   listDevices: jest.fn().mockResolvedValue([
@@ -148,7 +149,7 @@ it('the robot icon opens the chat', async () => {
 });
 
 it('Arrange keeps a tile type it does not know as it is, without a size control', async () => {
-  const pkg = { type: 'package', size: 'wide', ref: 'weather.forecast', params: { location: 'Home' } };
+  const pkg = { type: 'clock', size: 'wide', ref: 'x', params: { zone: 'UTC' } };
   (listBoards as jest.Mock).mockResolvedValue({ boards: [FAV, { ...LIVING, tiles: [tile('d1'), pkg] }], last_board_id: 'brd_1' });
   const { findByText, getByTestId, queryByTestId } = renderScreen();
   await findByText('Needs a newer app');
@@ -158,4 +159,25 @@ it('Arrange keeps a tile type it does not know as it is, without a size control'
   fireEvent.press(getByTestId('arrange-tile-0'));
   await act(async () => fireEvent.press(getByTestId('arrange-done')));
   expect(saveBoard).toHaveBeenCalledWith('hh', 'brd_1', { name: 'Living room', visibility: 'private', tiles: [pkg, tile('d1')] });
+});
+
+it('shows a package tile from the board\'s tile data, with no size control in Arrange', async () => {
+  const pkg = { type: 'package', size: 'large', ref: 'weather.forecast', params: { location: 'Home' } };
+  (listBoards as jest.Mock).mockResolvedValue({ boards: [FAV, { ...LIVING, tiles: [tile('d1'), pkg] }], last_board_id: 'brd_1' });
+  (getTileData as jest.Mock).mockResolvedValue([
+    { index: 1, ref: 'weather.forecast', state: 'ready', command: 'weather', title: 'Weather', shape: 'value', sizes: ['small', 'wide'],
+      node_id: 'n1', data: { shape: 'value', value: '18°', label: 'Light rain', icon: 'weather-rainy' } },
+  ]);
+  const { findByText, getByTestId, queryByTestId } = renderScreen();
+  await findByText('18°');
+  expect(getTileData).toHaveBeenCalledWith('hh', 'brd_1');
+  fireEvent.press(getByTestId('board-arrange'));
+  expect(queryByTestId('arrange-resize-1')).toBeNull();
+  await findByText('Weather');
+});
+
+it('asks for no tile data when the board has no package tile', async () => {
+  const { findByText } = renderScreen();
+  await findByText('Lamp');
+  expect(getTileData).not.toHaveBeenCalled();
 });

@@ -1,0 +1,230 @@
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Button, Icon, ProgressBar, Text, useTheme } from 'react-native-paper';
+
+import {
+  commandLabel,
+  countdownText,
+  type BoardTile,
+  type PackageTileData,
+  type PackageTileEntry,
+  type TileSize,
+} from '../../api/boardsApi';
+import { sendInteractiveCallback, type InteractiveElement } from '../../api/commandCenterApi';
+import { parseServerDate } from '../../utils/serverTime';
+import { formatTime } from '../../utils/time';
+import { awaitOutcome } from '../InteractiveElementsSection';
+
+/**
+ * A package's board tile (jarvis-server docs/PACKAGE-TILES.md): its data in one of the three
+ * shapes core owns (value, list, status, or a notice in their place), up to two buttons that run
+ * the command's callbacks like a notification's (P1), and the loading, offline, not installed and
+ * error states (P5, P8). The data comes from the board's one tile-data query (BoardsScreen).
+ * Packages name MaterialCommunityIcons icons, which Paper draws as they are.
+ */
+interface Props {
+  tile: BoardTile;
+  /** The size it renders at (packageSize). */
+  size: TileSize;
+  entry: PackageTileEntry | undefined;
+  testID: string;
+  notify: (msg: string) => void;
+  /** Asks for the board's tile data again (after a tap, or when a countdown ends). */
+  refresh: () => void;
+}
+
+const PackageTile: React.FC<Props> = ({ tile, size, entry, testID, notify, refresh }) => {
+  const theme = useTheme();
+  const muted = { color: theme.colors.onSurfaceVariant };
+  const box = [styles.tile, size === 'large' && styles.large, { backgroundColor: theme.colors.elevation.level2 }];
+  const title = entry?.title ?? tile.ref ?? 'Package tile';
+
+  const problem = (line: string, icon: string, reason?: string, name = title) => (
+    <View testID={testID} style={box} accessible accessibilityLabel={`${name}: ${line}`}>
+      <Icon source={icon} size={24} color={theme.colors.onSurfaceVariant} />
+      <View>
+        <Text variant="titleSmall" numberOfLines={1}>{name}</Text>
+        <Text variant="bodySmall" style={muted}>{line}</Text>
+        {!!reason && <Text variant="labelSmall" numberOfLines={2} style={muted}>{reason}</Text>}
+      </View>
+    </View>
+  );
+
+  if (!entry || (entry.state === 'loading' && !entry.data)) {
+    return (
+      <View testID={testID} style={box} accessible accessibilityLabel={`${title}: loading`}>
+        <ActivityIndicator size={18} style={styles.start} />
+        <Text variant="titleSmall" numberOfLines={1} style={muted}>{entry?.title ?? ''}</Text>
+      </View>
+    );
+  }
+  if (entry.state === 'not_installed') {
+    // No node reports it now, so there is no title: the command's name stands in.
+    return problem('Not installed', 'puzzle-outline', undefined, entry.title ?? commandLabel(entry.command));
+  }
+  if (entry.state === 'error') return problem("This tile isn't working", 'alert-outline', entry.error);
+  const offline = entry.state === 'offline';
+  const node = entry.node_name || 'Its node';
+  if (offline && !entry.data) return problem(`Not available: ${node} is offline`, 'cloud-off-outline');
+
+  const data = entry.data as PackageTileData;
+  const asOf = parseServerDate(entry.as_of);
+  return (
+    <View testID={testID} style={[box, styles.gap]} accessibilityLabel={offline ? `${title}, offline` : title}>
+      <Shape title={title} data={data} onCountdownEnd={refresh} />
+      {offline && (
+        <View style={styles.offline}>
+          <Icon source="cloud-off-outline" size={14} color={theme.colors.onSurfaceVariant} />
+          <Text variant="labelSmall" numberOfLines={3} style={[muted, styles.flex]}>
+            {asOf ? `As of ${formatTime(asOf)}, ` : ''}{node} is offline
+          </Text>
+        </View>
+      )}
+      {!!data.buttons?.length && (
+        <Buttons buttons={data.buttons} nodeId={entry.node_id} disabled={offline} testID={testID} notify={notify} refresh={refresh} />
+      )}
+    </View>
+  );
+};
+
+const Shape: React.FC<{ title: string; data: PackageTileData; onCountdownEnd: () => void }> = ({ title, data, onCountdownEnd }) => {
+  const theme = useTheme();
+  const muted = { color: theme.colors.onSurfaceVariant };
+  if (data.notice) {
+    return (
+      <View>
+        <Text variant="labelMedium" numberOfLines={1} style={muted}>{title}</Text>
+        <Text variant="bodyMedium">{data.notice}</Text>
+      </View>
+    );
+  }
+  if (data.shape === 'list') {
+    const rows = data.rows ?? [];
+    return (
+      <View style={styles.list}>
+        <Text variant="labelMedium" numberOfLines={1} style={muted}>{title}</Text>
+        {rows.length === 0 ? (
+          <Text variant="bodyMedium" style={muted}>{data.empty || 'Nothing here'}</Text>
+        ) : (
+          rows.map((r, i) => (
+            <View key={i} style={styles.row}>
+              {!!r.icon && <Icon source={r.icon} size={16} color={theme.colors.onSurfaceVariant} />}
+              <Text variant="bodyMedium" numberOfLines={1} style={styles.flex}>{r.title}</Text>
+              {!!r.subtitle && <Text variant="bodySmall" style={muted}>{r.subtitle}</Text>}
+            </View>
+          ))
+        )}
+        {!!data.more && <Text variant="bodySmall" style={muted}>and {data.more} more</Text>}
+      </View>
+    );
+  }
+  if (data.shape === 'status') {
+    return (
+      <>
+        <Icon source={data.icon || 'puzzle-outline'} size={24} color={theme.colors.onSurfaceVariant} />
+        <View>
+          <Text variant="titleSmall" numberOfLines={1}>{data.title || title}</Text>
+          <Text variant="bodySmall" numberOfLines={1} style={muted}>
+            {data.status}
+            {!!data.ends_at && <Countdown endsAt={data.ends_at} onEnd={onCountdownEnd} />}
+          </Text>
+          {typeof data.progress === 'number' && (
+            <ProgressBar progress={Math.min(1, Math.max(0, data.progress))} style={styles.progress} accessibilityLabel={data.title || title} />
+          )}
+        </View>
+      </>
+    );
+  }
+  return (
+    <>
+      <Icon source={data.icon || 'puzzle-outline'} size={24} color={theme.colors.onSurfaceVariant} />
+      <View>
+        <Text variant="headlineSmall" numberOfLines={1}>{data.value}</Text>
+        <Text variant="bodySmall" numberOfLines={1} style={muted}>{data.label}</Text>
+        {!!data.detail && <Text variant="labelSmall" numberOfLines={1} style={muted}>{data.detail}</Text>}
+      </View>
+    </>
+  );
+};
+
+/** Counts down to endsAt without asking the server, then asks once for the tile's new data. */
+const Countdown: React.FC<{ endsAt: string; onEnd: () => void }> = ({ endsAt, onEnd }) => {
+  const [now, setNow] = useState(() => Date.now());
+  const text = countdownText(endsAt, now);
+  useEffect(() => {
+    if (text === null) return;
+    const t = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(t);
+  }, [text]);
+  const ended = text === null;
+  useEffect(() => {
+    if (ended) onEnd();
+    // Once per end time; onEnd is a fresh closure every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ended, endsAt]);
+  return text ? <> · {text}</> : null;
+};
+
+/** A tile's buttons (P1): each runs its callback on the node the data came from, as the viewer. */
+const Buttons: React.FC<{
+  buttons: InteractiveElement[];
+  nodeId?: string;
+  disabled: boolean;
+  testID: string;
+  notify: (msg: string) => void;
+  refresh: () => void;
+}> = ({ buttons, nodeId, disabled, testID, notify, refresh }) => {
+  const [pending, setPending] = useState<string | null>(null);
+  const tap = async (b: InteractiveElement) => {
+    if (!nodeId || pending) return;
+    setPending(b.id);
+    try {
+      const job = await sendInteractiveCallback({
+        command_name: b.command, callback_name: b.callback, data: b.data ?? {}, target_node_id: nodeId, navigation_type: 'stack',
+      });
+      const outcome = await awaitOutcome(job.id);
+      if (outcome.failed) notify(outcome.message);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "That didn't work");
+    } finally {
+      setPending(null);
+      // jarvisd marks the command's tiles due when the callback finishes; ask now, then once more
+      // for the fetch that started.
+      refresh();
+      setTimeout(refresh, 2000);
+    }
+  };
+  return (
+    <View style={styles.buttons}>
+      {buttons.slice(0, 2).map((b) => (
+        <Button
+          key={b.id}
+          testID={`${testID}-button-${b.id}`}
+          mode="contained-tonal"
+          compact
+          disabled={disabled || !nodeId || (pending !== null && pending !== b.id)}
+          loading={pending === b.id}
+          accessibilityHint={b.sublabel}
+          onPress={() => void tap(b)}
+        >
+          {b.label}
+        </Button>
+      ))}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  tile: { flex: 1, minHeight: 96, borderRadius: 16, padding: 12, justifyContent: 'space-between' },
+  large: { minHeight: 200 },
+  gap: { gap: 8 },
+  start: { alignSelf: 'flex-start' },
+  flex: { flex: 1 },
+  list: { gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  offline: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  progress: { marginTop: 6, borderRadius: 3 },
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+});
+
+export default PackageTile;
