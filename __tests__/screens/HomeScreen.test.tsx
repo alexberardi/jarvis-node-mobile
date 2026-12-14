@@ -72,6 +72,7 @@ const EMPTY_THREAD = { messages: [], retention_days: 90 };
 const mockGetThread = jest.fn().mockResolvedValue(EMPTY_THREAD);
 jest.mock('../../src/api/threadApi', () => ({
   getThread: (...args: any[]) => mockGetThread(...args),
+  onThreadCleared: () => () => {},
 }));
 
 const mockGetUnreadCount = jest.fn().mockResolvedValue(0);

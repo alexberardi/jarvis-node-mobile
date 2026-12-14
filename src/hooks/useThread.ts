@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getThread, ThreadMessage } from '../api/threadApi';
+import { getThread, onThreadCleared, ThreadMessage } from '../api/threadApi';
 
 const PAGE = 50;
 
@@ -47,6 +47,7 @@ export function useThread(householdId: string | null | undefined): ThreadHistory
   }, [householdId]);
 
   useEffect(reload, [reload]);
+  useEffect(() => onThreadCleared(reload), [reload]);
 
   const loadOlder = useCallback(() => {
     if (!householdId || loadingOlder || messages.length === 0) return;

@@ -3,7 +3,16 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useThread } from '../../src/hooks/useThread';
 
 const mockGet = jest.fn();
-jest.mock('../../src/api/threadApi', () => ({ getThread: (...a: unknown[]) => mockGet(...a) }));
+let mockCleared: (() => void) | null = null;
+jest.mock('../../src/api/threadApi', () => ({
+  getThread: (...a: unknown[]) => mockGet(...a),
+  onThreadCleared: (fn: () => void) => {
+    mockCleared = fn;
+    return () => {
+      mockCleared = null;
+    };
+  },
+}));
 
 const msg = (id: number) => ({ id, role: 'user', source: 'chat', text: `m${id}`, inbox_item_id: null, category: '', created_at: '' });
 const page = (from: number, n: number) => ({ messages: Array.from({ length: n }, (_, i) => msg(from + i)), retention_days: 90 });
@@ -39,4 +48,12 @@ it('drops a reply from the household it left', async () => {
   await waitFor(() => expect(result.current.messages).toHaveLength(2));
   await act(async () => resolveOld(page(100, 5)));
   expect(result.current.messages.map((m) => m.id)).toEqual([1, 2]);
+});
+
+it('reloads when the history is cleared', async () => {
+  mockGet.mockResolvedValueOnce(page(1, 3)).mockResolvedValueOnce({ messages: [], retention_days: 90 });
+  const { result } = renderHook(() => useThread('hh'));
+  await waitFor(() => expect(result.current.messages).toHaveLength(3));
+  act(() => mockCleared!());
+  await waitFor(() => expect(result.current.messages).toHaveLength(0));
 });
