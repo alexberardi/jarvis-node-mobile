@@ -4,7 +4,7 @@ import { act, render, fireEvent, waitFor } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 
 import HomeScreen from '../../src/screens/Home/HomeScreen';
-import { setPendingIntent } from '../../src/navigation/deepLinks';
+import { openChatWithDraft, setPendingIntent } from '../../src/navigation/deepLinks';
 import { lightTheme } from '../../src/theme';
 
 const mockNavigate = jest.fn();
@@ -66,6 +66,12 @@ jest.mock('../../src/hooks/useVoiceRecording', () => ({
     startRecording: mockStartRecording,
     stopRecording: mockStopRecording,
   }),
+}));
+
+const EMPTY_THREAD = { messages: [], retention_days: 90 };
+const mockGetThread = jest.fn().mockResolvedValue(EMPTY_THREAD);
+jest.mock('../../src/api/threadApi', () => ({
+  getThread: (...args: any[]) => mockGetThread(...args),
 }));
 
 const mockGetUnreadCount = jest.fn().mockResolvedValue(0);
@@ -183,6 +189,7 @@ describe('HomeScreen', () => {
       data: `b64:${img.uri}`,
     }));
     mockGetUnreadCount.mockResolvedValue(0);
+    mockGetThread.mockResolvedValue(EMPTY_THREAD);
     mockStartRecording.mockResolvedValue(true);
     setPendingIntent(null);
     // Auto-listen only starts when the app is foreground-active.
@@ -553,6 +560,52 @@ describe('HomeScreen', () => {
       });
       expect(mockSendMessage).toHaveBeenCalledWith('hello');
       expect(mockPrepareChatImage).not.toHaveBeenCalled();
+    });
+  });
+  describe('thread', () => {
+    const yesterday = new Date(Date.now() - 86400000).toISOString();
+    const now = new Date().toISOString();
+    const THREAD = {
+      retention_days: 90,
+      messages: [
+        { id: 1, role: 'user', source: 'voice', text: 'what is on tomorrow', inbox_item_id: null, category: '', created_at: yesterday },
+        { id: 2, role: 'assistant', source: 'inbox', text: 'Morning brief\nTwo meetings', inbox_item_id: 'in_9', category: 'brief', created_at: now },
+      ],
+    };
+
+    it('shows the stored thread above the conversation, with days, sources and cards', async () => {
+      mockGetThread.mockResolvedValue(THREAD);
+      setUseChat({ messages: [{ id: 'live', role: 'user', content: 'hello again', timestamp: Date.now() }] });
+      const s = render(<HomeScreen />, { wrapper });
+      await s.findByText('what is on tomorrow');
+      expect(mockGetThread).toHaveBeenCalledWith('household-1', undefined, 50);
+      expect(s.getByText('Yesterday')).toBeTruthy();
+      expect(s.getAllByText('Today')).toHaveLength(1);
+      expect(s.getByText('Said aloud')).toBeTruthy();
+      expect(s.getByText('**Morning brief**\n\nTwo meetings')).toBeTruthy();
+      expect(s.getByText('hello again')).toBeTruthy();
+      fireEvent.press(s.getByTestId('thread-card-2'));
+      expect(mockNavigate).toHaveBeenCalledWith('Inbox', { screen: 'InboxDetail', params: { itemId: 'in_9' } });
+    });
+
+    it('reloads the thread when a new conversation starts', async () => {
+      const s = render(<HomeScreen />, { wrapper });
+      await waitFor(() => expect(mockGetThread).toHaveBeenCalledTimes(1));
+      fireEvent.press(s.getByTestId('new-conversation'));
+      expect(mockClearConversation).toHaveBeenCalled();
+      await waitFor(() => expect(mockGetThread).toHaveBeenCalledTimes(2));
+    });
+
+    it('opens Tasks', () => {
+      const s = render(<HomeScreen />, { wrapper });
+      fireEvent.press(s.getByTestId('tasks-button'));
+      expect(mockNavigate).toHaveBeenCalledWith('Tasks');
+    });
+
+    it("puts Tasks' Edit message in the composer", async () => {
+      openChatWithDraft('Change my watch "Kettle" (id wt_1): ');
+      const s = render(<HomeScreen />, { wrapper });
+      await waitFor(() => expect(s.getByTestId('chat-input').props.value).toBe('Change my watch "Kettle" (id wt_1): '));
     });
   });
 });

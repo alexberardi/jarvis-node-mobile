@@ -1,0 +1,76 @@
+appId: com.jarvis.nodemobile
+name: Thread history and Tasks
+# ALWAYS-ON.md G3 on the phone. An errand scheduled in chat (the scripted model's
+# schedule_errand rule, jarvis-server e2e/llm/mobile.json) stays in the stored thread:
+# after a new conversation it is shown above it as history. Tasks (src/screens/Tasks/TasksScreen.tsx,
+# the chat header's list icon) lists it; Edit opens the chat with a message naming it; Stop asks
+# first and cancels it.
+tags:
+  - home
+  - chat
+  - tasks
+  - e2e
+env:
+  TASK_MESSAGE: "every morning at 8, check the e2e weather"
+  TASK_GOAL: "Check the e2e weather and say if I need an umbrella"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- extendedWaitUntil:
+    visible:
+      text: "Message Jarvis.*"
+    timeout: 120000
+- tapOn:
+    id: "chat-input"
+- inputText: "${TASK_MESSAGE}"
+- tapOn:
+    id: "send-button"
+- extendedWaitUntil:
+    visible:
+      # The reply renders as markdown, which curls the apostrophe.
+      text: "Okay — I.ll do that every day, starting.*"
+    timeout: 240000
+
+# A new conversation: the one just ended is history now, under a day label.
+- tapOn:
+    id: "new-conversation"
+- extendedWaitUntil:
+    visible:
+      text: "Today"
+    timeout: 30000
+- assertVisible:
+    text: "${TASK_MESSAGE}"
+
+- tapOn:
+    id: "tasks-button"
+- assertVisible:
+    id: "task-list"
+- assertVisible:
+    text: "Scheduled"
+- assertVisible:
+    text: "${TASK_GOAL}"
+- assertVisible:
+    text: "Every day.*"
+
+# Edit: back on the chat with the task named in the composer.
+- tapOn:
+    id: "task-edit-sch_.*"
+- assertVisible:
+    id: "chat-input"
+- assertVisible:
+    text: "Change my scheduled errand \"${TASK_GOAL}\".*id sch_.*"
+
+# Stop: confirm, and the list is empty.
+- tapOn:
+    id: "tasks-button"
+- tapOn:
+    id: "task-stop-sch_.*"
+- assertVisible:
+    text: "Cancel this scheduled errand?"
+- tapOn:
+    text: "Cancel it"
+- extendedWaitUntil:
+    visible:
+      text: "Nothing on the go"
+    timeout: 30000

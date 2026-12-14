@@ -211,4 +211,5 @@ export type RootStackParamList = {
   Phonebook: NavigatorScreenParams<PhonebookStackParamList> | undefined;
   CallContext: NavigatorScreenParams<CallContextStackParamList> | undefined;
   NowPlaying: undefined;
+  Tasks: undefined;
 };

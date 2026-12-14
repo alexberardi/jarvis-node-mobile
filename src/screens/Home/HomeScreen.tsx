@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -56,11 +56,16 @@ import { usePendingNode } from '../../contexts/PendingNodeContext';
 import { nodeDisplayName } from '../../utils/nodeKind';
 import { helpCopy } from '../../copy/help';
 import { useChat } from '../../hooks/useChat';
+import { useThread } from '../../hooks/useThread';
+import type { ThreadMessage } from '../../api/threadApi';
+import { inboxRouteForCategory } from '../../utils/inboxRoute';
+import { parseServerTimestamp } from '../../utils/serverTime';
 import { useChatCapabilities } from '../../hooks/useChatCapabilities';
 import { useFirstRun } from '../../hooks/useFirstRun';
 import { useVoiceRecording } from '../../hooks/useVoiceRecording';
 import { RootStackParamList } from '../../navigation/types';
 import {
+  consumeChatDraft,
   consumePendingIntent,
   peekPendingIntent,
   subscribePendingIntent,
@@ -132,6 +137,9 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
     if (!peekPendingIntent()) return;
     const intent = consumePendingIntent();
     if (intent === 'stt') setPendingAutoListen(true);
+    // Tasks' Edit: a message naming the task, for the member to finish and send.
+    const draft = consumeChatDraft();
+    if (draft) setInputText(draft);
   }, []);
 
   // Drain when the screen gains focus — covers login -> Home, cross-tab, and
@@ -241,6 +249,20 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
     onAssistantDone: handleAutoPlay,
     onImagesRejected: handleImagesRejected,
   });
+
+  // The member's stored thread, above the open conversation (ALWAYS-ON.md G3).
+  const thread = useThread(householdId);
+  const listData = useMemo(
+    () => [...thread.messages.map(threadToChat), ...messages],
+    [thread.messages, messages],
+  );
+  // Loading an older page grows the list at the top: don't jump to the bottom for it.
+  const keepScroll = useRef(false);
+  const startNewConversation = useCallback(() => {
+    clearConversation();
+    // The conversation just ended is in the thread now: show it as history.
+    thread.reload();
+  }, [clearConversation, thread.reload]);
 
   // Tools have been reported by the node (or we've stopped waiting). Until then
   // the chat input is disabled so users can't send before tools are available.
@@ -541,20 +563,53 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
 
   const renderMessage = useCallback(
     ({ item, index }: { item: ChatMessage; index: number }) => {
-      const isLast = index === messages.length - 1;
+      const isLast = index === listData.length - 1;
       const isStreamingThis = isLoading && isLast && item.role === 'assistant';
+      const day = dayLabel(item.timestamp);
+      const newDay = thread.messages.length > 0 && (index === 0 || dayLabel(listData[index - 1].timestamp) !== day);
+      const t = item.thread;
+      const note = t && t.role === 'user' ? SOURCE_NOTE[t.source] : '';
 
       return (
-        <ChatBubble
-          message={item}
-          isStreaming={isStreamingThis}
-          onPlayTTS={(text) => handlePlayTTS(text, item.id)}
-          isSpeaking={speakingMsgId === item.id}
-          onAction={handleAction}
-        />
+        <View>
+          {newDay && (
+            <Text variant="labelSmall" style={[styles.dayLabel, { color: theme.colors.onSurfaceVariant }]}>
+              {day}
+            </Text>
+          )}
+          <ChatBubble
+            message={item}
+            isStreaming={isStreamingThis}
+            onPlayTTS={(text) => handlePlayTTS(text, item.id)}
+            isSpeaking={speakingMsgId === item.id}
+            onAction={handleAction}
+          />
+          {!!note && (
+            <Text variant="labelSmall" style={[styles.sourceNote, { color: theme.colors.onSurfaceVariant }]}>
+              {note}
+            </Text>
+          )}
+          {t?.inbox_item_id && (
+            <Button
+              mode="text"
+              compact
+              icon="card-text-outline"
+              style={styles.openCard}
+              testID={`thread-card-${t.id}`}
+              onPress={() =>
+                navigation.navigate('Inbox', {
+                  screen: inboxRouteForCategory(t.category),
+                  params: { itemId: t.inbox_item_id! },
+                } as never)
+              }
+            >
+              Open card
+            </Button>
+          )}
+        </View>
       );
     },
-    [messages.length, isLoading, handlePlayTTS, speakingMsgId, handleAction],
+    [listData, thread.messages.length, isLoading, handlePlayTTS, speakingMsgId, handleAction, navigation, theme],
   );
 
   return (
@@ -599,8 +654,18 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
           <IconButton
             icon="plus-circle-outline"
             size={22}
-            onPress={clearConversation}
+            onPress={startNewConversation}
             iconColor={theme.colors.onSurface}
+            accessibilityLabel="New conversation"
+            testID="new-conversation"
+          />
+          <IconButton
+            icon="format-list-checks"
+            size={22}
+            onPress={() => navigation.navigate('Tasks')}
+            iconColor={theme.colors.onSurface}
+            accessibilityLabel="Tasks"
+            testID="tasks-button"
           />
           <View>
             <IconButton
@@ -665,8 +730,24 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
       <FlatList
         testID="chat-list"
         ref={flatListRef}
-        data={messages}
+        data={listData}
         keyExtractor={(item) => item.id}
+        ListHeaderComponent={
+          thread.hasOlder ? (
+            <Button
+              mode="text"
+              compact
+              loading={thread.loadingOlder}
+              testID="thread-older"
+              onPress={() => {
+                keepScroll.current = true;
+                thread.loadOlder();
+              }}
+            >
+              Show earlier messages
+            </Button>
+          ) : null
+        }
         renderItem={renderMessage}
         style={styles.messageList}
         contentContainerStyle={styles.messageContent}
@@ -675,6 +756,10 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
         onContentSizeChange={() => {
+          if (keepScroll.current) {
+            keepScroll.current = false;
+            return;
+          }
           flatListRef.current?.scrollToEnd({ animated: true });
         }}
         ListEmptyComponent={
@@ -892,6 +977,40 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
   );
 };
 
+const SOURCE_NOTE: Record<ThreadMessage['source'], string> = {
+  chat: '',
+  channel: 'In your chat app',
+  voice: 'Said aloud',
+  inbox: '',
+};
+
+/** A thread message as a chat bubble; a card reads as its title, in bold, over its summary. */
+const threadToChat = (t: ThreadMessage): ChatMessage => {
+  const [title, ...rest] = t.text.split('\n');
+  return {
+    id: `t${t.id}`,
+    role: t.role,
+    content: t.source === 'inbox' && rest.length ? `**${title}**\n\n${rest.join('\n')}` : t.text,
+    timestamp: parseServerTimestamp(t.created_at) ?? 0,
+    thread: t,
+  };
+};
+
+/** "Today", "Yesterday", or the date, in the phone's time zone. */
+export const dayLabel = (ms: number, now = new Date()): string => {
+  const d = new Date(ms);
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return 'Today';
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
+};
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -944,6 +1063,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'flex-end',
   },
+  dayLabel: { textAlign: 'center', marginVertical: 8 },
+  sourceNote: { textAlign: 'right', marginTop: -4, marginBottom: 4, marginRight: 4 },
+  openCard: { alignSelf: 'flex-start', marginTop: -4, marginBottom: 4 },
   typingRow: {
     flexDirection: 'row',
     alignItems: 'center',
