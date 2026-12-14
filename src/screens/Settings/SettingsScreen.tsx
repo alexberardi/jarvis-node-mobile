@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthContext';
 import authApi from '../../api/authApi';
 import ChannelsCard from '../../components/ChannelsCard';
+import ChatHistoryCard from '../../components/ChatHistoryCard';
 import SafeButton from '../../components/SafeButton';
 import { HelpIcon } from '../../components/HelpIcon';
 import { HelpProvider } from '../../components/HelpProvider';
@@ -535,6 +536,7 @@ const SettingsScreen = () => {
 
       {/* Chat channels: my own link, so it lives with me, not with the household. */}
       {isSettings && householdId && <ChannelsCard householdId={householdId} />}
+      {isSettings && householdId && <ChatHistoryCard householdId={householdId} />}
 
       {/* Voice */}
       {isSettings && householdId && (
