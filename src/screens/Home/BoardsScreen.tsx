@@ -32,17 +32,19 @@ import {
   tileKey,
   TILE_SIZES,
   tileDataKey,
+  type PackageTileEntry,
   type TileSize,
 } from '../../api/boardsApi';
 import { getUnreadCount } from '../../api/inboxApi';
 import { listRoutines } from '../../api/routineApi';
-import { listDevices, listRooms } from '../../api/smartHomeApi';
+import { getSmartHomeConfig, listDevices, listRooms } from '../../api/smartHomeApi';
 import { useAuth } from '../../auth/AuthContext';
 import AddTileDialog from '../../components/boards/AddTileDialog';
 import BoardTile, { TILE_POLL_MS, TileContext, tileIcon, tileTitle } from '../../components/boards/BoardTile';
 import Draggable, { type DragHandlers } from '../../components/Draggable';
 import YouAvatar from '../../components/YouAvatar';
 import { boardsKey, putBoardInCache, useBoards, useSaveBoard } from '../../hooks/useBoards';
+import { nodeDisplayName } from '../../utils/nodeKind';
 import { hitTest, type Rect } from '../../utils/roomLayout';
 
 const VIRTUAL_FAVORITES: Board = {
@@ -213,6 +215,41 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
   });
   const packages = useMemo(() => new Map((tileData.data ?? []).map((e) => [e.index, e])), [tileData.data]);
   // By ref, not index: Arrange moves tiles, and a tile's sizes are its declaration's.
+  // A per-node tile (a built-in's, B2) reads one node: Arrange picks it among the nodes offering
+  // it, and with two or more its name follows the tile's title.
+  const config = useQuery({
+    queryKey: ['smartHomeConfig', hh],
+    queryFn: () => getSmartHomeConfig(hh!),
+    enabled: !!hh && hasPackages,
+  });
+  const [nodeMenu, setNodeMenu] = useState<number | null>(null);
+  const householdNodes = config.data?.nodes ?? [];
+  const nodeLabel = (id?: string) => {
+    const n = householdNodes.find((x) => x.node_id === id);
+    return n ? nodeDisplayName(n) : undefined;
+  };
+  const perNode = new Map<string, { offering: string[]; fallback?: string }>();
+  for (const e of tileData.data ?? []) {
+    if (!e.per_node) continue;
+    const p = perNode.get(e.ref) ?? { offering: e.nodes ?? [] };
+    // The default is what a tile with no node of its own reads.
+    if (!board.tiles[e.index]?.node) p.fallback = e.node;
+    perNode.set(e.ref, p);
+  }
+  const nodeChoice = (t: Tile) => {
+    const p = t.type === 'package' && t.ref ? perNode.get(t.ref) : undefined;
+    if (!p || (p.offering.length < 2 && !t.node)) return undefined;
+    const ids = t.node && !p.offering.includes(t.node) ? [...p.offering, t.node] : p.offering;
+    return { ids, fallback: nodeLabel(p.fallback) };
+  };
+  const titled = (e?: PackageTileEntry) => {
+    const name = e?.per_node && (e.nodes?.length ?? 0) > 1 ? nodeLabel(e.node) : undefined;
+    return e && name && e.title ? { ...e, title: `${e.title} · ${name}` } : e;
+  };
+  const setNodeAt = (i: number, node?: string) => {
+    setNodeMenu(null);
+    setDraft((d) => (d ? { ...d, tiles: d.tiles.map((t, j) => (j === i ? { ...t, node } : t)) } : d));
+  };
   const sizesOf = (t: Tile): TileSize[] =>
     t.type === 'package' ? (tileData.data?.find((e) => e.ref === t.ref)?.sizes ?? []) : (TILE_SIZES[t.type] ?? []);
 
@@ -286,7 +323,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
             ctx={ctx}
             testID={`board-tile-${i}`}
             onRemove={board.can_edit ? () => removeTileNow(i) : undefined}
-            pkg={packages.get(i)}
+            pkg={titled(packages.get(i))}
           />
         </View>
       );
@@ -294,6 +331,8 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
     const isSel = selected === i;
     const canResize = !isFav && sizesOf(t).length > 1;
     const next = nextSize(t, sizesOf(t));
+    const choice = nodeChoice(t);
+    const defaultLabel = choice?.fallback;
     return (
       <View key={tileKey(t, i)} style={styles.cell} ref={(v) => { cells.current[key] = v; }} collapsable={false}>
         <Draggable payload={i} handlers={dragHandlers}>
@@ -336,6 +375,42 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
             </View>
             <Text variant="titleSmall" numberOfLines={1}>{tileTitle(t, ctx)}</Text>
             <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>{t.type.replace('_', ' ')} · {t.size}</Text>
+            {choice && (
+              <Menu
+                visible={nodeMenu === i}
+                onDismiss={() => setNodeMenu(null)}
+                anchor={
+                  <Pressable
+                    testID={`arrange-node-${i}`}
+                    onPress={() => setNodeMenu(i)}
+                    style={styles.nodePick}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Node: ${(t.node && nodeLabel(t.node)) || 'default'}. Change node`}
+                  >
+                    <Icon source="server" size={14} color={theme.colors.primary} />
+                    <Text variant="labelSmall" numberOfLines={1} style={{ color: theme.colors.primary, flexShrink: 1 }}>
+                      {(t.node && nodeLabel(t.node)) || (defaultLabel ? `Default (${defaultLabel})` : 'Default')}
+                    </Text>
+                  </Pressable>
+                }
+              >
+                <Menu.Item
+                  testID={`node-option-${i}-default`}
+                  title={defaultLabel ? `Default (${defaultLabel})` : 'Default'}
+                  trailingIcon={!t.node ? 'check' : undefined}
+                  onPress={() => setNodeAt(i, undefined)}
+                />
+                {choice.ids.map((id) => (
+                  <Menu.Item
+                    key={id}
+                    testID={`node-option-${i}-${id}`}
+                    title={nodeLabel(id) ?? id.slice(0, 8)}
+                    trailingIcon={t.node === id ? 'check' : undefined}
+                    onPress={() => setNodeAt(i, id)}
+                  />
+                ))}
+              </Menu>
+            )}
           </Pressable>
         </Draggable>
       </View>
@@ -560,6 +635,7 @@ const styles = StyleSheet.create({
   arrangeHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   arrangeActions: { flexDirection: 'row' },
   mini: { margin: 0 },
+  nodePick: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, marginTop: 2 },
   empty: { alignItems: 'center', paddingTop: 80, paddingHorizontal: 32, gap: 12 },
   emptyText: { textAlign: 'center' },
   add: { alignSelf: 'center', marginTop: 4 },

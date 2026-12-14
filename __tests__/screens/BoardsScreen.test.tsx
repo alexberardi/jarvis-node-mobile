@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import BoardsScreen from '../../src/screens/Home/BoardsScreen';
 import { createBoard, deleteBoard, getTileData, listBoards, saveBoard, selectBoard } from '../../src/api/boardsApi';
+import { getSmartHomeConfig } from '../../src/api/smartHomeApi';
 import { lightTheme } from '../../src/theme';
 
 const mockNavigate = jest.fn();
@@ -34,6 +35,7 @@ jest.mock('../../src/api/smartHomeApi', () => ({
   listRooms: jest.fn().mockResolvedValue([]),
   getDeviceState: jest.fn().mockResolvedValue({ state: { state: 'off' } }),
   controlDevice: jest.fn(),
+  getSmartHomeConfig: jest.fn().mockResolvedValue({ device_manager: 'jarvis_direct', primary_node_id: 'n1', use_external_devices: false, nodes: [] }),
 }));
 jest.mock('../../src/api/routineApi', () => ({ listRoutines: jest.fn().mockResolvedValue([]), runRoutineNow: jest.fn() }));
 jest.mock('../../src/api/inboxApi', () => ({ getUnreadCount: jest.fn().mockResolvedValue(0) }));
@@ -194,6 +196,46 @@ it('a package tile whose sizes are unknown has no size control in Arrange', asyn
   fireEvent.press(getByTestId('board-arrange'));
   expect(queryByTestId('arrange-resize-1')).toBeNull();
   expect(getByTestId('arrange-resize-0')).toBeTruthy();
+});
+
+it('picks the node a per-node tile reads in Arrange, with the default named', async () => {
+  const pkg = { type: 'package', size: 'wide', ref: 'shopping_list.items' };
+  (getSmartHomeConfig as jest.Mock).mockResolvedValueOnce({ device_manager: 'jarvis_direct', primary_node_id: 'n1', use_external_devices: false, nodes: [
+    { node_id: 'n1', room: 'Kitchen', online: true, last_seen: null },
+    { node_id: 'n2', room: 'Office', online: true, last_seen: null, node_kind: 'desktop', name: 'Work laptop' },
+  ] });
+  (listBoards as jest.Mock).mockResolvedValue({ boards: [FAV, { ...LIVING, tiles: [tile('d1'), pkg] }], last_board_id: 'brd_1' });
+  (getTileData as jest.Mock).mockResolvedValue([
+    { index: 1, ref: 'shopping_list.items', state: 'ready', command: 'shopping_list', title: 'Shopping list', shape: 'list', sizes: ['wide', 'large'],
+      node_id: 'n1', per_node: true, node: 'n1', nodes: ['n1', 'n2'], data: { shape: 'list', rows: [{ title: 'Milk' }] } },
+  ]);
+  const { findByText, getByTestId, findByTestId, getByText } = renderScreen();
+  await findByText('Milk');
+  // Two nodes offer it: its title names the one it reads.
+  expect(getByText('Shopping list · Kitchen')).toBeTruthy();
+  fireEvent.press(getByTestId('board-arrange'));
+  await findByTestId('arrange-node-1');
+  expect(getByText('Default (Kitchen)')).toBeTruthy();
+  fireEvent.press(getByTestId('arrange-node-1'));
+  fireEvent.press(await findByTestId('node-option-1-n2'));
+  expect(getByText('Work laptop')).toBeTruthy();
+  await act(async () => fireEvent.press(getByTestId('arrange-done')));
+  expect(saveBoard).toHaveBeenCalledWith('hh', 'brd_1', { name: 'Living room', visibility: 'private', tiles: [tile('d1'), { ...pkg, node: 'n2' }] });
+});
+
+it('offers no node choice when one node offers the tile', async () => {
+  const pkg = { type: 'package', size: 'wide', ref: 'shopping_list.items' };
+  (getSmartHomeConfig as jest.Mock).mockResolvedValueOnce({ device_manager: 'jarvis_direct', primary_node_id: 'n1', use_external_devices: false,
+    nodes: [{ node_id: 'n1', room: 'Kitchen', online: true, last_seen: null }] });
+  (listBoards as jest.Mock).mockResolvedValue({ boards: [FAV, { ...LIVING, tiles: [tile('d1'), pkg] }], last_board_id: 'brd_1' });
+  (getTileData as jest.Mock).mockResolvedValue([
+    { index: 1, ref: 'shopping_list.items', state: 'ready', command: 'shopping_list', title: 'Shopping list', shape: 'list', sizes: ['wide', 'large'],
+      per_node: true, node: 'n1', nodes: ['n1'], data: { shape: 'list', rows: [{ title: 'Milk' }] } },
+  ]);
+  const { findByText, getByTestId, queryByTestId } = renderScreen();
+  await findByText('Milk');
+  fireEvent.press(getByTestId('board-arrange'));
+  expect(queryByTestId('arrange-node-1')).toBeNull();
 });
 
 it('asks for no tile data when the board has no package tile', async () => {
