@@ -175,10 +175,11 @@ export function moveTile<T>(tiles: T[], from: number, to: number): T[] {
 export const isKnownTile = (t: Pick<BoardTile, 'type'>): boolean =>
   Object.prototype.hasOwnProperty.call(TILE_SIZES, t.type);
 
-/** The next size a tile can take, cycling. */
-export const nextSize = (t: BoardTile): TileSize => {
-  const sizes = TILE_SIZES[t.type];
-  if (!sizes) return t.size;
+/** The next size a tile can take, cycling; a package tile's sizes come from its tile-data entry,
+ * and without them it keeps its size. A size its sizes don't allow moves to the first. */
+export const nextSize = (t: BoardTile, packageSizes?: TileSize[]): TileSize => {
+  const sizes = t.type === 'package' ? (packageSizes ?? []) : (TILE_SIZES[t.type] ?? []);
+  if (sizes.length < 2) return t.size;
   return sizes[(sizes.indexOf(t.size) + 1) % sizes.length];
 };
 

@@ -32,6 +32,7 @@ import {
   tileKey,
   TILE_SIZES,
   tileDataKey,
+  type TileSize,
 } from '../../api/boardsApi';
 import { getUnreadCount } from '../../api/inboxApi';
 import { listRoutines } from '../../api/routineApi';
@@ -152,7 +153,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
     setDraft((d) => (d ? { ...d, tiles: d.tiles.filter((_, j) => j !== i) } : d));
   };
   const resizeAt = (i: number) =>
-    setDraft((d) => (d ? { ...d, tiles: d.tiles.map((t, j) => (j === i ? { ...t, size: nextSize(t) } : t)) } : d));
+    setDraft((d) => (d ? { ...d, tiles: d.tiles.map((t, j) => (j === i ? { ...t, size: nextSize(t, sizesOf(t)) } : t)) } : d));
   const removeBoard = () =>
     Alert.alert('Delete board?', `Delete "${board.name}"${board.visibility === 'household' ? ' for everyone in the household' : ''}?`, [
       { text: 'Cancel', style: 'cancel' },
@@ -211,6 +212,9 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
     refetchInterval: (q) => (!live ? false : q.state.data?.some((e) => e.state === 'loading') ? 2_000 : TILE_POLL_MS),
   });
   const packages = useMemo(() => new Map((tileData.data ?? []).map((e) => [e.index, e])), [tileData.data]);
+  // By ref, not index: Arrange moves tiles, and a tile's sizes are its declaration's.
+  const sizesOf = (t: Tile): TileSize[] =>
+    t.type === 'package' ? (tileData.data?.find((e) => e.ref === t.ref)?.sizes ?? []) : (TILE_SIZES[t.type] ?? []);
 
   const ctx: TileContext = useMemo(
     () => ({
@@ -288,8 +292,8 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
       );
     }
     const isSel = selected === i;
-    // shortcut: a package tile isn't resized yet (its sizes are its shape's, from tile-data), as on the web.
-    const canResize = !isFav && t.type !== 'package' && (TILE_SIZES[t.type]?.length ?? 0) > 1;
+    const canResize = !isFav && sizesOf(t).length > 1;
+    const next = nextSize(t, sizesOf(t));
     return (
       <View key={tileKey(t, i)} style={styles.cell} ref={(v) => { cells.current[key] = v; }} collapsable={false}>
         <Draggable payload={i} handlers={dragHandlers}>
@@ -313,7 +317,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
                 {canResize && (
                   <IconButton
                     testID={`arrange-resize-${i}`}
-                    icon={t.size === 'small' ? 'arrow-expand-horizontal' : t.size === 'wide' && t.type === 'camera' ? 'arrow-expand' : 'arrow-collapse'}
+                    icon={next === 'wide' ? 'arrow-expand-horizontal' : next === 'large' ? 'arrow-expand' : 'arrow-collapse'}
                     size={18}
                     style={styles.mini}
                     accessibilityLabel={`Size: ${t.size}. Change size`}

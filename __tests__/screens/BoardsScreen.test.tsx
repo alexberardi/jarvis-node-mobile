@@ -161,19 +161,39 @@ it('Arrange keeps a tile type it does not know as it is, without a size control'
   expect(saveBoard).toHaveBeenCalledWith('hh', 'brd_1', { name: 'Living room', visibility: 'private', tiles: [pkg, tile('d1')] });
 });
 
-it('shows a package tile from the board\'s tile data, with no size control in Arrange', async () => {
+it('shows a package tile from the board\'s tile data, and resizes it in Arrange through its sizes', async () => {
   const pkg = { type: 'package', size: 'large', ref: 'weather.forecast', params: { location: 'Home' } };
   (listBoards as jest.Mock).mockResolvedValue({ boards: [FAV, { ...LIVING, tiles: [tile('d1'), pkg] }], last_board_id: 'brd_1' });
   (getTileData as jest.Mock).mockResolvedValue([
     { index: 1, ref: 'weather.forecast', state: 'ready', command: 'weather', title: 'Weather', shape: 'value', sizes: ['small', 'wide'],
       node_id: 'n1', data: { shape: 'value', value: '18°', label: 'Light rain', icon: 'weather-rainy' } },
   ]);
-  const { findByText, getByTestId, queryByTestId } = renderScreen();
+  const { findByText, getByTestId } = renderScreen();
   await findByText('18°');
   expect(getTileData).toHaveBeenCalledWith('hh', 'brd_1');
   fireEvent.press(getByTestId('board-arrange'));
-  expect(queryByTestId('arrange-resize-1')).toBeNull();
   await findByText('Weather');
+  // Moved first: its sizes follow the tile, not its place.
+  fireEvent.press(getByTestId('arrange-tile-1'));
+  fireEvent.press(getByTestId('arrange-tile-0'));
+  // A large value tile (its shape changed, P8) moves to the shape's first size.
+  fireEvent.press(getByTestId('arrange-resize-0'));
+  await act(async () => fireEvent.press(getByTestId('arrange-done')));
+  expect(saveBoard).toHaveBeenCalledWith('hh', 'brd_1', {
+    name: 'Living room', visibility: 'private', tiles: [{ ...pkg, size: 'small' }, tile('d1')],
+  });
+});
+
+it('a package tile whose sizes are unknown has no size control in Arrange', async () => {
+  const pkg = { type: 'package', size: 'wide', ref: 'mail.inbox' };
+  (listBoards as jest.Mock).mockResolvedValue({ boards: [FAV, { ...LIVING, tiles: [tile('d1'), pkg] }], last_board_id: 'brd_1' });
+  (getTileData as jest.Mock).mockResolvedValue([{ index: 1, ref: 'mail.inbox', state: 'not_installed', command: 'mail' }]);
+  const { findByText, getByTestId, queryByTestId } = renderScreen();
+  await findByText('Lamp');
+  await waitFor(() => expect(getTileData).toHaveBeenCalled());
+  fireEvent.press(getByTestId('board-arrange'));
+  expect(queryByTestId('arrange-resize-1')).toBeNull();
+  expect(getByTestId('arrange-resize-0')).toBeTruthy();
 });
 
 it('asks for no tile data when the board has no package tile', async () => {

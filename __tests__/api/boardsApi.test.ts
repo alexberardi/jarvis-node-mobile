@@ -61,6 +61,10 @@ it('cycles a tile through the sizes its type allows', () => {
   expect(nextSize({ type: 'device', size: 'wide', ref: 'a' })).toBe('small');
   expect(nextSize({ type: 'camera', size: 'wide', ref: 'c' })).toBe('large');
   expect(nextSize({ type: 'now_playing', size: 'wide' })).toBe('wide');
+  // A package tile's sizes come from its tile-data entry; without them it keeps its size.
+  expect(nextSize({ type: 'package', size: 'small', ref: 'w.now' })).toBe('small');
+  expect(nextSize({ type: 'package', size: 'small', ref: 'w.now' }, ['small', 'wide'])).toBe('wide');
+  expect(nextSize({ type: 'package', size: 'small', ref: 'l.items' }, ['wide', 'large'])).toBe('wide');
 });
 
 it('knows its own tile types, and leaves the size of one it does not know alone', () => {
