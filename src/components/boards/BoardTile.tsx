@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Icon, IconButton, Text, useTheme } from 'react-native-paper';
 
-import { isKnownTile, type BoardTile as Tile } from '../../api/boardsApi';
+import { commandLabel, isKnownTile, packageSize, type BoardTile as Tile, type PackageTileEntry } from '../../api/boardsApi';
 import { runRoutineNow } from '../../api/routineApi';
 import { controlDevice, getDeviceState } from '../../api/smartHomeApi';
 import { usePlayback, usePlaybackControl } from '../../hooks/usePlayback';
@@ -11,6 +11,7 @@ import { DOMAIN_ICONS } from '../../screens/Devices/DevicesScreen';
 import type { Routine } from '../../types/Routine';
 import type { DeviceListItem, DeviceState, Room } from '../../types/SmartHome';
 import { describeState } from '../DeviceRow';
+import PackageTile from './PackageTile';
 
 /** Tiles poll their state this often while Home is on screen and the app is in front (Q10). */
 export const TILE_POLL_MS = 15_000;
@@ -59,6 +60,9 @@ export interface TileContext {
   openDevice: (d: DeviceListItem) => void;
   openCamera: (d: DeviceListItem) => void;
   openNowPlaying: () => void;
+  /** The board's package tiles' data (tile-data), and how to ask for it again. */
+  packages?: PackageTileEntry[];
+  refreshPackages?: () => void;
 }
 
 const stateKey = (hh: string, id: string) => ['deviceState', hh, id];
@@ -273,8 +277,8 @@ const NewerAppTile: React.FC<{ tile: Tile; testID: string }> = ({ tile, testID }
 );
 
 /** One tile in normal (non-Arrange) mode. */
-const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemove?: () => void }> = ({
-  tile, ctx, testID, onRemove,
+const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemove?: () => void; pkg?: PackageTileEntry }> = ({
+  tile, ctx, testID, onRemove, pkg,
 }) => {
   const theme = useTheme();
   if (!isKnownTile(tile)) return <NewerAppTile tile={tile} testID={testID} />;
@@ -286,6 +290,13 @@ const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemo
     );
   }
   if (tile.type === 'now_playing') return <NowPlayingTile tile={tile} ctx={ctx} testID={testID} />;
+  if (tile.type === 'package') {
+    // A broken or uninstalled package tile shows why and never offers to delete itself (P8).
+    return (
+      <PackageTile tile={tile} size={packageSize(tile, pkg)} entry={pkg} testID={testID} notify={ctx.notify}
+        refresh={ctx.refreshPackages ?? (() => {})} />
+    );
+  }
   const ref = tile.ref ?? '';
   if (tile.type === 'routine') {
     const r = ctx.routines.get(ref);
@@ -308,13 +319,15 @@ const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemo
 };
 
 /** How a tile reads in Arrange mode and in the Add tile list. */
-export const tileTitle = (tile: Tile, ctx: Pick<TileContext, 'devices' | 'routines' | 'rooms'>): string => {
+export const tileTitle = (tile: Tile, ctx: Pick<TileContext, 'devices' | 'routines' | 'rooms' | 'packages'>): string => {
   if (!isKnownTile(tile)) return 'Needs a newer app';
   switch (tile.type) {
     case 'heading':
       return tile.text ?? '';
     case 'now_playing':
       return 'Now playing';
+    case 'package':
+      return ctx.packages?.find((p) => p.ref === tile.ref)?.title ?? commandLabel((tile.ref ?? '').split('.')[0]);
     case 'routine':
       return ctx.routines.get(tile.ref ?? '')?.name ?? 'Removed';
     case 'room':
@@ -331,6 +344,8 @@ export const tileIcon = (tile: Tile, ctx: Pick<TileContext, 'devices'>): string 
       return 'format-header-pound';
     case 'now_playing':
       return 'music';
+    case 'package':
+      return 'puzzle-outline';
     case 'routine':
       return 'playlist-play';
     case 'room':

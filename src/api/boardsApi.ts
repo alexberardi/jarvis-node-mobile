@@ -7,8 +7,10 @@
  */
 import { getCommandCenterUrl } from '../config/serviceConfig';
 import apiClient from './apiClient';
+import type { InteractiveElement } from './commandCenterApi';
+import { parseServerTimestamp } from '../utils/serverTime';
 
-export type TileType = 'device' | 'routine' | 'scene' | 'room' | 'camera' | 'now_playing' | 'heading';
+export type TileType = 'device' | 'routine' | 'scene' | 'room' | 'camera' | 'now_playing' | 'heading' | 'package';
 export type TileSize = 'small' | 'wide' | 'large' | 'full';
 
 export interface BoardTile {
@@ -18,6 +20,8 @@ export interface BoardTile {
   ref?: string;
   /** Heading text. */
   text?: string;
+  /** A package tile's settings (jarvis-server docs/PACKAGE-TILES.md P7); its ref is "<command>.<tile id>". */
+  params?: Record<string, unknown>;
 }
 
 export interface Board {
@@ -53,7 +57,53 @@ export const TILE_SIZES: Record<TileType, TileSize[]> = {
   camera: ['wide', 'large'],
   now_playing: ['wide'],
   heading: ['full'],
+  // A package tile's sizes are its shape's, which the server sends with its data (PackageTileEntry.sizes).
+  package: ['wide', 'small', 'large'],
 };
+
+/** A package tile's data, in the shape core owns (P3); `notice` replaces the shape's fields. */
+export interface PackageTileData {
+  shape: 'value' | 'list' | 'status';
+  /** Buttons work like a notification's (P1). */
+  buttons?: InteractiveElement[];
+  notice?: string;
+  /** A MaterialCommunityIcons name. */
+  icon?: string;
+  // value
+  value?: string;
+  label?: string;
+  detail?: string;
+  // list
+  rows?: { title: string; subtitle?: string; icon?: string }[];
+  more?: number;
+  empty?: string;
+  // status
+  title?: string;
+  status?: string;
+  progress?: number;
+  ends_at?: string;
+}
+
+export type PackageTileState = 'ready' | 'loading' | 'offline' | 'not_installed' | 'error';
+
+/** One package tile's state on a board, from GET …/boards/{id}/tile-data (P5, P8). */
+export interface PackageTileEntry {
+  index: number;
+  ref: string;
+  state: PackageTileState;
+  command: string;
+  title?: string;
+  shape?: PackageTileData['shape'];
+  sizes?: TileSize[];
+  data?: PackageTileData;
+  /** When the data was fetched. */
+  as_of?: string;
+  /** The node the data came from; a button's callback runs there. */
+  node_id?: string;
+  /** Offline: the node it last came from. */
+  node_name?: string | null;
+  error?: string;
+}
 
 const base = (householdId: string) =>
   `${getCommandCenterUrl()}/api/v0/mobile/household/${householdId}`;
@@ -70,6 +120,11 @@ export const saveBoard = async (householdId: string, id: string, body: BoardWrit
 export const deleteBoard = async (householdId: string, id: string): Promise<void> => {
   await apiClient.delete(`${base(householdId)}/boards/${encodeURIComponent(id)}`);
 };
+
+export const getTileData = async (householdId: string, boardId: string): Promise<PackageTileEntry[]> =>
+  (await apiClient.get<{ tiles: PackageTileEntry[] }>(`${base(householdId)}/boards/${encodeURIComponent(boardId)}/tile-data`)).data.tiles;
+
+export const tileDataKey = (householdId: string, boardId: string) => ['boards', householdId, boardId, 'tile-data'];
 
 export const selectBoard = async (householdId: string, id: string): Promise<void> => {
   await apiClient.put(`${base(householdId)}/board-selection`, { board_id: id });
@@ -113,7 +168,6 @@ export function moveTile<T>(tiles: T[], from: number, to: number): T[] {
   return next;
 }
 
-/** The next size a tile can take, cycling. */
 /**
  * Whether this app knows how to draw a tile's type. A newer server can send others (package
  * tiles, docs/PACKAGE-TILES.md P7 in jarvis-server): those render as "Needs a newer app".
@@ -121,6 +175,7 @@ export function moveTile<T>(tiles: T[], from: number, to: number): T[] {
 export const isKnownTile = (t: Pick<BoardTile, 'type'>): boolean =>
   Object.prototype.hasOwnProperty.call(TILE_SIZES, t.type);
 
+/** The next size a tile can take, cycling. */
 export const nextSize = (t: BoardTile): TileSize => {
   const sizes = TILE_SIZES[t.type];
   if (!sizes) return t.size;
@@ -137,3 +192,29 @@ export const withStar = (tiles: BoardTile[], type: StarType, ref: string, on: bo
   const rest = tiles.filter((t) => !(t.type === type && t.ref === ref));
   return on ? [...rest, { type, size: 'small', ref }] : rest;
 };
+
+/** A command's name as people read it: "get_weather" is "Get weather". */
+export function commandLabel(command: string): string {
+  const s = command.replace(/[_-]+/g, ' ').trim();
+  return s ? s[0].toUpperCase() + s.slice(1) : 'This package';
+}
+
+/** A countdown's text ("12 min left"); null once it has reached zero. */
+export function countdownText(endsAt: string, now: number): string | null {
+  const end = parseServerTimestamp(endsAt);
+  if (end === null || end <= now) return null;
+  const ms = end - now;
+  const min = Math.ceil(ms / 60_000);
+  if (min < 60) return `${min} min left`;
+  const h = Math.floor(min / 60);
+  return min % 60 ? `${h} h ${min % 60} min left` : `${h} h left`;
+}
+
+/**
+ * The size a package tile renders at: its stored size, or its shape's default when the shape no
+ * longer allows it (P8; the stored board is left alone, so a downgrade puts it back).
+ */
+export function packageSize(tile: BoardTile, entry: PackageTileEntry | undefined): TileSize {
+  const sizes = entry?.sizes;
+  return sizes?.length && !sizes.includes(tile.size) ? sizes[0] : tile.size;
+}

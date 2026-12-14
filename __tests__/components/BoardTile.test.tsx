@@ -112,7 +112,7 @@ describe('BoardTile', () => {
       householdId: 'hh', live: false, devices: new Map(), routines: new Map(), rooms: new Map(), loaded: true,
       notify: jest.fn(), openDevice: jest.fn(), openCamera: jest.fn(), openNowPlaying: jest.fn(),
     };
-    const tile = { type: 'package', size: 'wide', ref: 'weather.forecast', params: { location: 'Home' } } as any;
+    const tile = { type: 'clock', size: 'wide', ref: 'x', params: { zone: 'UTC' } } as any;
     const { getByText, getByTestId, queryByText } = render(
       <QueryClientProvider client={client}>
         <PaperProvider theme={lightTheme}>

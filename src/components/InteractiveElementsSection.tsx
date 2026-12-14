@@ -323,7 +323,7 @@ const InteractiveElementsSection: React.FC<Props> = ({
 };
 
 /** Polls a callback job until it leaves "pending"; failed is false while it is still running at the timeout. */
-async function awaitOutcome(jobId: string): Promise<{ failed: boolean; message: string }> {
+export async function awaitOutcome(jobId: string): Promise<{ failed: boolean; message: string }> {
   const started = Date.now();
   for (;;) {
     let status: InteractiveCallbackStatus | null = null;
