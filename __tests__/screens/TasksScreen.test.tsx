@@ -1,4 +1,4 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import { Alert } from 'react-native';
@@ -113,4 +113,53 @@ it('says so when there is nothing', async () => {
   mockList.mockResolvedValue({ can_see_household: false, tasks: [] });
   const s = renderScreen();
   await s.findByText('Nothing on the go');
+});
+
+it("lists a goal's errands, plans and watches under it, flags it when one waits, and shows its timeline on request", async () => {
+  mockList.mockResolvedValue({
+    can_see_household: false,
+    tasks: [
+      task({
+        id: 'gl_1', kind: 'goal', title: 'Used minivan', status: 'active', detail: 'Working on it', can_stop: true,
+        timeline: [
+          { at: '2026-12-13T11:00:00Z', kind: 'member', text: 'watch the Sienna' },
+          { at: '2026-12-12T11:00:00Z', kind: 'ask', text: 'Keep an eye on the Sienna?' },
+        ],
+      }),
+      task({ id: 'pl_1', kind: 'plan', title: 'Narrower search', status: 'waiting', goal_id: 'gl_1', can_stop: true }),
+      task({ id: 'wt_1', kind: 'watch', title: 'Sienna price', status: 'active', goal_id: 'gl_1' }),
+      // Its goal isn't listed: it stays a row of its own.
+      task({ id: 'wt_2', kind: 'watch', title: 'Old watch', status: 'active', goal_id: 'gl_gone' }),
+    ],
+  });
+  const s = renderScreen();
+  await s.findByText('Used minivan');
+  const kids = s.getByTestId('goal-children-gl_1');
+  expect(within(kids).getByText('Narrower search')).toBeTruthy();
+  expect(within(kids).getByText('Sienna price')).toBeTruthy();
+  expect(within(kids).queryByText('Old watch')).toBeNull();
+  expect(s.getAllByText('Narrower search')).toHaveLength(1);
+  expect(s.getByText('Old watch')).toBeTruthy();
+  // The goal and its waiting plan both say so.
+  expect(s.getAllByText('Needs you')).toHaveLength(2);
+
+  expect(s.queryByTestId('goal-timeline-gl_1')).toBeNull();
+  fireEvent.press(s.getByText('Show timeline'));
+  const tl = s.getByTestId('goal-timeline-gl_1');
+  const lines = within(tl).getAllByText(/^(You said|Jarvis asked) · /);
+  expect(lines.map((l) => String(l.props.children[0]))).toEqual(['You said', 'Jarvis asked']);
+  expect(within(tl).getByText('Keep an eye on the Sienna?')).toBeTruthy();
+  fireEvent.press(s.getByText('Hide timeline'));
+  expect(s.queryByTestId('goal-timeline-gl_1')).toBeNull();
+});
+
+it('Stop on a goal asks with its own words', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockList.mockResolvedValue({ can_see_household: false, tasks: [task({ id: 'gl_1', kind: 'goal', title: 'Used minivan', status: 'active', can_stop: true })] });
+  const s = renderScreen();
+  fireEvent.press(await s.findByTestId('task-stop-gl_1'));
+  const [title, , buttons] = alert.mock.calls[0] as [string, string, { text: string }[]];
+  expect(title).toBe('Stop this goal?');
+  expect(buttons.map((b) => b.text)).toEqual(['Keep it', 'Stop goal']);
+  alert.mockRestore();
 });

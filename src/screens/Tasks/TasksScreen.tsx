@@ -13,7 +13,7 @@ import {
   useTheme,
 } from 'react-native-paper';
 
-import { listTasks, stopTask, Task, TaskKind, TaskScope, TaskStatus } from '../../api/tasksApi';
+import { listTasks, stopTask, Task, TaskKind, TaskScope, TaskStatus, TimelineEntry } from '../../api/tasksApi';
 import { useAuth } from '../../auth/AuthContext';
 import { openChatWithDraft } from '../../navigation/deepLinks';
 import { parseServerDate } from '../../utils/serverTime';
@@ -24,6 +24,7 @@ const ICONS: Record<TaskKind, keyof typeof MaterialCommunityIcons.glyphMap> = {
   plan: 'clipboard-text-outline',
   schedule: 'calendar-clock',
   watch: 'eye-outline',
+  goal: 'bullseye-arrow',
 };
 
 // Stop's confirm, per kind: what it does, in words, and that it can't be undone.
@@ -32,7 +33,35 @@ const STOP: Record<TaskKind, { title: string; action: string; body: string }> = 
   plan: { title: 'Discard this plan?', action: 'Discard plan', body: 'The plan is thrown away and nothing in it runs.' },
   schedule: { title: 'Cancel this scheduled errand?', action: 'Cancel it', body: "It won't run again. To have it again, ask Jarvis." },
   watch: { title: 'Stop this watch?', action: 'Stop watching', body: "Jarvis stops checking and won't alert you about it again." },
+  goal: { title: 'Stop this goal?', action: 'Stop goal', body: "Jarvis stops working on it and won't message you about it again." },
 };
+
+// How each line of a goal's timeline starts; the member's own words read as "You said" in their
+// list and with their name in the household's (as on the web).
+const timelineWho = (kind: TimelineEntry['kind'], owner: string): string => {
+  switch (kind) {
+    case 'member':
+      return owner ? `${owner} said` : 'You said';
+    case 'ask':
+      return 'Jarvis asked';
+    case 'update':
+      return 'Jarvis told you';
+    case 'errand':
+      return 'Started an errand';
+    case 'watch':
+      return 'Set a watch';
+    case 'result':
+      return 'Result';
+    case 'end':
+      return 'Ended';
+    case 'week':
+      return 'Weekly summary';
+    default:
+      return 'Jarvis noted';
+  }
+};
+
+const when = (iso: string) => parseServerDate(iso)?.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) ?? '';
 
 const GROUPS: { title: string; statuses: TaskStatus[] }[] = [
   { title: 'Now', statuses: ['waiting', 'active', 'paused'] },
@@ -42,7 +71,8 @@ const GROUPS: { title: string; statuses: TaskStatus[] }[] = [
 
 /**
  * What Jarvis is doing for the member (ALWAYS-ON.md G3, "Yours; admins all"): running errands,
- * plans waiting for approval, scheduled errands and watches, and those that finished this week.
+ * plans waiting for approval, scheduled errands, watches and goals, and those that finished this
+ * week. A goal's errands, plans and watches are listed under it, with its timeline behind a toggle.
  * Stop asks first; Edit opens the chat with a message naming the task, and Jarvis makes the change.
  */
 const TasksScreen = () => {
@@ -51,6 +81,7 @@ const TasksScreen = () => {
   const qc = useQueryClient();
   const hh = useAuth().state.activeHouseholdId;
   const [scope, setScope] = useState<TaskScope>('mine');
+  const [openTimelines, setOpenTimelines] = useState<Record<string, boolean>>({});
 
   const q = useQuery({
     queryKey: ['tasks', hh, scope],
@@ -77,28 +108,48 @@ const TasksScreen = () => {
     navigation.navigate('Main', { screen: 'HomeTab', params: { screen: 'HomeRoot' } });
   };
 
-  const tasks = q.data?.tasks ?? [];
+  const all = q.data?.tasks ?? [];
+  // A goal's errands, plans and watches are listed under it, when the goal is in the list.
+  const goalIds = new Set(all.filter((t) => t.kind === 'goal').map((t) => t.id));
+  const kids = new Map<string, Task[]>();
+  for (const t of all) {
+    if (t.goal_id && goalIds.has(t.goal_id)) kids.set(t.goal_id, [...(kids.get(t.goal_id) ?? []), t]);
+  }
+  const tasks = all.filter((t) => !(t.goal_id && goalIds.has(t.goal_id)));
   const sections = GROUPS.map((g) => ({
     title: g.title,
     data: tasks.filter((t) => g.statuses.includes(t.status)),
   })).filter((s) => s.data.length > 0);
 
-  const renderTask = ({ item: t }: { item: Task }) => {
-    const done = t.status === 'done' ? parseServerDate(t.updated_at)?.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
-    const detail = [t.detail, done, scope === 'household' && t.owner ? `for ${t.owner}` : '']
+  const owner = (t: Task) => (scope === 'household' ? t.owner : '');
+
+  const renderTask = ({ item }: { item: Task }) => renderRow(item, false);
+
+  // A row; nested (under its goal) it is tighter, has no divider and names no owner.
+  const renderRow = (t: Task, nested: boolean): React.ReactElement => {
+    const done = t.status === 'done' ? when(t.updated_at) : '';
+    const detail = [t.detail, done, !nested && owner(t) ? `for ${owner(t)}` : '']
       .filter(Boolean)
       .join(' · ');
     const stopping = stop.isPending && stop.variables?.id === t.id;
+    const children = t.kind === 'goal' ? (kids.get(t.id) ?? []) : [];
+    const needsYou = t.status === 'waiting' || children.some((k) => k.status === 'waiting');
+    const timeline = t.kind === 'goal' ? (t.timeline ?? []) : [];
+    const open = !!openTimelines[t.id];
     return (
-      <View testID={`task-${t.kind}-${t.id}`} style={[styles.row, { borderBottomColor: theme.colors.outlineVariant }]}>
-        <MaterialCommunityIcons name={ICONS[t.kind] ?? 'robot-outline'} size={20} color={theme.colors.onSurfaceVariant} style={styles.icon} />
+      <View
+        key={`${t.kind}:${t.id}`}
+        testID={`task-${t.kind}-${t.id}`}
+        style={nested ? styles.nestedRow : [styles.row, { borderBottomColor: theme.colors.outlineVariant }]}
+      >
+        <MaterialCommunityIcons name={ICONS[t.kind] ?? 'robot-outline'} size={nested ? 18 : 20} color={theme.colors.onSurfaceVariant} style={styles.icon} />
         <View style={styles.body}>
           <View style={styles.titleRow}>
-            <Text variant="titleSmall" style={styles.title}>
+            <Text variant={nested ? 'bodyMedium' : 'titleSmall'} style={styles.title}>
               {t.title}
             </Text>
-            {/* The detail says the rest; only a task waiting on the member earns a chip. */}
-            {t.status === 'waiting' && (
+            {/* The detail says the rest; only a task waiting on the member (or a goal with one) earns a chip. */}
+            {needsYou && (
               <Chip compact style={{ backgroundColor: theme.colors.tertiaryContainer }} textStyle={styles.chipText}>
                 Needs you
               </Chip>
@@ -122,6 +173,38 @@ const TasksScreen = () => {
                 </Button>
               )}
             </View>
+          )}
+          {children.length > 0 && (
+            <View testID={`goal-children-${t.id}`} accessibilityLabel={`Started for ${t.title}`} style={[styles.nested, { borderLeftColor: theme.colors.outlineVariant }]}>
+              {children.map((k) => renderRow(k, true))}
+            </View>
+          )}
+          {timeline.length > 0 && (
+            <>
+              <Button
+                mode="text"
+                compact
+                icon={open ? 'chevron-up' : 'chevron-down'}
+                style={styles.toggle}
+                onPress={() => setOpenTimelines((o) => ({ ...o, [t.id]: !o[t.id] }))}
+                accessibilityState={{ expanded: open }}
+                testID={`goal-timeline-toggle-${t.id}`}
+              >
+                {open ? 'Hide timeline' : 'Show timeline'}
+              </Button>
+              {open && (
+                <View testID={`goal-timeline-${t.id}`} accessibilityLabel={`Timeline of ${t.title}`} style={[styles.nested, { borderLeftColor: theme.colors.outlineVariant }]}>
+                  {timeline.map((e, i) => (
+                    <View key={`${e.at}:${i}`} style={styles.timelineLine}>
+                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                        {timelineWho(e.kind, owner(t))} · {when(e.at)}
+                      </Text>
+                      <Text variant="bodyMedium">{e.text}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </>
           )}
         </View>
       </View>
@@ -210,6 +293,11 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1 },
   chipText: { fontSize: 11, marginVertical: 0 },
   actions: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  // A goal's children and timeline: indented under its text behind a hairline, not a nested card.
+  nested: { marginTop: 8, paddingLeft: 12, borderLeftWidth: StyleSheet.hairlineWidth },
+  nestedRow: { flexDirection: 'row', paddingVertical: 8 },
+  toggle: { alignSelf: 'flex-start', marginTop: 4, marginLeft: -8 },
+  timelineLine: { paddingVertical: 4 },
 });
 
 export default TasksScreen;

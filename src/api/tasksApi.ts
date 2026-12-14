@@ -1,11 +1,11 @@
 /**
  * Tasks (server docs/autonomy/ALWAYS-ON.md G3): what Jarvis is doing for the member — errands,
- * draft plans, scheduled errands and watches. A household admin can ask for everyone's.
+ * draft plans, scheduled errands, watches and goals (G4). A household admin can ask for everyone's.
  */
 import { getCommandCenterUrl } from '../config/serviceConfig';
 import apiClient from './apiClient';
 
-export type TaskKind = 'errand' | 'plan' | 'schedule' | 'watch';
+export type TaskKind = 'errand' | 'plan' | 'schedule' | 'watch' | 'goal';
 export type TaskStatus = 'active' | 'waiting' | 'scheduled' | 'paused' | 'done';
 export type TaskScope = 'mine' | 'household';
 
@@ -23,6 +23,17 @@ export interface Task {
   can_stop: boolean;
   /** The chat message Edit starts with; absent when the task can't be changed by asking. */
   edit_prompt?: string;
+  /** The goal that started this errand, plan or watch; Tasks lists it under that goal. */
+  goal_id?: string;
+  /** A goal's log, newest first. */
+  timeline?: TimelineEntry[];
+}
+
+/** One line of a goal's log: what Jarvis noted, asked, told, started or heard, and what the member said. */
+export interface TimelineEntry {
+  at: string;
+  kind: string;
+  text: string;
 }
 
 export interface TaskList {
