@@ -28,6 +28,7 @@ import { FirstRunCard } from '../../components/FirstRunCard';
 import InboxAttachmentThumb from '../../components/inbox/InboxAttachmentThumb';
 import { helpCopy } from '../../copy/help';
 import { useFirstRun } from '../../hooks/useFirstRun';
+import { inboxRouteForCategory } from '../../utils/inboxRoute';
 import { InboxStackParamList } from '../../navigation/types';
 import { parseInboxAttachments } from '../../services/inboxMediaService';
 import { CHIP_FILLS } from '../../theme/categoryChip';
@@ -81,19 +82,6 @@ export const wantsResponse = (item: InboxItem): boolean => {
 };
 
 type Filter = 'all' | 'unread' | string;
-
-const routeForCategory = (category: string): keyof InboxStackParamList => {
-  switch (category) {
-    case 'adapter_proposal':
-      return 'AdapterProposal';
-    case 'adapter_deployed':
-      return 'AdapterDeployed';
-    case 'interactive_list':
-      return 'InteractiveList';
-    default:
-      return 'InboxDetail';
-  }
-};
 
 const stripThinkTags = (text: string): string => {
   let cleaned = text.replace(/<think>[\s\S]*?<\/think>/g, '');
@@ -283,16 +271,7 @@ const InboxListScreen = () => {
             toggleSelected(item.id);
             return;
           }
-          const route = routeForCategory(item.category);
-          if (route === 'InboxDetail') {
-            navigation.navigate('InboxDetail', { itemId: item.id });
-          } else if (route === 'AdapterProposal') {
-            navigation.navigate('AdapterProposal', { itemId: item.id });
-          } else if (route === 'AdapterDeployed') {
-            navigation.navigate('AdapterDeployed', { itemId: item.id });
-          } else if (route === 'InteractiveList') {
-            navigation.navigate('InteractiveList', { itemId: item.id });
-          }
+          navigation.navigate(inboxRouteForCategory(item.category), { itemId: item.id });
         }}
         onLongPress={() => {
           if (!selectMode) enterSelectModeWith(item.id);

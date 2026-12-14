@@ -13,6 +13,7 @@ import CallContextStackNavigator from './CallContextStackNavigator';
 import PhonebookStackNavigator from './PhonebookStackNavigator';
 import SmartHomeSetupNavigator from './SmartHomeSetupNavigator';
 import NowPlayingScreen from '../screens/NowPlaying/NowPlayingScreen';
+import TasksScreen from '../screens/Tasks/TasksScreen';
 import HouseholdEditScreen from '../screens/Settings/HouseholdEditScreen';
 import SettingsScreen from '../screens/Settings/SettingsScreen';
 import VoiceProfileScreen from '../screens/Settings/VoiceProfileScreen';
@@ -85,6 +86,7 @@ const RootNavigator = () => {
         component={NowPlayingScreen}
         options={{ presentation: 'modal' }}
       />
+      <Stack.Screen name="Tasks" component={TasksScreen} />
     </Stack.Navigator>
   );
 };

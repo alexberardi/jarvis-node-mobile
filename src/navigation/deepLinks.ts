@@ -112,3 +112,20 @@ export const subscribePendingIntent = (listener: Listener): (() => void) => {
     listeners.delete(listener);
   };
 };
+
+// ── Chat draft ───────────────────────────────────────────────────────────
+// Tasks' Edit opens the chat with a message naming the task, for the member to finish and send.
+// It rides the 'chat' intent, so Home on Boards uncovers the chat as for a quick-open link.
+
+let draft: string | null = null;
+
+export const openChatWithDraft = (text: string): void => {
+  draft = text;
+  setPendingIntent('chat');
+};
+
+export const consumeChatDraft = (): string | null => {
+  const d = draft;
+  draft = null;
+  return d;
+};

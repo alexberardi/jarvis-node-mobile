@@ -1,0 +1,48 @@
+/**
+ * Tasks (server docs/autonomy/ALWAYS-ON.md G3): what Jarvis is doing for the member — errands,
+ * draft plans, scheduled errands and watches. A household admin can ask for everyone's.
+ */
+import { getCommandCenterUrl } from '../config/serviceConfig';
+import apiClient from './apiClient';
+
+export type TaskKind = 'errand' | 'plan' | 'schedule' | 'watch';
+export type TaskStatus = 'active' | 'waiting' | 'scheduled' | 'paused' | 'done';
+export type TaskScope = 'mine' | 'household';
+
+export interface Task {
+  id: string;
+  kind: TaskKind;
+  title: string;
+  status: TaskStatus;
+  detail: string;
+  next_at: string | null;
+  updated_at: string;
+  user_id: number | null;
+  /** Set in the household view only. */
+  owner: string;
+  can_stop: boolean;
+  /** The chat message Edit starts with; absent when the task can't be changed by asking. */
+  edit_prompt?: string;
+}
+
+export interface TaskList {
+  tasks: Task[];
+  can_see_household: boolean;
+}
+
+const root = (householdId: string) =>
+  `${getCommandCenterUrl()}/api/v0/mobile/household/${encodeURIComponent(householdId)}/tasks`;
+
+export const listTasks = async (householdId: string, scope: TaskScope): Promise<TaskList> =>
+  (await apiClient.get<TaskList>(root(householdId), { params: { scope } })).data;
+
+export const stopTask = async (
+  householdId: string,
+  kind: TaskKind,
+  id: string,
+): Promise<{ message: string }> =>
+  (
+    await apiClient.post<{ message: string }>(
+      `${root(householdId)}/${encodeURIComponent(kind)}/${encodeURIComponent(id)}/stop`,
+    )
+  ).data;

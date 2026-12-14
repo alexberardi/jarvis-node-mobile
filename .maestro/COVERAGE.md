@@ -69,6 +69,8 @@ reason is in its `properties.skip_reason`).
 | Inbox/AdapterProposalScreen, AdapterProposalDetailScreen | not tested | no seeded item: the screen loads /api/v0/adapters/proposals, which jarvisd does not serve (the LoRA pipeline is cut; jarvis-server #457) |
 | Inbox/WebViewPickerScreen | later | opened from an interactive_list row action with a start_url; the seed has none (no item filed yet) |
 | Schedules/ScheduleListScreen | flow | schedules.yaml |
+| Tasks/TasksScreen | flow | tasks.yaml |
+| Home/HomeScreen: thread history, Tasks' Edit draft | flow | tasks.yaml |
 | Provisioning/*, ImportKey/ImportKeyScreen | skip | provisioning-devmode-happy-path.yaml, k2-crypto-roundtrip.yaml: need a dev-client build and the fake node (piece 7) |
 | SmartHome/*, CommandData/* | later | not in piece 6 |
 | Camera (Devices/CameraViewScreen, QR scan) | not tested | camera stays manual (user, 2026-10-17) |
