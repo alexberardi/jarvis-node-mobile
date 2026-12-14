@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Icon, ProgressBar, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Button, Icon, ProgressBar, Text, useTheme } from 'react-native-paper';
 
 import {
   commandLabel,
@@ -51,7 +51,12 @@ const PackageTile: React.FC<Props> = ({ tile, size, entry, testID, notify, refre
   );
 
   if (!entry || (entry.state === 'loading' && !entry.data)) {
-    return <View testID={testID} style={[box, { opacity: 0.6 }]} accessible accessibilityLabel={`${title}: loading`} />;
+    return (
+      <View testID={testID} style={box} accessible accessibilityLabel={`${title}: loading`}>
+        <ActivityIndicator size={18} style={styles.start} />
+        <Text variant="titleSmall" numberOfLines={1} style={muted}>{entry?.title ?? ''}</Text>
+      </View>
+    );
   }
   if (entry.state === 'not_installed') {
     // No node reports it now, so there is no title: the command's name stands in.
@@ -213,6 +218,7 @@ const styles = StyleSheet.create({
   tile: { flex: 1, minHeight: 96, borderRadius: 16, padding: 12, justifyContent: 'space-between' },
   large: { minHeight: 200 },
   gap: { gap: 8 },
+  start: { alignSelf: 'flex-start' },
   flex: { flex: 1 },
   list: { gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
