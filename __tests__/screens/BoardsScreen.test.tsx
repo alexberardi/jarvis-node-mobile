@@ -146,3 +146,16 @@ it('the robot icon opens the chat', async () => {
   fireEvent.press(getByTestId('home-open-chat'));
   expect(onOpenChat).toHaveBeenCalled();
 });
+
+it('Arrange keeps a tile type it does not know as it is, without a size control', async () => {
+  const pkg = { type: 'package', size: 'wide', ref: 'weather.forecast', params: { location: 'Home' } };
+  (listBoards as jest.Mock).mockResolvedValue({ boards: [FAV, { ...LIVING, tiles: [tile('d1'), pkg] }], last_board_id: 'brd_1' });
+  const { findByText, getByTestId, queryByTestId } = renderScreen();
+  await findByText('Needs a newer app');
+  fireEvent.press(getByTestId('board-arrange'));
+  expect(queryByTestId('arrange-resize-1')).toBeNull();
+  fireEvent.press(getByTestId('arrange-tile-1'));
+  fireEvent.press(getByTestId('arrange-tile-0'));
+  await act(async () => fireEvent.press(getByTestId('arrange-done')));
+  expect(saveBoard).toHaveBeenCalledWith('hh', 'brd_1', { name: 'Living room', visibility: 'private', tiles: [pkg, tile('d1')] });
+});

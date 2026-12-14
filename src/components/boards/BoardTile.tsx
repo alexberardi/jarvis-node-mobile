@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Icon, IconButton, Text, useTheme } from 'react-native-paper';
 
-import type { BoardTile as Tile } from '../../api/boardsApi';
+import { isKnownTile, type BoardTile as Tile } from '../../api/boardsApi';
 import { runRoutineNow } from '../../api/routineApi';
 import { controlDevice, getDeviceState } from '../../api/smartHomeApi';
 import { usePlayback, usePlaybackControl } from '../../hooks/usePlayback';
@@ -262,11 +262,22 @@ const RemovedTile: React.FC<{ tile: Tile; testID: string; onRemove?: () => void 
   </Frame>
 );
 
+/**
+ * A tile type this app doesn't know, from a newer server. It is not "Removed": it works on newer
+ * apps, so it offers no delete (removing it is still possible in Arrange).
+ */
+const NewerAppTile: React.FC<{ tile: Tile; testID: string }> = ({ tile, testID }) => (
+  <Frame tile={tile} testID={testID} label="Needs a newer app">
+    <Body icon="update" title="Needs a newer app" sub="Update Jarvis to see this tile" />
+  </Frame>
+);
+
 /** One tile in normal (non-Arrange) mode. */
 const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemove?: () => void }> = ({
   tile, ctx, testID, onRemove,
 }) => {
   const theme = useTheme();
+  if (!isKnownTile(tile)) return <NewerAppTile tile={tile} testID={testID} />;
   if (tile.type === 'heading') {
     return (
       <Text testID={testID} variant="titleMedium" style={[styles.heading, { color: theme.colors.onSurfaceVariant }]}>
@@ -298,6 +309,7 @@ const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemo
 
 /** How a tile reads in Arrange mode and in the Add tile list. */
 export const tileTitle = (tile: Tile, ctx: Pick<TileContext, 'devices' | 'routines' | 'rooms'>): string => {
+  if (!isKnownTile(tile)) return 'Needs a newer app';
   switch (tile.type) {
     case 'heading':
       return tile.text ?? '';
@@ -313,6 +325,7 @@ export const tileTitle = (tile: Tile, ctx: Pick<TileContext, 'devices' | 'routin
 };
 
 export const tileIcon = (tile: Tile, ctx: Pick<TileContext, 'devices'>): string => {
+  if (!isKnownTile(tile)) return 'update';
   switch (tile.type) {
     case 'heading':
       return 'format-header-pound';
