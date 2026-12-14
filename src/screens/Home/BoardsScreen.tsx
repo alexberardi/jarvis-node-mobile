@@ -268,7 +268,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
       );
     }
     const isSel = selected === i;
-    const canResize = !isFav && TILE_SIZES[t.type].length > 1;
+    const canResize = !isFav && (TILE_SIZES[t.type]?.length ?? 0) > 1;
     return (
       <View key={tileKey(t, i)} style={styles.cell} ref={(v) => { cells.current[key] = v; }} collapsable={false}>
         <Draggable payload={i} handlers={dragHandlers}>

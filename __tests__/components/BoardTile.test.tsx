@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import BoardTile, { tapAction, type TileContext } from '../../src/components/boards/BoardTile';
+import BoardTile, { tapAction, tileTitle, type TileContext } from '../../src/components/boards/BoardTile';
 import { controlDevice, getDeviceState } from '../../src/api/smartHomeApi';
 import { runRoutineNow } from '../../src/api/routineApi';
 import { lightTheme } from '../../src/theme';
@@ -103,6 +103,28 @@ describe('BoardTile', () => {
   it('shows Removed for a tile whose device is gone', () => {
     const { getByText } = renderTile({ type: 'device', size: 'small', ref: 'gone' });
     expect(getByText('Removed')).toBeTruthy();
+  });
+
+  it('shows a tile type it does not know as "Needs a newer app", with no delete', () => {
+    const onRemove = jest.fn();
+    client = new QueryClient();
+    const ctx: TileContext = {
+      householdId: 'hh', live: false, devices: new Map(), routines: new Map(), rooms: new Map(), loaded: true,
+      notify: jest.fn(), openDevice: jest.fn(), openCamera: jest.fn(), openNowPlaying: jest.fn(),
+    };
+    const tile = { type: 'package', size: 'wide', ref: 'weather.forecast', params: { location: 'Home' } } as any;
+    const { getByText, getByTestId, queryByText } = render(
+      <QueryClientProvider client={client}>
+        <PaperProvider theme={lightTheme}>
+          <BoardTile tile={tile} ctx={ctx} testID="t" onRemove={onRemove} />
+        </PaperProvider>
+      </QueryClientProvider>,
+    );
+    expect(getByText('Needs a newer app')).toBeTruthy();
+    expect(queryByText('Removed')).toBeNull();
+    fireEvent.press(getByTestId('t'));
+    expect(onRemove).not.toHaveBeenCalled();
+    expect(tileTitle(tile, ctx)).toBe('Needs a newer app');
   });
 
   it('shows a heading as text', () => {

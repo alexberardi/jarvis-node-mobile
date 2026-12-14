@@ -4,6 +4,7 @@ import {
   layoutRows,
   listBoards,
   moveTile,
+  isKnownTile,
   nextSize,
   saveBoard,
   selectBoard,
@@ -57,6 +58,14 @@ it('cycles a tile through the sizes its type allows', () => {
   expect(nextSize({ type: 'device', size: 'wide', ref: 'a' })).toBe('small');
   expect(nextSize({ type: 'camera', size: 'wide', ref: 'c' })).toBe('large');
   expect(nextSize({ type: 'now_playing', size: 'wide' })).toBe('wide');
+});
+
+it('knows its own tile types, and leaves the size of one it does not know alone', () => {
+  const pkg = { type: 'package', size: 'wide', ref: 'weather.forecast' } as any;
+  expect(isKnownTile({ type: 'camera' })).toBe(true);
+  expect(isKnownTile(pkg)).toBe(false);
+  expect(isKnownTile({ type: 'toString' } as any)).toBe(false);
+  expect(nextSize(pkg)).toBe('wide');
 });
 
 it('stars by appending a small tile and un-stars by removing it', () => {

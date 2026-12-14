@@ -114,8 +114,16 @@ export function moveTile<T>(tiles: T[], from: number, to: number): T[] {
 }
 
 /** The next size a tile can take, cycling. */
+/**
+ * Whether this app knows how to draw a tile's type. A newer server can send others (package
+ * tiles, docs/PACKAGE-TILES.md P7 in jarvis-server): those render as "Needs a newer app".
+ */
+export const isKnownTile = (t: Pick<BoardTile, 'type'>): boolean =>
+  Object.prototype.hasOwnProperty.call(TILE_SIZES, t.type);
+
 export const nextSize = (t: BoardTile): TileSize => {
   const sizes = TILE_SIZES[t.type];
+  if (!sizes) return t.size;
   return sizes[(sizes.indexOf(t.size) + 1) % sizes.length];
 };
 
