@@ -48,7 +48,10 @@ const ChartView: React.FC<{ data: ChartData; height: number; label: string; test
     chart.current?.setOption(chartOption(data, t), { notMerge: true });
   }, [data, t, width, height]);
   const touched = () => {
-    if (lastTouched && lastTouched !== chart.current) lastTouched.dispatchAction({ type: 'hideTip' });
+    if (lastTouched && lastTouched !== chart.current) {
+      lastTouched.dispatchAction({ type: 'hideTip' });
+      lastTouched.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
+    }
     lastTouched = chart.current;
   };
   return (
