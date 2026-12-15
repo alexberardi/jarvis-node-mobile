@@ -127,3 +127,29 @@ describe('MiniPlayer', () => {
     expect(mockNavigate).toHaveBeenCalledWith('NowPlaying');
   });
 });
+
+describe('a ringing alarm (ALARMS.md D14)', () => {
+  const alarm = entry(
+    { media_title: 'School run', media_artist: '6:50 AM', media_album: '', actions: ['stop', 'snooze'], position: undefined, duration: undefined, volume: undefined, shuffle: undefined, repeat: undefined },
+    { node_id: 'bedroom', node_name: 'Bedroom', source: 'alarm', name: 'Alarm', cover: undefined },
+  );
+
+  it('the card offers Snooze and Stop, and no transport', () => {
+    const send = jest.fn();
+    render(<PaperWrapper><NowPlayingCard p={alarm} send={send} /></PaperWrapper>);
+    expect(screen.queryByLabelText(/Pause|Play/)).toBeNull();
+    fireEvent.press(screen.getByText('Snooze'));
+    fireEvent.press(screen.getByText('Stop'));
+    expect(send.mock.calls).toEqual([[{ node_id: 'bedroom', action: 'snooze' }], [{ node_id: 'bedroom', action: 'stop' }]]);
+  });
+
+  it('the banner shows the ringing alarm ahead of music, and Stop reaches its node', async () => {
+    mockGet.mockResolvedValue([entry(), alarm]);
+    mockControl.mockResolvedValue(null);
+    withQuery(<MiniPlayer />);
+    expect(await screen.findByLabelText('Alarm ringing on Bedroom: School run. Open now playing')).toBeTruthy();
+    expect(screen.queryByLabelText('Pause')).toBeNull();
+    fireEvent.press(screen.getByText('Stop'));
+    await waitFor(() => expect(mockControl).toHaveBeenCalledWith({ node_id: 'bedroom', action: 'stop' }));
+  });
+});

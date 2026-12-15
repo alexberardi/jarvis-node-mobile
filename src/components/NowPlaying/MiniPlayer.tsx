@@ -2,8 +2,9 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { IconButton, Text, useTheme } from 'react-native-paper';
+import { Button, IconButton, Text, useTheme } from 'react-native-paper';
 
+import { isRinging } from '../../api/playbackApi';
 import { usePlayback, usePlaybackControl } from '../../hooks/usePlayback';
 import type { RootStackParamList } from '../../navigation/types';
 import { Cover } from './NowPlayingCard';
@@ -17,17 +18,19 @@ const MiniPlayer: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { data = [] } = usePlayback();
   const control = usePlaybackControl();
-  const p = data.find((x) => x.state.state === 'playing') ?? data[0];
+  // A ringing alarm comes first: it's what needs a hand now (ALARMS.md D14).
+  const p = data.find(isRinging) ?? data.find((x) => x.state.state === 'playing') ?? data[0];
   if (!p) return null;
   const s = p.state;
   const playing = s.state === 'playing';
   const more = data.length - 1;
   const toggle = playing ? 'pause' : 'play';
+  const ringing = isRinging(p);
   return (
     <Pressable
       testID="mini-player"
       accessibilityRole="button"
-      accessibilityLabel={`Now playing on ${p.node_name}: ${s.media_title || p.name}. Open now playing`}
+      accessibilityLabel={ringing ? `Alarm ringing on ${p.node_name}: ${s.media_title || p.name}. Open now playing` : `Now playing on ${p.node_name}: ${s.media_title || p.name}. Open now playing`}
       onPress={() => navigation.navigate('NowPlaying')}
       style={[styles.bar, { backgroundColor: theme.colors.elevation.level2, borderTopColor: theme.colors.outlineVariant }]}
     >
@@ -39,7 +42,13 @@ const MiniPlayer: React.FC = () => {
           {more > 0 ? ` · +${more} more` : ''}
         </Text>
       </View>
-      {s.actions.includes(toggle) && (
+      {ringing && s.actions.includes('snooze') && (
+        <Button compact disabled={control.isPending} onPress={() => control.mutate({ node_id: p.node_id, action: 'snooze' })}>Snooze</Button>
+      )}
+      {ringing && s.actions.includes('stop') && (
+        <Button compact mode="contained" style={styles.stop} disabled={control.isPending} onPress={() => control.mutate({ node_id: p.node_id, action: 'stop' })}>Stop</Button>
+      )}
+      {!ringing && s.actions.includes(toggle) && (
         <IconButton
           icon={playing ? 'pause' : 'play'}
           accessibilityLabel={playing ? 'Pause' : 'Play'}
@@ -54,6 +63,7 @@ const MiniPlayer: React.FC = () => {
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 12, minHeight: 56, borderTopWidth: 1 },
   text: { flex: 1, minWidth: 0 },
+  stop: { marginRight: 12 },
 });
 
 export default MiniPlayer;

@@ -2,9 +2,9 @@ import Slider from '@react-native-community/slider';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { Card, IconButton, Text, useTheme } from 'react-native-paper';
+import { Button, Card, IconButton, Text, useTheme } from 'react-native-paper';
 
-import { coverUrl, NodePlayback, PlaybackControl, positionAt } from '../../api/playbackApi';
+import { coverUrl, isRinging, NodePlayback, PlaybackControl, positionAt } from '../../api/playbackApi';
 import { useAuth } from '../../auth/AuthContext';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -19,7 +19,7 @@ export const Cover: React.FC<{ p: NodePlayback; size: number }> = ({ p, size }) 
   if (!uri || failed === uri || !state.accessToken) {
     return (
       <View style={[box, styles.blank]} accessibilityElementsHidden importantForAccessibility="no">
-        <MaterialCommunityIcons name="music" size={size / 2} color={theme.colors.onSurfaceVariant} />
+        <MaterialCommunityIcons name={isRinging(p) ? 'alarm' : 'music'} size={size / 2} color={theme.colors.onSurfaceVariant} />
       </View>
     );
   }
@@ -96,6 +96,17 @@ const NowPlayingCard: React.FC<Props> = ({ p, send, busy }) => {
           </View>
         )}
 
+        {isRinging(p) && (
+          <View style={styles.ring}>
+            {can('snooze') && (
+              <Button mode="outlined" disabled={busy} onPress={() => ctl({ action: 'snooze' })}>Snooze</Button>
+            )}
+            {can('stop') && (
+              <Button mode="contained" disabled={busy} onPress={() => ctl({ action: 'stop' })}>Stop</Button>
+            )}
+          </View>
+        )}
+
         <View style={styles.controls}>
           {s.shuffle !== undefined && can('shuffle') && (
             <IconButton icon="shuffle-variant" accessibilityLabel="Shuffle" mode={s.shuffle ? 'contained-tonal' : undefined}
@@ -160,6 +171,7 @@ const styles = StyleSheet.create({
   blank: { alignItems: 'center', justifyContent: 'center' },
   times: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' },
+  ring: { flexDirection: 'row', justifyContent: 'center', gap: 12, flexWrap: 'wrap' },
   volume: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
 });
