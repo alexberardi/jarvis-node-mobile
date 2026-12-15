@@ -1,5 +1,6 @@
 import React from 'react';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 
 import PackageTile from '../../src/components/boards/PackageTile';
@@ -96,6 +97,28 @@ it("a row's button runs its callback and takes the row off at once (B3)", async 
   await waitFor(() => expect(queryByText('Milk')).toBeNull());
   expect(getByText('Eggs')).toBeTruthy();
   act(() => jest.runOnlyPendingTimers());
+  jest.useRealTimers();
+});
+
+it("a risky command's button asks first; Cancel sends nothing (P1)", async () => {
+  jest.useFakeTimers();
+  (sendInteractiveCallback as jest.Mock).mockResolvedValue({ id: 'job1' });
+  (awaitOutcome as jest.Mock).mockResolvedValue({ failed: false, message: '' });
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const unlock = { id: 'unlock', label: 'Unlock', command: 'shopping_list', callback: 'unlock', data: { door: 'back' } };
+  const { getByTestId } = renderTile(entry({ risky: true, data: { shape: 'list', rows: [{ title: 'Back door', buttons: [unlock] }] } }));
+  fireEvent.press(getByTestId('t-row-0-button-unlock'));
+  expect(alert).toHaveBeenCalledWith('Unlock: Back door?', 'Shopping list asks before it acts.', expect.any(Array));
+  const [cancel, ok] = alert.mock.calls[0][2] as { text: string; style?: string; onPress?: () => void }[];
+  expect(cancel).toMatchObject({ text: 'Cancel', style: 'cancel' });
+  expect(sendInteractiveCallback).not.toHaveBeenCalled();
+  expect(ok.text).toBe('Unlock');
+  await act(async () => ok.onPress?.());
+  expect(sendInteractiveCallback).toHaveBeenCalledWith({
+    command_name: 'shopping_list', callback_name: 'unlock', data: { door: 'back' }, target_node_id: 'n1', navigation_type: 'stack',
+  });
+  act(() => jest.runOnlyPendingTimers());
+  alert.mockRestore();
   jest.useRealTimers();
 });
 

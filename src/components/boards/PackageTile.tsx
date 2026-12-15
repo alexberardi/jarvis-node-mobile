@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Icon, ProgressBar, Text, useTheme } from 'react-native-paper';
 
 import {
@@ -68,7 +68,7 @@ const PackageTile: React.FC<Props> = ({ tile, size, entry, testID, notify, refre
   if (offline && !entry.data) return problem(`Not available: ${node} is offline`, 'cloud-off-outline');
 
   const data = entry.data as PackageTileData;
-  const act: Act = { nodeId: entry.node_id, disabled: offline, testID, notify, refresh };
+  const act: Act = { nodeId: entry.node_id, disabled: offline, testID, notify, refresh, risky: entry.risky, title: commandLabel(entry.command) };
   const asOf = parseServerDate(entry.as_of);
   return (
     <View testID={testID} style={[box, styles.gap]} accessibilityLabel={offline ? `${title}, offline` : title}>
@@ -95,6 +95,10 @@ interface Act {
   testID: string;
   notify: (msg: string) => void;
   refresh: () => void;
+  /** The command is risky: a tap asks first (P1). */
+  risky?: boolean;
+  /** The command's name, for that question ("Shopping list asks before it acts"). */
+  title: string;
 }
 
 const Shape: React.FC<{ title: string; data: PackageTileData; onCountdownEnd: () => void; act: Act }> = ({ title, data, onCountdownEnd, act }) => {
@@ -201,7 +205,7 @@ const Buttons: React.FC<{
   about?: string;
   onDone?: () => void;
 }> = ({ buttons, act, testID, about, onDone }) => {
-  const { nodeId, disabled, notify, refresh } = act;
+  const { nodeId, disabled, notify, refresh, risky, title } = act;
   const [pending, setPending] = useState<string | null>(null);
   const tap = async (b: InteractiveElement) => {
     if (!nodeId || pending) return;
@@ -235,7 +239,13 @@ const Buttons: React.FC<{
           loading={pending === b.id}
           accessibilityLabel={about ? `${b.label}, ${about}` : undefined}
           accessibilityHint={b.sublabel}
-          onPress={() => void tap(b)}
+          onPress={() => {
+            if (!risky) return void tap(b);
+            Alert.alert(`${b.label}${about ? `: ${about}` : ''}?`, `${title} asks before it acts.`, [
+              { text: 'Cancel', style: 'cancel' },
+              { text: b.label, onPress: () => void tap(b) },
+            ]);
+          }}
         >
           {b.label}
         </Button>
