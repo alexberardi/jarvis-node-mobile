@@ -34,9 +34,10 @@ afterEach(() => client?.clear());
 const renderScreen = () => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   return render(
-    <QueryClientProvider client={client}>
-      <PaperProvider theme={lightTheme}><ConnectorsScreen /></PaperProvider>
-    </QueryClientProvider>,
+    // As App.tsx nests them: dialogs in Paper's Portal render outside the QueryClientProvider.
+    <PaperProvider theme={lightTheme}>
+      <QueryClientProvider client={client}><ConnectorsScreen /></QueryClientProvider>
+    </PaperProvider>,
   );
 };
 const mocked = api as jest.Mocked<typeof api>;
