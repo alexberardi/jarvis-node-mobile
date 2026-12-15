@@ -193,6 +193,41 @@ describe('InboxDetailScreen', () => {
     expect(getByTestId).toBeTruthy();
   });
 
+  it('opens the live view of an errand paused in Jarvis\'s own browser', async () => {
+    mockGetInboxItem.mockResolvedValue({
+      ...sampleItem,
+      title: 'Needs you: sign in',
+      metadata: { live_view: true, workflow_id: 'wf_1', hand_off: 'shop.example wants you to sign in' },
+    });
+    const { findByTestId } = render(<InboxDetailScreen />, { wrapper });
+    fireEvent.press(await findByTestId('inbox-watch'));
+    expect(mockNavigate).toHaveBeenCalledWith('LiveView', {
+      workflowId: 'wf_1',
+      title: 'Needs you: sign in',
+      handOff: 'shop.example wants you to sign in',
+    });
+  });
+
+  it('offers no live view on other cards', async () => {
+    mockGetInboxItem.mockResolvedValue({ ...sampleItem, metadata: { workflow_id: 'wf_1' } });
+    const { findByText, queryByTestId } = render(<InboxDetailScreen />, { wrapper });
+    await findByText('Deep Research Results');
+    expect(queryByTestId('inbox-watch')).toBeNull();
+  });
+
+  it('lists an errand\'s downloaded files by name and size', async () => {
+    mockGetInboxItem.mockResolvedValue({
+      ...sampleItem,
+      attachments: [
+        { id: 'att-1', mime: 'application/pdf', size: 140815, name: 'fw9.pdf' },
+      ],
+    });
+    const { findByText, getByLabelText } = render(<InboxDetailScreen />, { wrapper });
+    expect(await findByText('fw9.pdf')).toBeTruthy();
+    expect(getByLabelText('Download fw9.pdf')).toBeTruthy();
+    expect(await findByText('PDF · 137.5 KB')).toBeTruthy();
+  });
+
   it('should render item title after loading', async () => {
     mockGetInboxItem.mockResolvedValue(sampleItem);
 

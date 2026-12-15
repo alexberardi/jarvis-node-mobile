@@ -9,6 +9,7 @@ import AdapterProposalScreen from '../screens/Inbox/AdapterProposalScreen';
 import InboxCallbackResultScreen from '../screens/Inbox/InboxCallbackResultScreen';
 import InboxDetailScreen from '../screens/Inbox/InboxDetailScreen';
 import InboxListScreen from '../screens/Inbox/InboxListScreen';
+import LiveViewScreen from '../screens/Inbox/LiveViewScreen';
 import InteractiveListScreen from '../screens/Inbox/InteractiveListScreen';
 import SuppressedSuggestionsScreen from '../screens/Inbox/SuppressedSuggestionsScreen';
 import WebViewPickerScreen from '../screens/Inbox/WebViewPickerScreen';
@@ -26,6 +27,7 @@ const InboxStackNavigator = () => {
         <Stack.Navigator screenOptions={{ headerShown: false }}>
           <Stack.Screen name="InboxList" component={InboxListScreen} />
           <Stack.Screen name="InboxDetail" component={InboxDetailScreen} />
+          <Stack.Screen name="LiveView" component={LiveViewScreen} />
           <Stack.Screen name="InboxCallbackResult" component={InboxCallbackResultScreen} />
           <Stack.Screen name="AdapterProposal" component={AdapterProposalScreen} />
           <Stack.Screen

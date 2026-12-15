@@ -104,6 +104,8 @@ export type RoutinesStackParamList = {
 export type InboxStackParamList = {
   InboxList: undefined;
   InboxDetail: { itemId: string };
+  // An errand's page in Jarvis's own browser (inbox card metadata.live_view): watch, take over.
+  LiveView: { workflowId: string; title?: string; handOff?: string };
   // The household's "never suggest this again" blocklist for agent-proposed
   // action cards. Reached from the Inbox header (where the proposals land).
   SuppressedSuggestions: undefined;
