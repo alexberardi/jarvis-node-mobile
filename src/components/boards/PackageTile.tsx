@@ -18,7 +18,7 @@ import { awaitOutcome } from '../InteractiveElementsSection';
 /**
  * A package's board tile (jarvis-server docs/PACKAGE-TILES.md): its data in one of the three
  * shapes core owns (value, list, status, or a notice in their place), up to two buttons that run
- * the command's callbacks like a notification's (P1), and the loading, offline, not installed and
+ * the command's callbacks like a notification's (P1) and up to two on each list row (B3), and the loading, offline, not installed and
  * error states (P5, P8). The data comes from the board's one tile-data query (BoardsScreen).
  * Packages name MaterialCommunityIcons icons, which Paper draws as they are.
  */
@@ -68,10 +68,11 @@ const PackageTile: React.FC<Props> = ({ tile, size, entry, testID, notify, refre
   if (offline && !entry.data) return problem(`Not available: ${node} is offline`, 'cloud-off-outline');
 
   const data = entry.data as PackageTileData;
+  const act: Act = { nodeId: entry.node_id, disabled: offline, testID, notify, refresh };
   const asOf = parseServerDate(entry.as_of);
   return (
     <View testID={testID} style={[box, styles.gap]} accessibilityLabel={offline ? `${title}, offline` : title}>
-      <Shape title={title} data={data} onCountdownEnd={refresh} />
+      <Shape title={title} data={data} onCountdownEnd={refresh} act={act} />
       {offline && (
         <View style={styles.offline}>
           <Icon source="cloud-off-outline" size={14} color={theme.colors.onSurfaceVariant} />
@@ -81,13 +82,22 @@ const PackageTile: React.FC<Props> = ({ tile, size, entry, testID, notify, refre
         </View>
       )}
       {!!data.buttons?.length && (
-        <Buttons buttons={data.buttons} nodeId={entry.node_id} disabled={offline} testID={testID} notify={notify} refresh={refresh} />
+        <Buttons buttons={data.buttons} act={act} testID={testID} />
       )}
     </View>
   );
 };
 
-const Shape: React.FC<{ title: string; data: PackageTileData; onCountdownEnd: () => void }> = ({ title, data, onCountdownEnd }) => {
+/** Where a tile's buttons run: the node its data came from; off while that node is offline. */
+interface Act {
+  nodeId?: string;
+  disabled: boolean;
+  testID: string;
+  notify: (msg: string) => void;
+  refresh: () => void;
+}
+
+const Shape: React.FC<{ title: string; data: PackageTileData; onCountdownEnd: () => void; act: Act }> = ({ title, data, onCountdownEnd, act }) => {
   const theme = useTheme();
   const muted = { color: theme.colors.onSurfaceVariant };
   if (data.notice) {
@@ -98,26 +108,7 @@ const Shape: React.FC<{ title: string; data: PackageTileData; onCountdownEnd: ()
       </View>
     );
   }
-  if (data.shape === 'list') {
-    const rows = data.rows ?? [];
-    return (
-      <View style={styles.list}>
-        <Text variant="labelMedium" numberOfLines={1} style={muted}>{title}</Text>
-        {rows.length === 0 ? (
-          <Text variant="bodyMedium" style={muted}>{data.empty || 'Nothing here'}</Text>
-        ) : (
-          rows.map((r, i) => (
-            <View key={i} style={styles.row}>
-              {!!r.icon && <Icon source={r.icon} size={16} color={theme.colors.onSurfaceVariant} />}
-              <Text variant="bodyMedium" numberOfLines={1} style={styles.flex}>{r.title}</Text>
-              {!!r.subtitle && <Text variant="bodySmall" style={muted}>{r.subtitle}</Text>}
-            </View>
-          ))
-        )}
-        {!!data.more && <Text variant="bodySmall" style={muted}>and {data.more} more</Text>}
-      </View>
-    );
-  }
+  if (data.shape === 'list') return <ListShape title={title} data={data} act={act} />;
   if (data.shape === 'status') {
     return (
       <>
@@ -147,6 +138,40 @@ const Shape: React.FC<{ title: string; data: PackageTileData; onCountdownEnd: ()
   );
 };
 
+/**
+ * A list tile's rows, each with up to two buttons of its own (B3). A row whose button worked is
+ * hidden at once ("Bought" takes milk off the list) until the tile's next data arrives.
+ */
+const ListShape: React.FC<{ title: string; data: PackageTileData; act: Act }> = ({ title, data, act }) => {
+  const theme = useTheme();
+  const muted = { color: theme.colors.onSurfaceVariant };
+  // Kept with the data it hid rows of: new data shows every row it has.
+  const [hidden, setHidden] = useState<{ of: PackageTileData; titles: ReadonlySet<string> }>();
+  const gone = hidden?.of === data ? hidden.titles : undefined;
+  const hide = (t: string) => setHidden((h) => ({ of: data, titles: new Set(h?.of === data ? h.titles : []).add(t) }));
+  const rows = (data.rows ?? []).filter((r) => !gone?.has(r.title));
+  return (
+    <View style={styles.list}>
+      <Text variant="labelMedium" numberOfLines={1} style={muted}>{title}</Text>
+      {rows.length === 0 ? (
+        <Text variant="bodyMedium" style={muted}>{data.empty || 'Nothing here'}</Text>
+      ) : (
+        rows.map((r, i) => (
+          <View key={`${i}-${r.title}`} style={styles.row}>
+            {!!r.icon && <Icon source={r.icon} size={16} color={theme.colors.onSurfaceVariant} />}
+            <Text variant="bodyMedium" numberOfLines={1} style={styles.flex}>{r.title}</Text>
+            {!!r.subtitle && <Text variant="bodySmall" style={muted}>{r.subtitle}</Text>}
+            {!!r.buttons?.length && (
+              <Buttons buttons={r.buttons} act={act} testID={`${act.testID}-row-${i}`} about={r.title} onDone={() => hide(r.title)} />
+            )}
+          </View>
+        ))
+      )}
+      {!!data.more && <Text variant="bodySmall" style={muted}>and {data.more} more</Text>}
+    </View>
+  );
+};
+
 /** Counts down to endsAt without asking the server, then asks once for the tile's new data. */
 const Countdown: React.FC<{ endsAt: string; onEnd: () => void }> = ({ endsAt, onEnd }) => {
   const [now, setNow] = useState(() => Date.now());
@@ -165,15 +190,18 @@ const Countdown: React.FC<{ endsAt: string; onEnd: () => void }> = ({ endsAt, on
   return text ? <> · {text}</> : null;
 };
 
-/** A tile's buttons (P1): each runs its callback on the node the data came from, as the viewer. */
+/**
+ * A tile's or a row's buttons (P1, B3): each runs its callback on the node the data came from, as
+ * the viewer. A row's (about: its title) are text buttons named with the row ("Bought, Milk").
+ */
 const Buttons: React.FC<{
   buttons: InteractiveElement[];
-  nodeId?: string;
-  disabled: boolean;
+  act: Act;
   testID: string;
-  notify: (msg: string) => void;
-  refresh: () => void;
-}> = ({ buttons, nodeId, disabled, testID, notify, refresh }) => {
+  about?: string;
+  onDone?: () => void;
+}> = ({ buttons, act, testID, about, onDone }) => {
+  const { nodeId, disabled, notify, refresh } = act;
   const [pending, setPending] = useState<string | null>(null);
   const tap = async (b: InteractiveElement) => {
     if (!nodeId || pending) return;
@@ -184,6 +212,7 @@ const Buttons: React.FC<{
       });
       const outcome = await awaitOutcome(job.id);
       if (outcome.failed) notify(outcome.message);
+      else onDone?.();
     } catch (e) {
       notify(e instanceof Error ? e.message : "That didn't work");
     } finally {
@@ -195,15 +224,16 @@ const Buttons: React.FC<{
     }
   };
   return (
-    <View style={styles.buttons}>
+    <View style={about ? styles.rowButtons : styles.buttons}>
       {buttons.slice(0, 2).map((b) => (
         <Button
           key={b.id}
           testID={`${testID}-button-${b.id}`}
-          mode="contained-tonal"
+          mode={about ? 'text' : 'contained-tonal'}
           compact
           disabled={disabled || !nodeId || (pending !== null && pending !== b.id)}
           loading={pending === b.id}
+          accessibilityLabel={about ? `${b.label}, ${about}` : undefined}
           accessibilityHint={b.sublabel}
           onPress={() => void tap(b)}
         >
@@ -225,6 +255,7 @@ const styles = StyleSheet.create({
   offline: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
   progress: { marginTop: 6, borderRadius: 3 },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  rowButtons: { flexDirection: 'row', gap: 4 },
 });
 
 export default PackageTile;
