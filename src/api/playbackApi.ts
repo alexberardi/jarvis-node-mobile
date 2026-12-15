@@ -8,7 +8,12 @@ import apiClient from './apiClient';
 
 export const PLAYBACK_ACTIONS = [
   'play', 'pause', 'next', 'previous', 'seek', 'volume', 'shuffle', 'repeat', 'like',
+  // A ringing source (the node's alarm, ALARMS.md D14), shown as labelled buttons.
+  'stop', 'snooze',
 ] as const;
+
+/** A ringing source (an alarm) offers stop and snooze instead of transport controls. */
+export const isRinging = (p: NodePlayback) => p.state.actions.includes('stop') || p.state.actions.includes('snooze');
 export type PlaybackAction = (typeof PLAYBACK_ACTIONS)[number];
 
 export interface PlaybackState {
