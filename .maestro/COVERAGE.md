@@ -37,6 +37,7 @@ reason is in its `properties.skip_reason`).
 | Nodes/NodeSettingsScreen | flow | nodes.yaml (the "key required" state; loaded settings need a live node) |
 | Nodes/AddComputerScreen, FastPathInspectScreen | later | not in piece 6 |
 | Memories/MemoriesListScreen, MemoriesEditScreen | flow | memories.yaml |
+| Household/ConnectorsScreen | flow | connectors.yaml |
 | Phonebook/PhonebookListScreen, PhonebookEditScreen | flow | phonebook.yaml |
 | CallContext/CallContextListScreen, CallContextEditScreen | flow | call-context.yaml |
 | Store/StoreBrowseScreen | not tested | packages (user, 2026-10-17) |

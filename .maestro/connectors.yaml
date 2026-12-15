@@ -1,0 +1,49 @@
+appId: com.jarvis.nodemobile
+name: Connectors, list and add
+# Connectors (src/screens/Household/ConnectorsScreen.tsx) from Household › Connectors, as the
+# seeded superuser: the screen opens with its list (or its empty state); adding a server at an
+# address nothing answers shows the server's refusal in the dialog and saves nothing.
+tags:
+  - connectors
+  - e2e
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- runFlow:
+    file: subflows/open-household-section.yaml
+    env:
+      ENTRY: "household-tile-connectors"
+      WAIT_ID: "connectors-add"
+- assertVisible:
+    text: "Other apps' tools that Jarvis can use for you.*"
+- takeScreenshot: connectors-list
+- tapOn:
+    id: "connectors-add"
+- extendedWaitUntil:
+    visible:
+      id: "connector-name"
+    timeout: 10000
+- tapOn:
+    id: "connector-name"
+- inputText: "E2E nothing there"
+- tapOn:
+    id: "connector-url"
+- inputText: "http://127.0.0.1:9/mcp"
+- hideKeyboard
+- tapOn:
+    id: "connector-add-save"
+- extendedWaitUntil:
+    visible:
+      id: "connector-add-error"
+    timeout: 90000
+- assertVisible:
+    text: "Couldn't reach the server.*"
+- takeScreenshot: connectors-add-refused
+- tapOn:
+    text: "Cancel"
+- assertNotVisible:
+    text: "E2E nothing there"

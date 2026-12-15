@@ -6,6 +6,7 @@ import React, { useCallback } from 'react';
 import AddComputerScreen from '../screens/Nodes/AddComputerScreen';
 import FastPathInspectScreen from '../screens/Nodes/FastPathInspectScreen';
 import CredentialDetailScreen from '../screens/Household/CredentialDetailScreen';
+import ConnectorsScreen from '../screens/Household/ConnectorsScreen';
 import CredentialsScreen from '../screens/Household/CredentialsScreen';
 import FacialRecognitionScreen from '../screens/Household/FacialRecognitionScreen';
 import HouseholdHomeScreen from '../screens/Household/HouseholdHomeScreen';
@@ -35,6 +36,7 @@ const NodesStackNavigator = () => {
       <Stack.Screen name="NodeList" component={NodeListScreen} />
       <Stack.Screen name="Credentials" component={CredentialsScreen} />
       <Stack.Screen name="CredentialDetail" component={CredentialDetailScreen} />
+      <Stack.Screen name="Connectors" component={ConnectorsScreen} />
       <Stack.Screen name="FacialRecognition" component={FacialRecognitionScreen} />
       <Stack.Screen name="AddNode" component={ProvisioningNavigator} />
       <Stack.Screen name="AddComputer" component={AddComputerScreen} />

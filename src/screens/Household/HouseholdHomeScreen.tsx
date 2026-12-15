@@ -76,6 +76,7 @@ const HouseholdHomeScreen = () => {
       onPress: () => navigation.navigate('NodeList'),
     },
     { key: 'credentials', icon: 'key-chain-variant', title: 'Credentials', subtitle: 'Sign-ins and API keys', onPress: () => navigation.navigate('Credentials') },
+    { key: 'connectors', icon: 'power-plug-outline', title: 'Connectors', subtitle: "Other apps' tools, yours only", onPress: () => navigation.navigate('Connectors') },
     { key: 'knowledge', icon: 'book-open-variant', title: 'Knowledge', subtitle: 'Memories', onPress: () => openSection('knowledge') },
     { key: 'members', icon: 'account-group-outline', title: 'Members', subtitle: memberCount != null ? `${memberCount} in this home` : 'Roles and invites', onPress: () => openSection('members') },
   ];
