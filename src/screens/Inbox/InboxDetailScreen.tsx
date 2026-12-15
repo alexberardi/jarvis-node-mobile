@@ -1,4 +1,5 @@
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import Markdown from 'react-native-markdown-display';
@@ -24,6 +25,7 @@ import ActionButtons from '../../components/ActionButtons';
 import EditableDateTimeField from '../../components/EditableDateTimeField';
 import InboxAudioPlayer from '../../components/InboxAudioPlayer';
 import InboxAttachments from '../../components/inbox/InboxAttachments';
+import InboxFiles from '../../components/inbox/InboxFiles';
 import InteractiveElementsSection from '../../components/InteractiveElementsSection';
 import AutonomyRanCard from '../../components/inbox/AutonomyRanCard';
 import WatchAlertCard from '../../components/inbox/WatchAlertCard';
@@ -31,7 +33,7 @@ import { InboxStackParamList } from '../../navigation/types';
 import { JarvisButton, normalizeButton } from '../../types/SmartHome';
 import { parseRanCard, parseWatchAlert } from '../../types/autonomyCards';
 import { parseInboxAudio } from '../../services/inboxAudioService';
-import { parseInboxAttachments } from '../../services/inboxMediaService';
+import { parseInboxAttachments, parseInboxFiles } from '../../services/inboxMediaService';
 import {
   parseExpiresAt,
   parseInboxEditors,
@@ -67,7 +69,7 @@ const parseThinkBlock = (body: string): { thinking: string | null; content: stri
 
 const InboxDetailScreen = () => {
   const route = useRoute<DetailRoute>();
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<InboxStackParamList>>();
   const theme = useTheme();
   const { state: authState } = useAuth();
   const [item, setItem] = useState<InboxItem | null>(null);
@@ -250,6 +252,12 @@ const InboxDetailScreen = () => {
     expiredByServer || (expiresAt !== null && expiresAt.getTime() <= Date.now());
   const inboxAudio = parseInboxAudio(item.metadata);
   const attachments = parseInboxAttachments(item);
+  const files = parseInboxFiles(item);
+  // An errand paused in Jarvis's own browser: its live view, to take over and hand back.
+  const liveErrand =
+    item.metadata?.live_view === true && typeof item.metadata?.workflow_id === 'string'
+      ? (item.metadata.workflow_id as string)
+      : null;
   const ranCard = parseRanCard(item.metadata);
   const watchAlert = parseWatchAlert(item.metadata);
 
@@ -376,6 +384,25 @@ const InboxDetailScreen = () => {
       {/* Media attachments (images, video). Older servers send none, and
           then nothing renders. */}
       <InboxAttachments attachments={attachments} />
+      <InboxFiles files={files} />
+
+      {liveErrand && (
+        <Button
+          mode="contained"
+          icon="monitor-eye"
+          testID="inbox-watch"
+          onPress={() =>
+            navigation.navigate('LiveView', {
+              workflowId: liveErrand,
+              title: item.title,
+              handOff: typeof item.metadata?.hand_off === 'string' ? item.metadata.hand_off : undefined,
+            })
+          }
+          style={{ marginTop: 16, alignSelf: 'flex-start' }}
+        >
+          Watch
+        </Button>
+      )}
 
       {/* FAIL-CLOSED editor guard: this card declares editors the build
           can't render (unknown field type / newer editor_schema). Submitting

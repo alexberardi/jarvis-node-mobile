@@ -196,3 +196,58 @@ export const shareMedia = async (localUri: string, mimeType?: string): Promise<b
   await Sharing.shareAsync(localUri, mimeType ? { mimeType } : {});
   return true;
 };
+
+/** A non-media attachment (an errand's download: a PDF, a spreadsheet…), shown by name. */
+export interface InboxFile {
+  id: string;
+  name: string;
+  url: string;
+  mime_type?: string;
+  size_bytes?: number;
+}
+
+/** Files of an inbox item: named attachments that aren't images or video. */
+export const parseInboxFiles = (item: { id?: string; attachments?: unknown }): InboxFile[] => {
+  if (!Array.isArray(item.attachments) || !item.id) return [];
+  const out: InboxFile[] = [];
+  for (const raw of item.attachments) {
+    if (!raw || typeof raw !== 'object') continue;
+    const a = raw as Record<string, unknown>;
+    if (typeof a.id !== 'string' || !a.id || typeof a.name !== 'string' || !a.name) continue;
+    if (kindFromMime(a.mime) !== null) continue;
+    out.push({
+      id: a.id,
+      name: a.name,
+      url: `/api/v0/inbox/${encodeURIComponent(item.id)}/attachments/${encodeURIComponent(a.id)}`,
+      mime_type: typeof a.mime === 'string' ? a.mime : undefined,
+      size_bytes: typeof a.size === 'number' ? a.size : undefined,
+    });
+    if (out.length >= MAX_ATTACHMENTS) break;
+  }
+  return out;
+};
+
+/**
+ * Download a file attachment to the cache under its own name (so the share sheet and the app
+ * it opens in see it) and return the local URI.
+ */
+export const downloadInboxFile = async (file: InboxFile): Promise<string> => {
+  // The server's name is a base name already; keep it safe as a path segment anyway.
+  const safe = file.name.replace(/[/\\]/g, '_').replace(/^\.+/, '') || 'file';
+  const dir = `${FileSystem.cacheDirectory}${MEDIA_CACHE_DIR}${file.id}/`;
+  await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
+  const fileUri = `${dir}${safe}`;
+  const existing = await FileSystem.getInfoAsync(fileUri);
+  if (existing.exists) return fileUri;
+  const source = resolveMediaUrl(file.url);
+  let result = await FileSystem.downloadAsync(source, fileUri, { headers: authHeaders() });
+  if (result.status === 401) {
+    await refreshAuthToken().catch(() => null);
+    result = await FileSystem.downloadAsync(source, fileUri, { headers: authHeaders() });
+  }
+  if (result.status !== 200) {
+    await FileSystem.deleteAsync(fileUri, { idempotent: true }).catch(() => {});
+    throw new Error(`File download failed (HTTP ${result.status})`);
+  }
+  return fileUri;
+};

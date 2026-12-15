@@ -1,4 +1,6 @@
 import {
+  downloadInboxFile,
+  parseInboxFiles,
   downloadInboxMedia,
   parseInboxAttachments,
   resolveMediaUrl,
@@ -266,5 +268,30 @@ describe('shareMedia', () => {
     mockIsAvailable.mockResolvedValue(false);
     await expect(shareMedia('file:///x.png')).resolves.toBe(false);
     expect(mockShareAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('inbox files', () => {
+  it('takes named non-media attachments, with their download path', () => {
+    expect(
+      parseInboxFiles({
+        id: 'item 1',
+        attachments: [
+          { id: 'a1', mime: 'application/pdf', size: 2048, name: 'fw9.pdf' },
+          { id: 'a2', mime: 'image/png', size: 10, name: 'shot.png' },
+          { id: 'a3', mime: 'text/csv', size: 5 },
+          'junk',
+        ],
+      }),
+    ).toEqual([
+      { id: 'a1', name: 'fw9.pdf', url: '/api/v0/inbox/item%201/attachments/a1', mime_type: 'application/pdf', size_bytes: 2048 },
+    ]);
+    expect(parseInboxFiles({ id: 'x' })).toEqual([]);
+  });
+
+  it('saves a file under its own name, never outside its folder', async () => {
+    mockDownloadAsync.mockResolvedValue({ status: 200 });
+    const uri = await downloadInboxFile({ id: 'a1', name: '../../etc/passwd', url: '/x' });
+    expect(uri).toBe('file:///cache/inbox-media/a1/_.._etc_passwd');
   });
 });
