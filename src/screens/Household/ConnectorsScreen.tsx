@@ -123,7 +123,7 @@ const ConnectorsScreen = () => {
       </ScrollView>
 
       <Portal>
-        {adding && <AddDialog hh={hh} onClose={() => setAdding(false)} />}
+        {adding && <AddDialog hh={hh} onAdded={reload} onClose={() => setAdding(false)} />}
         <Dialog visible={!!removing} onDismiss={() => setRemoving(null)}>
           <Dialog.Title>Remove {removing?.name}?</Dialog.Title>
           <Dialog.Content>
@@ -233,8 +233,9 @@ const ConnectorCard = ({ hh, connector: c, onSignIn, onRemove, onError }: {
   );
 };
 
-const AddDialog = ({ hh, onClose }: { hh: string; onClose: () => void }) => {
-  const qc = useQueryClient();
+// AddDialog renders in Paper's Portal, at the PaperProvider, which App.tsx puts outside the
+// QueryClientProvider: no query hooks here, so the screen hands in its reload.
+const AddDialog = ({ hh, onAdded, onClose }: { hh: string; onAdded: () => Promise<unknown>; onClose: () => void }) => {
   const [name, setName] = useState('');
   const [url, setURL] = useState('');
   const [key, setKey] = useState('');
@@ -247,7 +248,7 @@ const AddDialog = ({ hh, onClose }: { hh: string; onClose: () => void }) => {
     setError('');
     try {
       await addConnector(hh, { name: name.trim(), url: url.trim(), key: key.trim() || undefined });
-      await qc.invalidateQueries({ queryKey: ['connectors', hh] });
+      await onAdded();
       onClose();
     } catch (err) {
       setError(detailOf(err, "Couldn't add it."));
