@@ -35,6 +35,8 @@ export type NodesStackParamList = {
   /** Every credential across the household's nodes, or one node's. */
   Credentials: { nodeId?: string } | undefined;
   CredentialDetail: { id: string; nodeId?: string };
+  /** The member's own MCP servers (connectors). */
+  Connectors: undefined;
   FacialRecognition: undefined;
   NodeForgeTest: { nodeId: string };
   ImportKey: undefined;
