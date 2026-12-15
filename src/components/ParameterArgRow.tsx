@@ -1,16 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { Dimensions, ScrollView, StyleSheet, View } from 'react-native';
-import {
-  ActivityIndicator,
-  Checkbox,
-  IconButton,
-  Menu,
-  SegmentedButtons,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { ActivityIndicator, Checkbox, IconButton, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
+import Menu from './Menu';
 
 import { listDevices, listRooms } from '../api/smartHomeApi';
 import { useAuth } from '../auth/AuthContext';

@@ -1,16 +1,8 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import {
-  Appbar,
-  Button,
-  HelperText,
-  Menu,
-  SegmentedButtons,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { Appbar, Button, HelperText, SegmentedButtons, Text, TextInput, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import {
   CallContextField,

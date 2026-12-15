@@ -1,21 +1,8 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import {
-  ActivityIndicator,
-  Appbar,
-  Button,
-  Chip,
-  Dialog,
-  Divider,
-  List,
-  Menu,
-  Modal,
-  Portal,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { ActivityIndicator, Appbar, Button, Chip, Dialog, Divider, List, Modal, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {

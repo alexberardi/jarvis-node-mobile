@@ -3,20 +3,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useRef, useState } from 'react';
 import { Alert, Animated, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import {
-  ActivityIndicator,
-  Appbar,
-  Button,
-  Card,
-  Dialog,
-  Icon,
-  Menu,
-  Portal,
-  Snackbar,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { ActivityIndicator, Appbar, Button, Card, Dialog, Icon, Portal, Snackbar, Text, TextInput, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import {
   controlDevice,

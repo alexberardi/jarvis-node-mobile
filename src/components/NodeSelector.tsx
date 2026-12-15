@@ -9,7 +9,8 @@ import React, {
   useState,
 } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Button, Menu, Text, useTheme } from 'react-native-paper';
+import { Button, Text, useTheme } from 'react-native-paper';
+import Menu from './Menu';
 
 import { getSmartHomeConfig, NodeOption } from '../api/smartHomeApi';
 import { LAST_NODE_KEY } from '../config/storageKeys';

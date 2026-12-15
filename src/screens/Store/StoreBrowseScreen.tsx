@@ -7,18 +7,8 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import {
-  Button,
-  Card,
-  Chip,
-  Icon,
-  IconButton,
-  Menu,
-  Searchbar,
-  Text,
-  TouchableRipple,
-  useTheme,
-} from 'react-native-paper';
+import { Button, Card, Chip, Icon, IconButton, Searchbar, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import apiClient from '../../api/apiClient';
 import { fetchNodeTools } from '../../api/chatApi';

@@ -2,7 +2,8 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { Card, Divider, Icon, List, Menu, Text, useTheme } from 'react-native-paper';
+import { Card, Divider, Icon, List, Text, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import authApi from '../../api/authApi';
 import { listNodes } from '../../api/nodeApi';

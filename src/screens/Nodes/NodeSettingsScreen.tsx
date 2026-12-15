@@ -2,24 +2,8 @@ import { useNavigation, useRoute, useFocusEffect, RouteProp } from '@react-navig
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import {
-  Appbar,
-  ActivityIndicator,
-  Button,
-  Checkbox,
-  Divider,
-  Icon,
-  Menu,
-  Modal,
-  Portal,
-  SegmentedButtons,
-  Snackbar,
-  Surface,
-  Switch,
-  Text,
-  TouchableRipple,
-  useTheme,
-} from 'react-native-paper';
+import { Appbar, ActivityIndicator, Button, Checkbox, Divider, Icon, Modal, Portal, SegmentedButtons, Snackbar, Surface, Switch, Text, TouchableRipple, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 import Markdown from 'react-native-markdown-display';
 
 import { K2BackupCard } from '../../components/K2QRCode';
