@@ -2,23 +2,8 @@ import Slider from '@react-native-community/slider';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import {
-  ActivityIndicator,
-  Appbar,
-  Button,
-  Card,
-  Chip,
-  Dialog,
-  IconButton,
-  List,
-  Menu,
-  Portal,
-  SegmentedButtons,
-  Switch,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { ActivityIndicator, Appbar, Button, Card, Chip, Dialog, IconButton, List, Portal, SegmentedButtons, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import authApi from '../../api/authApi';
 import {

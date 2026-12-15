@@ -4,17 +4,8 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, ScrollView, SectionList, StyleSheet, TouchableOpacity, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import type { SharedValue } from 'react-native-reanimated';
-import {
-  Button,
-  Card,
-  Checkbox,
-  Chip,
-  Icon,
-  IconButton,
-  Menu,
-  Text,
-  useTheme,
-} from 'react-native-paper';
+import { Button, Card, Checkbox, Chip, Icon, IconButton, Text, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import {
   bulkDeleteInboxItems,

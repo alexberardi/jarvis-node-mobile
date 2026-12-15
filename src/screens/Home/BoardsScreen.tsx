@@ -2,19 +2,8 @@ import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/n
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import {
-  Badge,
-  Button,
-  Dialog,
-  Icon,
-  IconButton,
-  Menu,
-  Portal,
-  Snackbar,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { Badge, Button, Dialog, Icon, IconButton, Portal, Snackbar, Text, TextInput, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import {
   Board,

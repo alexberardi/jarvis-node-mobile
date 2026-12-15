@@ -4,21 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import Markdown from 'react-native-markdown-display';
-import {
-  ActivityIndicator,
-  Appbar,
-  Button,
-  Card,
-  Checkbox,
-  Divider,
-  List,
-  Menu,
-  Modal,
-  Portal,
-  Snackbar,
-  Text,
-  useTheme,
-} from 'react-native-paper';
+import { ActivityIndicator, Appbar, Button, Card, Checkbox, Divider, List, Modal, Portal, Snackbar, Text, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import { listHouseholdMembers } from '../../api/householdApi';
 import { useAuth } from '../../auth/AuthContext';

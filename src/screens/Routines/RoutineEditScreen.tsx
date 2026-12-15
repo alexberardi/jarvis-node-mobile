@@ -13,23 +13,8 @@ import DraggableFlatList, {
   RenderItemParams,
   ScaleDecorator,
 } from 'react-native-draggable-flatlist';
-import {
-  Button,
-  Card,
-  Chip,
-  Icon,
-  IconButton,
-  Menu,
-  Modal,
-  Portal,
-  Surface,
-  TouchableRipple,
-  SegmentedButtons,
-  Switch,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { Button, Card, Chip, Icon, IconButton, Modal, Portal, Surface, TouchableRipple, SegmentedButtons, Switch, Text, TextInput, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import { getSmartHomeConfig, type NodeOption } from '../../api/smartHomeApi';
 import {

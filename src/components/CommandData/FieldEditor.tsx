@@ -13,17 +13,8 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import React, { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import {
-  Button,
-  HelperText,
-  IconButton,
-  Menu,
-  Switch,
-  Text,
-  TextInput,
-  TouchableRipple,
-  useTheme,
-} from 'react-native-paper';
+import { Button, HelperText, IconButton, Switch, Text, TextInput, TouchableRipple, useTheme } from 'react-native-paper';
+import Menu from '../Menu';
 
 import type { FieldSpec } from '../../api/commandDataApi';
 import { coerceTimeList, formatTime, parseTimeToDate } from '../../utils/time';

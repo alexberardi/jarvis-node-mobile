@@ -3,20 +3,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import {
-  Appbar,
-  Button,
-  Card,
-  Divider,
-  List,
-  Menu,
-  Modal,
-  Portal,
-  Snackbar,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { Appbar, Button, Card, Divider, List, Modal, Portal, Snackbar, Text, TextInput, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import { controlDevice, deleteRoom, listDevices, listRooms, updateDevice, updateRoom } from '../../api/smartHomeApi';
 import { useAuth } from '../../auth/AuthContext';

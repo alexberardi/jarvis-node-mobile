@@ -1,18 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import {
-  Button,
-  Modal,
-  HelperText,
-  Icon,
-  Menu,
-  Portal,
-  Switch,
-  Text,
-  TextInput,
-  TouchableRipple,
-  useTheme,
-} from 'react-native-paper';
+import { Button, Modal, HelperText, Icon, Portal, Switch, Text, TextInput, TouchableRipple, useTheme } from 'react-native-paper';
+import Menu from './Menu';
 
 import type { HouseholdMember } from '../api/householdApi';
 import { useAuth } from '../auth/AuthContext';

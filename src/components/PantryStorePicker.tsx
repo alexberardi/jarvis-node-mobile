@@ -5,7 +5,8 @@
  */
 import React, { useState } from 'react';
 import { StyleProp, ViewStyle } from 'react-native';
-import { Button, Menu } from 'react-native-paper';
+import { Button } from 'react-native-paper';
+import Menu from './Menu';
 
 import { usePantryStores } from '../services/pantryStores';
 

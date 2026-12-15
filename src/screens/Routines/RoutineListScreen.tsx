@@ -6,17 +6,8 @@ import React, { useCallback, useState } from 'react';
 import { Alert, FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import type { SharedValue } from 'react-native-reanimated';
-import {
-  ActivityIndicator,
-  Button,
-  Card,
-  FAB,
-  IconButton,
-  SegmentedButtons,
-  Menu,
-  Text,
-  useTheme,
-} from 'react-native-paper';
+import { ActivityIndicator, Button, Card, FAB, IconButton, SegmentedButtons, Text, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 
 import { getSmartHomeConfig } from '../../api/smartHomeApi';
 import { deleteRoutine, listRoutines, runRoutineNow } from '../../api/routineApi';

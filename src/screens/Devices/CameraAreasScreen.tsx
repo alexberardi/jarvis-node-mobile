@@ -1,7 +1,8 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
 import { type GestureResponderEvent, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Appbar, Button, HelperText, IconButton, List, Menu, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Appbar, Button, HelperText, IconButton, List, Text, useTheme } from 'react-native-paper';
+import Menu from '../../components/Menu';
 import Svg, { Circle, Polygon, Text as SvgText } from 'react-native-svg';
 import { RTCView } from 'react-native-webrtc';
 
