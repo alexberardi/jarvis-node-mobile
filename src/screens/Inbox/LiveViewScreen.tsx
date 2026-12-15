@@ -5,6 +5,7 @@ import { Button, Icon, Text, TextInput, useTheme } from 'react-native-paper';
 
 import { LiveError, LiveInput, LiveState, liveControl, streamLive } from '../../api/liveApi';
 import { useAuth } from '../../auth/AuthContext';
+import { useKeyboardLift } from '../../hooks/useKeyboardLift';
 import { InboxStackParamList } from '../../navigation/types';
 
 type LiveRoute = RouteProp<InboxStackParamList, 'LiveView'>;
@@ -46,6 +47,14 @@ const LiveViewScreen = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const shown = useRef({ width: 0, height: 0 }); // the frame on screen, in points
+  const screenRef = useRef<View>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  // The screen doesn't scroll while you hold the page (a drag on it would scroll, not click), so
+  // while the keyboard is up it does, padded by the keyboard, and shows the keys and Hand back.
+  const keyboard = useKeyboardLift(screenRef);
+  useEffect(() => {
+    if (keyboard > 0) scrollRef.current?.scrollToEnd();
+  }, [keyboard]);
 
   useEffect(() => {
     if (!hh || !id) return;
@@ -122,7 +131,7 @@ const LiveViewScreen = () => {
   const muted = theme.colors.onSurfaceVariant;
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+    <View ref={screenRef} style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -136,7 +145,12 @@ const LiveViewScreen = () => {
           </Text>
         </TouchableOpacity>
       </View>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" scrollEnabled={!mine}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[styles.content, { paddingBottom: 48 + keyboard }]}
+        keyboardShouldPersistTaps="handled"
+        scrollEnabled={!mine || keyboard > 0}
+      >
         <Text variant="titleLarge" style={styles.title}>
           Live view
         </Text>
