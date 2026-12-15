@@ -76,7 +76,8 @@ export interface PackageTileData {
   label?: string;
   detail?: string;
   // list
-  rows?: { title: string; subtitle?: string; icon?: string }[];
+  /** A row's buttons (B3): at most 2, run like the tile's. */
+  rows?: { title: string; subtitle?: string; icon?: string; buttons?: InteractiveElement[] }[];
   more?: number;
   empty?: string;
   // status

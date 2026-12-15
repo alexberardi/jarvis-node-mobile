@@ -80,6 +80,40 @@ it('a button runs its callback on the tile\'s node, reports a failure and asks f
   jest.useRealTimers();
 });
 
+it("a row's button runs its callback and takes the row off at once (B3)", async () => {
+  jest.useFakeTimers();
+  (sendInteractiveCallback as jest.Mock).mockResolvedValue({ id: 'job1' });
+  (awaitOutcome as jest.Mock).mockResolvedValue({ failed: false, message: '' });
+  const bought = (item: string) => ({ id: 'bought', label: 'Bought', command: 'shopping_list', callback: 'check_off', data: { item } });
+  const { getByTestId, getByLabelText, queryByText, getByText } = renderTile(entry({ data: { shape: 'list', rows: [
+    { title: 'Milk', buttons: [bought('milk')] }, { title: 'Eggs', buttons: [bought('eggs')] },
+  ] } }));
+  expect(getByLabelText('Bought, Eggs')).toBeTruthy();
+  await act(async () => fireEvent.press(getByTestId('t-row-0-button-bought')));
+  expect(sendInteractiveCallback).toHaveBeenCalledWith({
+    command_name: 'shopping_list', callback_name: 'check_off', data: { item: 'milk' }, target_node_id: 'n1', navigation_type: 'stack',
+  });
+  await waitFor(() => expect(queryByText('Milk')).toBeNull());
+  expect(getByText('Eggs')).toBeTruthy();
+  act(() => jest.runOnlyPendingTimers());
+  jest.useRealTimers();
+});
+
+it("a row's button that fails keeps the row and says why", async () => {
+  jest.useFakeTimers();
+  (sendInteractiveCallback as jest.Mock).mockResolvedValue({ id: 'job1' });
+  (awaitOutcome as jest.Mock).mockResolvedValue({ failed: true, message: 'Node busy' });
+  const notify = jest.fn();
+  const { getByTestId, getByText } = renderTile(entry({ data: { shape: 'list', rows: [
+    { title: 'Milk', buttons: [{ id: 'bought', label: 'Bought', command: 'shopping_list', callback: 'check_off', data: { item: 'milk' } }] },
+  ] } }), notify);
+  await act(async () => fireEvent.press(getByTestId('t-row-0-button-bought')));
+  await waitFor(() => expect(notify).toHaveBeenCalledWith('Node busy'));
+  expect(getByText('Milk')).toBeTruthy();
+  act(() => jest.runOnlyPendingTimers());
+  jest.useRealTimers();
+});
+
 it('a loading tile with no data yet is a placeholder', () => {
   expect(renderTile(entry({ state: 'loading' })).getByLabelText('Shopping: loading')).toBeTruthy();
   expect(renderTile(undefined).getByLabelText('shopping.list: loading')).toBeTruthy();
