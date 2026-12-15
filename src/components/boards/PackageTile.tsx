@@ -13,7 +13,12 @@ import {
 import { sendInteractiveCallback, type InteractiveElement } from '../../api/commandCenterApi';
 import { parseServerDate } from '../../utils/serverTime';
 import { formatTime } from '../../utils/time';
+import { chartSummary, isChartData } from '../../charts/chartOption';
 import { awaitOutcome } from '../InteractiveElementsSection';
+import ChartView from './ChartView';
+
+/** The shapes this app draws; a newer server's or package's other shape asks for an update (C5). */
+const SHAPES = new Set(['value', 'list', 'status', 'chart']);
 
 /**
  * A package's board tile (jarvis-server docs/PACKAGE-TILES.md): its data in one of the three
@@ -68,7 +73,7 @@ const PackageTile: React.FC<Props> = ({ tile, size, entry, testID, notify, refre
   if (offline && !entry.data) return problem(`Not available: ${node} is offline`, 'cloud-off-outline');
 
   const data = entry.data as PackageTileData;
-  const act: Act = { nodeId: entry.node_id, disabled: offline, testID, notify, refresh, risky: entry.risky, title: commandLabel(entry.command) };
+  const act: Act = { nodeId: entry.node_id, disabled: offline, testID, notify, refresh, risky: entry.risky, title: commandLabel(entry.command), large: size === 'large' };
   const asOf = parseServerDate(entry.as_of);
   return (
     <View testID={testID} style={[box, styles.gap]} accessibilityLabel={offline ? `${title}, offline` : title}>
@@ -99,6 +104,8 @@ interface Act {
   risky?: boolean;
   /** The command's name, for that question ("Shopping list asks before it acts"). */
   title: string;
+  /** The tile is large: a chart gets more height. */
+  large?: boolean;
 }
 
 const Shape: React.FC<{ title: string; data: PackageTileData; onCountdownEnd: () => void; act: Act }> = ({ title, data, onCountdownEnd, act }) => {
@@ -109,6 +116,22 @@ const Shape: React.FC<{ title: string; data: PackageTileData; onCountdownEnd: ()
       <View>
         <Text variant="labelMedium" numberOfLines={1} style={muted}>{title}</Text>
         <Text variant="bodyMedium">{data.notice}</Text>
+      </View>
+    );
+  }
+  if (!SHAPES.has(data.shape) || (data.shape === 'chart' && !isChartData(data))) {
+    return (
+      <View>
+        <Text variant="labelMedium" numberOfLines={1} style={muted}>{title}</Text>
+        <Text variant="bodyMedium">Update the app to see this tile.</Text>
+      </View>
+    );
+  }
+  if (data.shape === 'chart' && isChartData(data)) {
+    return (
+      <View style={styles.chart}>
+        <Text variant="titleSmall" numberOfLines={1}>{title}</Text>
+        <ChartView data={data} height={act.large ? 240 : 170} label={chartSummary(title, data)} testID={`${act.testID}-chart`} />
       </View>
     );
   }
@@ -261,6 +284,7 @@ const styles = StyleSheet.create({
   start: { alignSelf: 'flex-start' },
   flex: { flex: 1 },
   list: { gap: 4 },
+  chart: { gap: 4, alignSelf: 'stretch' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   offline: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
   progress: { marginTop: 6, borderRadius: 3 },

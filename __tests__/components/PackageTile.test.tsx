@@ -11,6 +11,13 @@ import { lightTheme } from '../../src/theme';
 
 jest.mock('../../src/api/commandCenterApi', () => ({ sendInteractiveCallback: jest.fn() }));
 jest.mock('../../src/components/InteractiveElementsSection', () => ({ awaitOutcome: jest.fn() }));
+// ECharts draws nothing under Jest; the tile's label and size are what PackageTile decides.
+jest.mock('../../src/components/boards/ChartView', () => {
+  const { View } = jest.requireActual('react-native');
+  return { __esModule: true, default: (p: { label: string; testID: string; height: number }) => (
+    <View testID={p.testID} accessibilityLabel={p.label} style={{ height: p.height }} />
+  ) };
+});
 
 const tile = { type: 'package', size: 'wide', ref: 'shopping.list' } as const;
 const entry = (over: Partial<PackageTileEntry>): PackageTileEntry => ({
@@ -140,4 +147,16 @@ it("a row's button that fails keeps the row and says why", async () => {
 it('a loading tile with no data yet is a placeholder', () => {
   expect(renderTile(entry({ state: 'loading' })).getByLabelText('Shopping: loading')).toBeTruthy();
   expect(renderTile(undefined).getByLabelText('shopping.list: loading')).toBeTruthy();
+});
+
+it('draws a chart with its summary, and asks for an update for a shape it does not know', () => {
+  const t0 = Date.UTC(2026, 11, 15, 12);
+  const chart = renderTile(entry({ title: 'Hourly forecast', data: { shape: 'chart', kind: 'line', unit: '°F',
+    series: [{ label: 'Temperature', points: [[t0, 40], [t0 + 3_600_000, null], [t0 + 7_200_000, 44.5]] }] } }));
+  expect(chart.getByText('Hourly forecast')).toBeTruthy();
+  expect(chart.getByTestId('t-chart').props.accessibilityLabel).toBe('Hourly forecast. Temperature: 40 to 44.5 °F, last 44.5 °F');
+  const odd = renderTile(entry({ data: { shape: 'chart', kind: 'heatmap', unit: '', series: [{ label: 'Rain', points: [] }] } }));
+  expect(odd.getByText('Update the app to see this tile.')).toBeTruthy();
+  const gauge = renderTile(entry({ data: { shape: 'gauge' as never } }));
+  expect(gauge.getByText('Update the app to see this tile.')).toBeTruthy();
 });
