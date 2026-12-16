@@ -300,13 +300,14 @@ const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemo
   const ref = tile.ref ?? '';
   if (tile.type === 'routine') {
     const r = ctx.routines.get(ref);
-    if (r) return <RoutineTile tile={tile} ctx={ctx} routine={r} testID={testID} />;
+    if (r) return <RoutineTile tile={tile} ctx={ctx} routine={tile.title ? { ...r, name: tile.title } : r} testID={testID} />;
   } else if (tile.type === 'room') {
     const room = ctx.rooms.get(ref);
-    if (room) return <RoomTile tile={tile} ctx={ctx} room={room} testID={testID} />;
+    if (room) return <RoomTile tile={tile} ctx={ctx} room={tile.title ? { ...room, name: tile.title } : room} testID={testID} />;
   } else {
     const d = ctx.devices.get(ref);
-    if (d) return <DeviceTile tile={tile} ctx={ctx} device={d} testID={testID} />;
+    // A renamed tile (Q22) uses its board name wherever it names the device, messages included.
+    if (d) return <DeviceTile tile={tile} ctx={ctx} device={tile.title ? { ...d, name: tile.title } : d} testID={testID} />;
   }
   if (!ctx.loaded) {
     return (
@@ -318,8 +319,15 @@ const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemo
   return <RemovedTile tile={tile} testID={testID} onRemove={onRemove} />;
 };
 
-/** How a tile reads in Arrange mode and in the Add tile list. */
+/** How a tile reads in Arrange mode and in the Add tile list: its name on the board (Q22), else its own. */
 export const tileTitle = (tile: Tile, ctx: Pick<TileContext, 'devices' | 'routines' | 'rooms' | 'packages'>): string => {
+  const own = ownTitle(tile, ctx);
+  // A tile whose item is gone keeps reading "Removed": the board name no longer means anything.
+  return tile.title && own !== 'Removed' && own !== 'Needs a newer app' ? tile.title : own;
+};
+
+/** The tile's name before any rename on the board. */
+export const ownTitle = (tile: Tile, ctx: Pick<TileContext, 'devices' | 'routines' | 'rooms' | 'packages'>): string => {
   if (!isKnownTile(tile)) return 'Needs a newer app';
   switch (tile.type) {
     case 'heading':

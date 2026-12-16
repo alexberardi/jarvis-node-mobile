@@ -42,7 +42,7 @@ const PackageTile: React.FC<Props> = ({ tile, size, entry, testID, notify, refre
   const theme = useTheme();
   const muted = { color: theme.colors.onSurfaceVariant };
   const box = [styles.tile, size === 'large' && styles.large, { backgroundColor: theme.colors.elevation.level2 }];
-  const title = entry?.title ?? tile.ref ?? 'Package tile';
+  const title = tile.title || entry?.title || tile.ref || 'Package tile';
 
   const problem = (line: string, icon: string, reason?: string, name = title) => (
     <View testID={testID} style={box} accessible accessibilityLabel={`${name}: ${line}`}>
@@ -59,7 +59,7 @@ const PackageTile: React.FC<Props> = ({ tile, size, entry, testID, notify, refre
     return (
       <View testID={testID} style={box} accessible accessibilityLabel={`${title}: loading`}>
         <ActivityIndicator size={18} style={styles.start} />
-        <Text variant="titleSmall" numberOfLines={1} style={muted}>{entry?.title ?? ''}</Text>
+        <Text variant="titleSmall" numberOfLines={1} style={muted}>{tile.title || entry?.title || ''}</Text>
       </View>
     );
   }

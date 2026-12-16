@@ -98,6 +98,32 @@ it('moves a tile by tapping it then its new place, and Done saves the order', as
   });
 });
 
+it('renames a tile on this board only (Q22), and an empty name brings its own back', async () => {
+  const { findByText, getByTestId, getByText, queryByTestId } = renderScreen();
+  await findByText('Lamp');
+  fireEvent.press(getByTestId('board-arrange'));
+  fireEvent.press(getByTestId('arrange-title-0'));
+  expect(getByText('On this board only. Leave it empty to show “Lamp”.')).toBeTruthy();
+  fireEvent.changeText(getByTestId('tile-title-input'), " Kids' lamp ");
+  fireEvent.press(getByTestId('tile-title-save'));
+  expect(getByText("Kids' lamp")).toBeTruthy();
+  await act(async () => fireEvent.press(getByTestId('arrange-done')));
+  expect(saveBoard).toHaveBeenCalledWith('hh', 'brd_1', {
+    name: 'Living room', visibility: 'private', tiles: [{ ...tile('d1'), title: "Kids' lamp" }, tile('d2')],
+  });
+  await findByText("Kids' lamp");
+  expect(queryByTestId('tile-title-input')).toBeNull();
+
+  fireEvent.press(getByTestId('board-arrange'));
+  fireEvent.press(getByTestId('arrange-title-0'));
+  fireEvent.changeText(getByTestId('tile-title-input'), '   ');
+  fireEvent.press(getByTestId('tile-title-save'));
+  await act(async () => fireEvent.press(getByTestId('arrange-done')));
+  expect(saveBoard).toHaveBeenLastCalledWith('hh', 'brd_1', {
+    name: 'Living room', visibility: 'private', tiles: [{ ...tile('d1'), title: undefined }, tile('d2')],
+  });
+});
+
 it('Cancel discards every change made in Arrange', async () => {
   const { findByText, getByTestId, queryByTestId } = renderScreen();
   await findByText('Lamp');

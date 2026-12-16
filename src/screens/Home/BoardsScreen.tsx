@@ -40,7 +40,7 @@ import { listRoutines } from '../../api/routineApi';
 import { getSmartHomeConfig, listDevices, listRooms } from '../../api/smartHomeApi';
 import { useAuth } from '../../auth/AuthContext';
 import AddTileDialog from '../../components/boards/AddTileDialog';
-import BoardTile, { TILE_POLL_MS, TileContext, tileIcon, tileTitle } from '../../components/boards/BoardTile';
+import BoardTile, { ownTitle, TILE_POLL_MS, TileContext, tileIcon, tileTitle } from '../../components/boards/BoardTile';
 import Draggable, { type DragHandlers } from '../../components/Draggable';
 import YouAvatar from '../../components/YouAvatar';
 import { boardsKey, putBoardInCache, useBoards, useSaveBoard } from '../../hooks/useBoards';
@@ -119,6 +119,8 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
   const [adding, setAdding] = useState(false);
   const [naming, setNaming] = useState<null | 'new' | 'rename'>(null);
   const [nameInput, setNameInput] = useState('');
+  // Renaming a tile on this board (Q22): its index and the name being typed.
+  const [titling, setTitling] = useState<{ i: number; value: string } | null>(null);
   const isFav = board.id === FAVORITES_ID;
 
   const startArrange = (b: Board, isNew = false) => {
@@ -153,6 +155,12 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
   const removeAt = (i: number) => {
     setSelected(null);
     setDraft((d) => (d ? { ...d, tiles: d.tiles.filter((_, j) => j !== i) } : d));
+  };
+  const saveTitle = () => {
+    if (!titling) return;
+    const title = titling.value.trim() || undefined;
+    setDraft((d) => (d ? { ...d, tiles: d.tiles.map((t, j) => (j === titling.i ? { ...t, title } : t)) } : d));
+    setTitling(null);
   };
   const resizeAt = (i: number) =>
     setDraft((d) => (d ? { ...d, tiles: d.tiles.map((t, j) => (j === i ? { ...t, size: nextSize(t, sizesOf(t)) } : t)) } : d));
@@ -353,6 +361,16 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
             <View style={styles.arrangeHead}>
               <Icon source={tileIcon(t, ctx)} size={20} color={theme.colors.onSurfaceVariant} />
               <View style={styles.arrangeActions}>
+                {t.type !== 'heading' && t.type !== 'now_playing' && (
+                  <IconButton
+                    testID={`arrange-title-${i}`}
+                    icon="pencil-outline"
+                    size={18}
+                    style={styles.mini}
+                    accessibilityLabel={`Rename ${tileTitle(t, ctx)}`}
+                    onPress={() => setTitling({ i, value: t.title ?? '' })}
+                  />
+                )}
                 {canResize && (
                   <IconButton
                     testID={`arrange-resize-${i}`}
@@ -596,6 +614,35 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
             <Button testID="board-name-save" disabled={!nameInput.trim()} onPress={submitName}>
               {naming === 'new' ? 'Create' : 'OK'}
             </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+
+      <Portal>
+        <Dialog visible={titling !== null} onDismiss={() => setTitling(null)}>
+          <Dialog.Title>Rename tile</Dialog.Title>
+          <Dialog.Content>
+            {titling !== null && draft?.tiles[titling.i] && (
+              <>
+                <Text variant="bodyMedium" style={{ marginBottom: 12 }}>
+                  On this board only. Leave it empty to show “{ownTitle(draft.tiles[titling.i], ctx)}”.
+                </Text>
+                <TextInput
+                  testID="tile-title-input"
+                  label="Name on this board"
+                  value={titling.value}
+                  placeholder={ownTitle(draft.tiles[titling.i], ctx)}
+                  maxLength={60}
+                  autoFocus
+                  onChangeText={(value) => setTitling({ ...titling, value })}
+                  onSubmitEditing={saveTitle}
+                />
+              </>
+            )}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setTitling(null)}>Cancel</Button>
+            <Button testID="tile-title-save" onPress={saveTitle}>OK</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
