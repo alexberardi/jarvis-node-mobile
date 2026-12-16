@@ -80,6 +80,13 @@ describe('Memories list — flow integration (load, role filter, delete, create)
     expect(listMemories).toHaveBeenCalledWith('hh-1');
   });
 
+  it('labels a memory saved by the check-in', async () => {
+    (listMemories as jest.Mock).mockResolvedValue([OWN, { ...OWN, id: 'm3', content: 'Dentist bill due Friday', source: 'checkin' }]);
+    const { findByText, getAllByText } = renderScreen();
+    await findByText('Dentist bill due Friday');
+    expect(getAllByText('check-in')).toHaveLength(1);
+  });
+
   it('hides household memories from a member, shows them to an elevated user', async () => {
     (listMemories as jest.Mock).mockResolvedValue([OWN, HOUSEHOLD]);
 
