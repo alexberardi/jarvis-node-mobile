@@ -77,7 +77,7 @@ const PackageTile: React.FC<Props> = ({ tile, size, entry, testID, notify, refre
   const asOf = parseServerDate(entry.as_of);
   return (
     <View testID={testID} style={[box, styles.gap]} accessibilityLabel={offline ? `${title}, offline` : title}>
-      <Shape title={title} data={data} onCountdownEnd={refresh} act={act} />
+      <Shape title={title} renamed={tile.title} data={data} onCountdownEnd={refresh} act={act} />
       {offline && (
         <View style={styles.offline}>
           <Icon source="cloud-off-outline" size={14} color={theme.colors.onSurfaceVariant} />
@@ -108,7 +108,7 @@ interface Act {
   large?: boolean;
 }
 
-const Shape: React.FC<{ title: string; data: PackageTileData; onCountdownEnd: () => void; act: Act }> = ({ title, data, onCountdownEnd, act }) => {
+const Shape: React.FC<{ title: string; renamed?: string; data: PackageTileData; onCountdownEnd: () => void; act: Act }> = ({ title, renamed, data, onCountdownEnd, act }) => {
   const theme = useTheme();
   const muted = { color: theme.colors.onSurfaceVariant };
   if (data.notice) {
@@ -157,6 +157,8 @@ const Shape: React.FC<{ title: string; data: PackageTileData; onCountdownEnd: ()
     <>
       <Icon source={data.icon || 'puzzle-outline'} size={24} color={theme.colors.onSurfaceVariant} />
       <View>
+        {/* A value has no title of its own; the board's name for the tile (Q22) goes above it. */}
+        {!!renamed && <Text variant="bodySmall" numberOfLines={1} style={muted}>{renamed}</Text>}
         <Text variant="headlineSmall" numberOfLines={1}>{data.value}</Text>
         <Text variant="bodySmall" numberOfLines={1} style={muted}>{data.label}</Text>
         {!!data.detail && <Text variant="labelSmall" numberOfLines={1} style={muted}>{data.detail}</Text>}
