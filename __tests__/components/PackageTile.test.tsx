@@ -41,6 +41,20 @@ it('draws a list with its rows and the count left over', () => {
   expect(getByText('and 3 more')).toBeTruthy();
 });
 
+it("draws a renamed value tile's name above its value (Q22), and none when not renamed", () => {
+  const value = entry({ data: { shape: 'value', value: '41°', label: 'Cloudy' } });
+  const renamed = render(
+    <PaperProvider theme={lightTheme}>
+      <PackageTile tile={{ ...tile, title: "Mom's house" }} size="small" entry={value} testID="t" notify={jest.fn()} refresh={jest.fn()} />
+    </PaperProvider>,
+  );
+  expect(renamed.getByText("Mom's house")).toBeTruthy();
+  expect(renamed.getByText('41°')).toBeTruthy();
+  const plain = renderTile(value);
+  expect(plain.getByText('41°')).toBeTruthy();
+  expect(plain.queryByText('Shopping')).toBeNull();
+});
+
 it('draws a value, a status with its countdown, and a notice', () => {
   const ends = new Date(Date.now() + 12 * 60_000 - 1000).toISOString();
   expect(renderTile(entry({ data: { shape: 'value', value: '18°', label: 'Light rain' } })).getByText('18°')).toBeTruthy();
