@@ -1,0 +1,174 @@
+import { useNavigation } from '@react-navigation/native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Appbar, Button, Card, Divider, HelperText, IconButton, Switch, Text, useTheme } from 'react-native-paper';
+
+import { getCheckin, putCheckin, type Checkin } from '../../api/checkinApi';
+import { useAuth } from '../../auth/AuthContext';
+
+/** The sources a member can switch on, by the item kind their package reports. */
+const SOURCES = [
+  { kind: 'email', label: 'Email', description: 'Unread mail in your inbox. Needs the Email package on one of your nodes.' },
+  { kind: 'event', label: 'Calendar', description: 'Your events today and tomorrow. Needs the Calendar package.' },
+  { kind: 'connector', label: 'Connectors', description: 'What changed in the connector tools you set to “Use in check-in”.' },
+];
+
+/** hourLabel is 7 → "7 AM", 0 and 24 → "midnight". */
+export const hourLabel = (h: number): string => {
+  if (h === 0 || h === 24) return 'midnight';
+  if (h === 12) return 'noon';
+  return h < 12 ? `${h} AM` : `${h - 12} PM`;
+};
+
+const detailOf = (err: unknown, fallback: string): string =>
+  (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? fallback;
+
+/**
+ * CheckinScreen is the member's own check-in (jarvis-server ALWAYS-ON.md G1), as the web's
+ * Household page has it: which sources Jarvis reads every hour inside their hours. A source this
+ * screen doesn't know (set some other way) is kept when saving.
+ */
+const CheckinScreen = () => {
+  const navigation = useNavigation();
+  const theme = useTheme();
+  const qc = useQueryClient();
+  const hh = useAuth().state.activeHouseholdId ?? '';
+  const key = ['checkin', hh];
+  const q = useQuery({ queryKey: key, queryFn: () => getCheckin(hh), enabled: !!hh });
+  const [edited, setEdited] = useState<Checkin | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState('');
+  const draft = edited ?? q.data ?? null;
+  const edit = (f: (c: Checkin) => Checkin) => {
+    setSaved('');
+    setEdited((d) => {
+      const base = d ?? q.data;
+      return base ? f(base) : d;
+    });
+  };
+  const toggle = (kind: string, v: boolean) =>
+    edit((d) => ({ ...d, sources: v ? [...d.sources.filter((s) => s !== kind), kind] : d.sources.filter((s) => s !== kind) }));
+  const hours = (field: 'start_hour' | 'end_hour', by: number) => edit((d) => ({ ...d, [field]: d[field] + by }));
+  const badHours = !!draft && draft.start_hour >= draft.end_hour;
+  const dirty =
+    !!draft &&
+    !!q.data &&
+    (draft.start_hour !== q.data.start_hour ||
+      draft.end_hour !== q.data.end_hour ||
+      [...draft.sources].sort().join() !== [...q.data.sources].sort().join());
+
+  const save = async () => {
+    if (!draft) return;
+    setSaving(true);
+    setError('');
+    try {
+      const out = await putCheckin(hh, draft);
+      qc.setQueryData(key, out);
+      setEdited(null);
+      setSaved(out.sources.length ? 'Check-in saved.' : 'Check-in off.');
+    } catch (err) {
+      setError(detailOf(err, "Couldn't save the check-in."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const stepper = (label: string, field: 'start_hour' | 'end_hour', min: number, max: number) => (
+    <View style={styles.row}>
+      <Text variant="bodyLarge" style={styles.flex}>{label}</Text>
+      <IconButton
+        icon="minus"
+        accessibilityLabel={`${label} earlier`}
+        testID={`checkin-${field}-down`}
+        disabled={saving || !draft || draft[field] <= min}
+        onPress={() => hours(field, -1)}
+      />
+      <Text variant="bodyLarge" style={styles.hour} testID={`checkin-${field}`}>{draft ? hourLabel(draft[field]) : ''}</Text>
+      <IconButton
+        icon="plus"
+        accessibilityLabel={`${label} later`}
+        testID={`checkin-${field}-up`}
+        disabled={saving || !draft || draft[field] >= max}
+        onPress={() => hours(field, 1)}
+      />
+    </View>
+  );
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      <Appbar.Header>
+        <Appbar.BackAction onPress={() => navigation.goBack()} />
+        <Appbar.Content title="Check-in" />
+      </Appbar.Header>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
+          Every hour in your hours, Jarvis reads what's new, tells you straight away about anything that can't wait, and sends
+          you a morning brief. It drafts replies to your inbox for you to send or ignore, and reminds you of deadlines on your
+          phone. Only you see yours.
+        </Text>
+        {q.isLoading && <ActivityIndicator style={styles.loading} />}
+        {q.isError && (
+          <View style={styles.empty}>
+            <Text variant="bodyMedium">{detailOf(q.error, "Couldn't load your check-in.")}</Text>
+            <Button onPress={() => q.refetch()}>Try again</Button>
+          </View>
+        )}
+        {draft && (
+          <>
+            <Card mode="outlined" style={styles.card}>
+              <Card.Title title="What Jarvis reads" />
+              {SOURCES.map((s, i) => (
+                <View key={s.kind}>
+                  {i > 0 && <Divider />}
+                  <View style={[styles.row, styles.source]}>
+                    <View style={styles.flex}>
+                      <Text variant="bodyLarge">{s.label}</Text>
+                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{s.description}</Text>
+                    </View>
+                    <Switch
+                      value={draft.sources.includes(s.kind)}
+                      disabled={saving}
+                      accessibilityLabel={s.label}
+                      testID={`checkin-source-${s.kind}`}
+                      onValueChange={(v) => toggle(s.kind, v)}
+                    />
+                  </View>
+                </View>
+              ))}
+            </Card>
+            <Card mode="outlined" style={styles.card}>
+              <Card.Title title="Your hours" />
+              <Card.Content>
+                {stepper('From', 'start_hour', 0, 23)}
+                {stepper('Until', 'end_hour', 1, 24)}
+                {badHours && <HelperText type="error" visible>Pick an end after the start.</HelperText>}
+              </Card.Content>
+            </Card>
+            {!!error && <HelperText type="error" visible testID="checkin-error">{error}</HelperText>}
+            {!!saved && <HelperText type="info" visible testID="checkin-saved">{saved}</HelperText>}
+            <Button mode="contained" loading={saving} disabled={!dirty || badHours || saving} onPress={() => void save()} testID="checkin-save">
+              Save
+            </Button>
+          </>
+        )}
+      </ScrollView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  content: { padding: 16, paddingBottom: 32 },
+  intro: { marginBottom: 12 },
+  card: { marginBottom: 12, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  flex: { flex: 1, gap: 2 },
+  source: { paddingHorizontal: 16, paddingVertical: 10 },
+  hour: { minWidth: 80, textAlign: 'center' },
+  loading: { marginTop: 32 },
+  empty: { alignItems: 'center', gap: 8, marginTop: 32, paddingHorizontal: 16 },
+});
+
+export default CheckinScreen;

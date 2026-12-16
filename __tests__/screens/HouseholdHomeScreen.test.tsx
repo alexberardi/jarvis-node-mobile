@@ -81,6 +81,8 @@ describe('HouseholdHomeScreen', () => {
     const utils = renderScreen();
     fireEvent.press(utils.getByTestId('household-tile-nodes'));
     expect(mockNavigate).toHaveBeenLastCalledWith('NodeList');
+    fireEvent.press(utils.getByTestId('household-tile-checkin'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('Checkin');
     fireEvent.press(utils.getByTestId('household-home-row-smart-home'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Settings', { view: 'smart_home' });
     expect(utils.queryByTestId('household-home-row-automations')).toBeNull();

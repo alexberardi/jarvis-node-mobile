@@ -245,9 +245,23 @@ const ConnectorCard = ({ hh, connector: c, onSignIn, onRemove, onError }: {
                   disabled={busy === t.name}
                   accessibilityLabel={t.name}
                   testID={`connector-tool-${t.name}`}
-                  onValueChange={(v) => void run(t.name, () => switchConnectorTool(hh, c.id, t.name, v), "Couldn't switch it.")}
+                  onValueChange={(v) => void run(t.name, () => switchConnectorTool(hh, c.id, t.name, { on: v }), "Couldn't switch it.")}
                 />
               </View>
+              {t.checkin_ok && (
+                <View style={[styles.row, styles.tool]}>
+                  <Text variant="bodySmall" style={[styles.flex, { color: theme.colors.onSurfaceVariant }]}>
+                    Use in check-in: read it every hour for what's new
+                  </Text>
+                  <Switch
+                    value={t.checkin}
+                    disabled={busy === t.name}
+                    accessibilityLabel={`Use ${t.name} in check-in`}
+                    testID={`connector-checkin-${t.name}`}
+                    onValueChange={(v) => void run(t.name, () => switchConnectorTool(hh, c.id, t.name, { checkin: v }), "Couldn't switch it.")}
+                  />
+                </View>
+              )}
             </View>
           ))}
         </View>

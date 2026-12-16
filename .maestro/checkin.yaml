@@ -1,0 +1,46 @@
+appId: com.jarvis.nodemobile
+name: Check-in, switch a source on and save
+# Check-in (src/screens/Household/CheckinScreen.tsx) from Household › Check-in, as the seeded
+# superuser: it opens with the hours, switching Email on and moving the start an hour earlier
+# saves, and the screen says so.
+tags:
+  - checkin
+  - e2e
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- runFlow:
+    file: subflows/open-household-section.yaml
+    env:
+      ENTRY: "household-tile-checkin"
+      WAIT_ID: "checkin-save"
+- assertVisible:
+    text: "Every hour in your hours.*"
+- assertVisible:
+    id: "checkin-start_hour"
+    text: "7 AM"
+- takeScreenshot: checkin-loaded
+- tapOn:
+    id: "checkin-source-email"
+- tapOn:
+    id: "checkin-start_hour-down"
+- assertVisible:
+    id: "checkin-start_hour"
+    text: "6 AM"
+- scrollUntilVisible:
+    element:
+      id: "checkin-save"
+    direction: DOWN
+- tapOn:
+    id: "checkin-save"
+- extendedWaitUntil:
+    visible:
+      id: "checkin-saved"
+    timeout: 15000
+- assertVisible:
+    text: "Check-in saved."
+- takeScreenshot: checkin-saved
