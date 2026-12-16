@@ -11,6 +11,10 @@ export interface ConnectorTool {
   /** The server's own hint that the tool changes nothing. */
   read_only: boolean;
   on: boolean;
+  /** The check-in calls it every hour (only when checkin_ok). */
+  checkin: boolean;
+  /** It only reads and needs nothing filled in, so the check-in may call it. */
+  checkin_ok: boolean;
 }
 
 export interface Connector {
@@ -53,8 +57,14 @@ export const removeConnector = async (hh: string, id: string): Promise<void> => 
 export const refreshConnector = async (hh: string, id: string): Promise<Connector> =>
   (await apiClient.post<Connector>(`${base(hh)}/${encodeURIComponent(id)}/refresh`)).data;
 
-export const switchConnectorTool = async (hh: string, id: string, name: string, on: boolean): Promise<Connector> =>
-  (await apiClient.put<Connector>(`${base(hh)}/${encodeURIComponent(id)}/tools`, { name, on })).data;
+/** Switches a tool on or off for chat, or in or out of the member's check-in. */
+export const switchConnectorTool = async (
+  hh: string,
+  id: string,
+  name: string,
+  change: { on: boolean } | { checkin: boolean },
+): Promise<Connector> =>
+  (await apiClient.put<Connector>(`${base(hh)}/${encodeURIComponent(id)}/tools`, { name, ...change })).data;
 
 /**
  * The provider's sign-in address; with app set, jarvisd ends the sign-in on jarvis://auth-complete.

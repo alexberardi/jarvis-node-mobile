@@ -24,8 +24,8 @@ jest.mock('../../src/api/connectorsApi', () => ({
 const conn = (over: Partial<api.Connector> = {}): api.Connector => ({
   id: 'cn_1', name: 'Notes', url: 'http://10.0.0.5:9000/mcp', auth: 'none', has_key: false, signed_in: true,
   tools: [
-    { name: 'list_notes', description: 'Lists notes.', read_only: true, on: true },
-    { name: 'add_note', description: 'Adds a note.', read_only: false, on: true },
+    { name: 'list_notes', description: 'Lists notes.', read_only: true, on: true, checkin: false, checkin_ok: true },
+    { name: 'add_note', description: 'Adds a note.', read_only: false, on: true, checkin: false, checkin_ok: false },
   ],
   last_error: '', created_at: '2026-12-15T10:00:00Z', ...over,
 });
@@ -57,7 +57,11 @@ it('lists a connector and switches one of its tools off', async () => {
   fireEvent.press(s.getByTestId('connector-cn_1-tools'));
   expect(s.getByText('Read-only')).toBeTruthy();
   fireEvent(s.getByTestId('connector-tool-add_note'), 'valueChange', false);
-  await waitFor(() => expect(mocked.switchConnectorTool).toHaveBeenCalledWith('hh', 'cn_1', 'add_note', false));
+  await waitFor(() => expect(mocked.switchConnectorTool).toHaveBeenCalledWith('hh', 'cn_1', 'add_note', { on: false }));
+  // Only a tool that just reads, with nothing to fill in, can go in the check-in.
+  expect(s.queryByTestId('connector-checkin-add_note')).toBeNull();
+  fireEvent(s.getByTestId('connector-checkin-list_notes'), 'valueChange', true);
+  await waitFor(() => expect(mocked.switchConnectorTool).toHaveBeenCalledWith('hh', 'cn_1', 'list_notes', { checkin: true }));
 });
 
 it('shows the server’s small-model warning', async () => {
