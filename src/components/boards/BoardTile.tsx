@@ -11,6 +11,7 @@ import { DOMAIN_ICONS } from '../../screens/Devices/DevicesScreen';
 import type { Routine } from '../../types/Routine';
 import type { DeviceListItem, DeviceState, Room } from '../../types/SmartHome';
 import { describeState } from '../DeviceRow';
+import DeviceChartTile from './DeviceChartTile';
 import PackageTile from './PackageTile';
 
 /** Tiles poll their state this often while Home is on screen and the app is in front (Q10). */
@@ -49,6 +50,8 @@ export function tapAction(device: Pick<DeviceListItem, 'domain' | 'supported_act
 
 export interface TileContext {
   householdId: string;
+  /** The board shown: a device chart's larger view asks for its data. */
+  boardId?: string;
   /** Home is on screen and the app is in front: poll. */
   live: boolean;
   devices: Map<string, DeviceListItem>;
@@ -277,8 +280,8 @@ const NewerAppTile: React.FC<{ tile: Tile; testID: string }> = ({ tile, testID }
 );
 
 /** One tile in normal (non-Arrange) mode. */
-const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemove?: () => void; pkg?: PackageTileEntry }> = ({
-  tile, ctx, testID, onRemove, pkg,
+const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemove?: () => void; pkg?: PackageTileEntry; index?: number }> = ({
+  tile, ctx, testID, onRemove, pkg, index = 0,
 }) => {
   const theme = useTheme();
   if (!isKnownTile(tile)) return <NewerAppTile tile={tile} testID={testID} />;
@@ -296,6 +299,9 @@ const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemo
       <PackageTile tile={tile} size={packageSize(tile, pkg)} entry={pkg} testID={testID} notify={ctx.notify}
         refresh={ctx.refreshPackages ?? (() => {})} />
     );
+  }
+  if (tile.type === 'chart') {
+    return <DeviceChartTile tile={tile} entry={pkg} householdId={ctx.householdId} boardId={ctx.boardId ?? ''} index={index} testID={testID} />;
   }
   const ref = tile.ref ?? '';
   if (tile.type === 'routine') {
@@ -336,6 +342,11 @@ export const ownTitle = (tile: Tile, ctx: Pick<TileContext, 'devices' | 'routine
       return 'Now playing';
     case 'package':
       return ctx.packages?.find((p) => p.ref === tile.ref)?.title ?? commandLabel((tile.ref ?? '').split('.')[0]);
+    case 'chart': {
+      const names = (tile.series ?? []).map((s) => ctx.devices.get(s.device)?.name ?? 'Removed');
+      if (names.length === 0) return 'Chart';
+      return names.length <= 2 ? names.join(' and ') : `${names[0]} and ${names.length - 1} more`;
+    }
     case 'routine':
       return ctx.routines.get(tile.ref ?? '')?.name ?? 'Removed';
     case 'room':
@@ -354,6 +365,8 @@ export const tileIcon = (tile: Tile, ctx: Pick<TileContext, 'devices'>): string 
       return 'music';
     case 'package':
       return 'puzzle-outline';
+    case 'chart':
+      return 'chart-line';
     case 'routine':
       return 'playlist-play';
     case 'room':

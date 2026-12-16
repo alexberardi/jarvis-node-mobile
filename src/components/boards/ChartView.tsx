@@ -45,7 +45,7 @@ const ChartView: React.FC<{ data: ChartData; height: number; label: string; test
     };
   }, [width, height]);
   useEffect(() => {
-    chart.current?.setOption(chartOption(data, t), { notMerge: true });
+    chart.current?.setOption(chartOption(data, { ...t, width }), { notMerge: true });
   }, [data, t, width, height]);
   const touched = () => {
     if (lastTouched && lastTouched !== chart.current) {
