@@ -201,7 +201,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
 
   // Package tiles' data, one request per board (jarvis-server docs/PACKAGE-TILES.md 4b).
   const live = focused && foreground && visible && !arranging;
-  const hasPackages = board.tiles.some((t) => t.type === 'package');
+  const hasPackages = board.tiles.some((t) => t.type === 'package' || t.type === 'chart');
   const tileData = useQuery({
     queryKey: tileDataKey(hh ?? '', board.id),
     queryFn: () => getTileData(hh!, board.id),
@@ -253,6 +253,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
   const ctx: TileContext = useMemo(
     () => ({
       householdId: hh ?? '',
+      boardId: board.id,
       live,
       devices: new Map((devices.data ?? []).map((d) => [d.id, d])),
       routines: new Map((routines.data ?? []).map((r) => [r.id, r])),
@@ -321,6 +322,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
             testID={`board-tile-${i}`}
             onRemove={board.can_edit ? () => removeTileNow(i) : undefined}
             pkg={titled(packages.get(i))}
+            index={i}
           />
         </View>
       );
