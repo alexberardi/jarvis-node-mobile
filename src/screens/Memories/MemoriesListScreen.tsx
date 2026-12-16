@@ -154,6 +154,16 @@ const MemoriesListScreen = () => {
                   agent
                 </Chip>
               )}
+              {memory.source === 'checkin' && (
+                <Chip
+                  compact
+                  icon="inbox-arrow-down-outline"
+                  textStyle={styles.chipText}
+                  style={[styles.chip, { backgroundColor: CHIP_FILLS.emerald }]}
+                >
+                  check-in
+                </Chip>
+              )}
               {!memory.editable && (
                 <Chip
                   compact
