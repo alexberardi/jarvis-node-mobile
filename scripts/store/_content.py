@@ -17,7 +17,7 @@ PRIVACY_POLICY_URL = "https://docs.jarvisautomation.dev/security/privacy-policy/
 MARKETING_URL = "https://docs.jarvisautomation.dev"
 SUPPORT_URL = "https://docs.jarvisautomation.dev"
 
-COPYRIGHT = "© 2026 Jarvis Automation"
+COPYRIGHT = "© 2026 Jarvis Automation LLC"
 
 KEYWORDS = (
     "voice assistant,smart home,home automation,self hosted,"
