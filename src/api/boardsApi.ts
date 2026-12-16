@@ -10,7 +10,7 @@ import apiClient from './apiClient';
 import type { InteractiveElement } from './commandCenterApi';
 import { parseServerTimestamp } from '../utils/serverTime';
 
-export type TileType = 'device' | 'routine' | 'scene' | 'room' | 'camera' | 'now_playing' | 'heading' | 'package';
+export type TileType = 'device' | 'routine' | 'scene' | 'room' | 'camera' | 'now_playing' | 'heading' | 'package' | 'chart';
 export type TileSize = 'small' | 'wide' | 'large' | 'full';
 
 export interface BoardTile {
@@ -26,7 +26,20 @@ export interface BoardTile {
   node?: string;
   /** The tile's name on this board (jarvis-server docs/BOARDS.md Q22); absent: its own. Never on headings or now playing. */
   title?: string;
+  /** A device chart (jarvis-server docs/CHART-TILES.md step 3): its kind, range and device fields. */
+  chart?: 'line';
+  range?: ChartRange;
+  series?: { device: string; field: string }[];
 }
+
+/** A device chart's spans (C6). */
+export type ChartRange = '6h' | '24h' | '7d' | '30d';
+export const CHART_RANGES: { value: ChartRange; label: string; long: string }[] = [
+  { value: '6h', label: '6 h', long: 'Last 6 hours' },
+  { value: '24h', label: '24 h', long: 'Last 24 hours' },
+  { value: '7d', label: '7 d', long: 'Last 7 days' },
+  { value: '30d', label: '30 d', long: 'Last 30 days' },
+];
 
 export interface Board {
   id: string;
@@ -61,6 +74,7 @@ export const TILE_SIZES: Record<TileType, TileSize[]> = {
   camera: ['wide', 'large'],
   now_playing: ['wide'],
   heading: ['full'],
+  chart: ['wide', 'large'],
   // A package tile's sizes are its shape's, which the server sends with its data (PackageTileEntry.sizes).
   package: ['wide', 'small', 'large'],
 };
@@ -91,6 +105,10 @@ export interface PackageTileData {
   kind?: string;
   unit?: string;
   series?: { label: string; points: [number, number | null][] }[];
+  // a device chart's (jarvis-server docs/CHART-TILES.md step 3)
+  range?: ChartRange;
+  /** The first reading, epoch ms; absent before any. */
+  collecting_since?: number;
 }
 
 export type PackageTileState = 'ready' | 'loading' | 'offline' | 'not_installed' | 'error';
@@ -138,8 +156,10 @@ export const deleteBoard = async (householdId: string, id: string): Promise<void
   await apiClient.delete(`${base(householdId)}/boards/${encodeURIComponent(id)}`);
 };
 
-export const getTileData = async (householdId: string, boardId: string): Promise<PackageTileEntry[]> =>
-  (await apiClient.get<{ tiles: PackageTileEntry[] }>(`${base(householdId)}/boards/${encodeURIComponent(boardId)}/tile-data`)).data.tiles;
+/** only: one device chart over another range (the larger view's chips); the saved board is unchanged. */
+export const getTileData = async (householdId: string, boardId: string, only?: { index: number; range: ChartRange }): Promise<PackageTileEntry[]> =>
+  (await apiClient.get<{ tiles: PackageTileEntry[] }>(`${base(householdId)}/boards/${encodeURIComponent(boardId)}/tile-data`,
+    only ? { params: { index: only.index, range: only.range } } : undefined)).data.tiles;
 
 export const tileDataKey = (householdId: string, boardId: string) => ['boards', householdId, boardId, 'tile-data'];
 
