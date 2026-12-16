@@ -10,7 +10,7 @@ import apiClient from './apiClient';
 import type { InteractiveElement } from './commandCenterApi';
 import { parseServerTimestamp } from '../utils/serverTime';
 
-export type TileType = 'device' | 'routine' | 'scene' | 'room' | 'camera' | 'now_playing' | 'heading' | 'package' | 'chart';
+export type TileType = 'device' | 'routine' | 'scene' | 'room' | 'camera' | 'now_playing' | 'heading' | 'package' | 'chart' | 'inbox';
 export type TileSize = 'small' | 'wide' | 'large' | 'full';
 
 export interface BoardTile {
@@ -30,6 +30,8 @@ export interface BoardTile {
   chart?: 'line';
   range?: ChartRange;
   series?: { device: string; field: string }[];
+  /** An inbox tile (jarvis-server docs/BOARDS.md Q23, Q24): "high" shows only the urgent items. */
+  priority?: 'high';
 }
 
 /** A device chart's spans (C6). */
@@ -75,13 +77,14 @@ export const TILE_SIZES: Record<TileType, TileSize[]> = {
   now_playing: ['wide'],
   heading: ['full'],
   chart: ['wide', 'large'],
+  inbox: ['wide', 'large'],
   // A package tile's sizes are its shape's, which the server sends with its data (PackageTileEntry.sizes).
   package: ['wide', 'small', 'large'],
 };
 
 /** A package tile's data, in the shape core owns (P3); `notice` replaces the shape's fields. */
 export interface PackageTileData {
-  shape: 'value' | 'list' | 'status' | 'chart';
+  shape: 'value' | 'list' | 'status' | 'chart' | 'inbox';
   /** Buttons work like a notification's (P1). */
   buttons?: InteractiveElement[];
   notice?: string;
@@ -109,6 +112,18 @@ export interface PackageTileData {
   range?: ChartRange;
   /** The first reading, epoch ms; absent before any. */
   collecting_since?: number;
+  // an inbox tile's (BOARDS.md Q23): the viewer's newest unread items, and how many in all
+  items?: InboxTileItem[];
+  total?: number;
+}
+
+export interface InboxTileItem {
+  id: string;
+  title: string;
+  created_at: string;
+  /** Picks the screen that opens it (inboxRouteForCategory). */
+  category: string;
+  high?: boolean;
 }
 
 export type PackageTileState = 'ready' | 'loading' | 'offline' | 'not_installed' | 'error';

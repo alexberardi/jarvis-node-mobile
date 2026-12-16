@@ -11,6 +11,7 @@ import { DOMAIN_ICONS } from '../../screens/Devices/DevicesScreen';
 import type { Routine } from '../../types/Routine';
 import type { DeviceListItem, DeviceState, Room } from '../../types/SmartHome';
 import { describeState } from '../DeviceRow';
+import InboxTile from './InboxTile';
 import DeviceChartTile from './DeviceChartTile';
 import PackageTile from './PackageTile';
 
@@ -300,6 +301,7 @@ const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemo
         refresh={ctx.refreshPackages ?? (() => {})} />
     );
   }
+  if (tile.type === 'inbox') return <InboxTile tile={tile} entry={pkg} testID={testID} />;
   if (tile.type === 'chart') {
     return <DeviceChartTile tile={tile} entry={pkg} householdId={ctx.householdId} boardId={ctx.boardId ?? ''} index={index} testID={testID} />;
   }
@@ -340,6 +342,8 @@ export const ownTitle = (tile: Tile, ctx: Pick<TileContext, 'devices' | 'routine
       return tile.text ?? '';
     case 'now_playing':
       return 'Now playing';
+    case 'inbox':
+      return tile.priority === 'high' ? 'Alerts' : 'Inbox';
     case 'package':
       return ctx.packages?.find((p) => p.ref === tile.ref)?.title ?? commandLabel((tile.ref ?? '').split('.')[0]);
     case 'chart': {
@@ -367,6 +371,8 @@ export const tileIcon = (tile: Tile, ctx: Pick<TileContext, 'devices'>): string 
       return 'puzzle-outline';
     case 'chart':
       return 'chart-line';
+    case 'inbox':
+      return tile.priority === 'high' ? 'bell-ring-outline' : 'inbox-outline';
     case 'routine':
       return 'playlist-play';
     case 'room':
