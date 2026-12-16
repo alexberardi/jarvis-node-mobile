@@ -201,7 +201,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
 
   // Package tiles' data, one request per board (jarvis-server docs/PACKAGE-TILES.md 4b).
   const live = focused && foreground && visible && !arranging;
-  const hasPackages = board.tiles.some((t) => t.type === 'package' || t.type === 'chart');
+  const hasPackages = board.tiles.some((t) => t.type === 'package' || t.type === 'chart' || t.type === 'inbox' || t.type === 'doorbell');
   const tileData = useQuery({
     queryKey: tileDataKey(hh ?? '', board.id),
     queryFn: () => getTileData(hh!, board.id),

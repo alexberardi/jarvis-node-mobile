@@ -13,6 +13,8 @@ const TYPES: { type: TileType; label: string; icon: string }[] = [
   { type: 'room', label: 'Room', icon: 'door' },
   { type: 'camera', label: 'Camera', icon: 'cctv' },
   { type: 'now_playing', label: 'Now playing', icon: 'music' },
+  { type: 'inbox', label: 'Inbox', icon: 'inbox-outline' },
+  { type: 'doorbell', label: 'Doorbell', icon: 'bell-ring-outline' },
   { type: 'heading', label: 'Heading', icon: 'format-header-pound' },
 ];
 
@@ -37,6 +39,7 @@ export function itemsFor(type: TileType, ctx: Pick<TileContext, 'devices' | 'rou
       items = dev((x) => x === 'scene');
       break;
     case 'camera':
+    case 'doorbell':
       items = dev((x) => x === 'camera');
       break;
     case 'routine':
@@ -95,7 +98,7 @@ const AddTileDialog: React.FC<Props> = ({ visible, favorites, ctx, existing, onA
                 testID={`add-tile-type-${x.type}`}
                 title={x.label}
                 left={(p) => <List.Icon {...p} icon={x.icon} />}
-                onPress={() => (x.type === 'now_playing' ? add({ type: 'now_playing', size: 'wide' }) : setType(x.type))}
+                onPress={() => (x.type === 'now_playing' || x.type === 'inbox' ? add({ type: x.type, size: 'wide' }) : setType(x.type))}
               />
             ))}
           {type === 'heading' && (
