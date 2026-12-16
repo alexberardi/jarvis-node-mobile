@@ -11,6 +11,7 @@ import * as api from '../../src/api/connectorsApi';
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }) }));
 jest.mock('../../src/auth/AuthContext', () => ({ useAuth: () => ({ state: { activeHouseholdId: 'hh', accessToken: 'tok' } }) }));
 jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 jest.mock('../../src/api/connectorsApi', () => ({
   listConnectors: jest.fn(),
   addConnector: jest.fn(),
@@ -88,6 +89,24 @@ it('signs in through the in-app browser and reloads the list', async () => {
   fireEvent.press(s.getByTestId('connector-cn_1-sign-in'));
   await waitFor(() => expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith('https://auth.example/authorize?state=s', 'jarvis://auth-complete'));
   await waitFor(() => expect(mocked.listConnectors).toHaveBeenCalledTimes(2));
+});
+
+it('asks for a client id when the server cannot register Jarvis, then signs in with it', async () => {
+  mocked.listConnectors.mockResolvedValue({ connectors: [conn({ auth: 'oauth', signed_in: false, tools: [] })], model_warning: '' });
+  const callback = 'https://jarvis.example/api/v0/connectors/oauth/callback';
+  mocked.connectorSignIn
+    .mockRejectedValueOnce({ response: { status: 409, data: { code: 'connector_no_registration', callback_url: callback, detail: 'x' } } })
+    .mockResolvedValueOnce('https://auth.example/authorize?state=s');
+  (WebBrowser.openAuthSessionAsync as jest.Mock).mockResolvedValue({ type: 'success', url: 'jarvis://auth-complete?connector_id=cn_1' });
+  const s = renderScreen();
+  fireEvent.press(await s.findByTestId('connector-cn_1-sign-in'));
+  expect(await s.findByText(callback)).toBeTruthy();
+  expect(WebBrowser.openAuthSessionAsync).not.toHaveBeenCalled();
+  fireEvent.changeText(s.getByTestId('connector-client-id'), ' cid-9 ');
+  fireEvent.press(s.getByTestId('connector-client-sign-in'));
+  await waitFor(() => expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith('https://auth.example/authorize?state=s', 'jarvis://auth-complete'));
+  expect(mocked.connectorSignIn).toHaveBeenLastCalledWith('hh', 'cn_1', { client_id: 'cid-9', client_secret: undefined });
+  await waitFor(() => expect(s.queryByTestId('connector-client-id')).toBeNull());
 });
 
 it('removes a connector after asking', async () => {
