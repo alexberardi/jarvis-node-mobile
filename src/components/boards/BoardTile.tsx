@@ -11,6 +11,7 @@ import { DOMAIN_ICONS } from '../../screens/Devices/DevicesScreen';
 import type { Routine } from '../../types/Routine';
 import type { DeviceListItem, DeviceState, Room } from '../../types/SmartHome';
 import { describeState } from '../DeviceRow';
+import DoorbellTile from './DoorbellTile';
 import InboxTile from './InboxTile';
 import DeviceChartTile from './DeviceChartTile';
 import PackageTile from './PackageTile';
@@ -302,6 +303,7 @@ const BoardTile: React.FC<{ tile: Tile; ctx: TileContext; testID: string; onRemo
     );
   }
   if (tile.type === 'inbox') return <InboxTile tile={tile} entry={pkg} testID={testID} />;
+  if (tile.type === 'doorbell') return <DoorbellTile tile={tile} entry={pkg} name={tileTitle(tile, ctx)} testID={testID} />;
   if (tile.type === 'chart') {
     return <DeviceChartTile tile={tile} entry={pkg} householdId={ctx.householdId} boardId={ctx.boardId ?? ''} index={index} testID={testID} />;
   }
@@ -344,6 +346,8 @@ export const ownTitle = (tile: Tile, ctx: Pick<TileContext, 'devices' | 'routine
       return 'Now playing';
     case 'inbox':
       return tile.priority === 'high' ? 'Alerts' : 'Inbox';
+    case 'doorbell':
+      return ctx.devices.get(tile.ref ?? '')?.name ?? 'Removed';
     case 'package':
       return ctx.packages?.find((p) => p.ref === tile.ref)?.title ?? commandLabel((tile.ref ?? '').split('.')[0]);
     case 'chart': {
@@ -373,6 +377,8 @@ export const tileIcon = (tile: Tile, ctx: Pick<TileContext, 'devices'>): string 
       return 'chart-line';
     case 'inbox':
       return tile.priority === 'high' ? 'bell-ring-outline' : 'inbox-outline';
+    case 'doorbell':
+      return 'bell-ring-outline';
     case 'routine':
       return 'playlist-play';
     case 'room':
