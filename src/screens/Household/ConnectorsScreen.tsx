@@ -1,5 +1,6 @@
 import { useNavigation } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
@@ -50,12 +51,26 @@ const ConnectorsScreen = () => {
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Connector | null>(null);
   const [error, setError] = useState('');
+  // A connector whose server needs a client id entered by hand, and where its sign-in comes back.
+  const [needsClient, setNeedsClient] = useState<{ connector: Connector; callback: string } | null>(null);
   const reload = () => qc.invalidateQueries({ queryKey: key });
 
-  const signIn = async (c: Connector) => {
+  const signIn = async (c: Connector, client?: { client_id: string; client_secret?: string }) => {
     setError('');
+    let url: string;
     try {
-      const url = await connectorSignIn(hh, c.id);
+      url = await connectorSignIn(hh, c.id, client);
+    } catch (err) {
+      const body = (err as { response?: { data?: { code?: string; callback_url?: string } } })?.response?.data;
+      if (body?.code === 'connector_no_registration' && body.callback_url) {
+        setNeedsClient({ connector: c, callback: body.callback_url });
+      } else {
+        setError(detailOf(err, "Couldn't start the sign-in."));
+      }
+      return;
+    }
+    setNeedsClient(null);
+    try {
       // jarvisd's callback ends on jarvis://auth-complete, which closes the browser.
       await WebBrowser.openAuthSessionAsync(url, 'jarvis://auth-complete');
     } catch (err) {
@@ -124,6 +139,14 @@ const ConnectorsScreen = () => {
 
       <Portal>
         {adding && <AddDialog hh={hh} onAdded={reload} onClose={() => setAdding(false)} />}
+        {needsClient && (
+          <ClientDialog
+            name={needsClient.connector.name}
+            callback={needsClient.callback}
+            onClose={() => setNeedsClient(null)}
+            onSignIn={(client) => void signIn(needsClient.connector, client)}
+          />
+        )}
         <Dialog visible={!!removing} onDismiss={() => setRemoving(null)}>
           <Dialog.Title>Remove {removing?.name}?</Dialog.Title>
           <Dialog.Content>
@@ -281,6 +304,62 @@ const AddDialog = ({ hh, onAdded, onClose }: { hh: string; onAdded: () => Promis
       <Dialog.Actions>
         <Button onPress={onClose} disabled={saving}>Cancel</Button>
         <Button mode="contained" onPress={() => void save()} loading={saving} disabled={!ready || saving} testID="connector-add-save">Add</Button>
+      </Dialog.Actions>
+    </Dialog>
+  );
+};
+
+/**
+ * ClientDialog asks for the client id (and secret) of an app the member creates on the provider's
+ * site, for a server that doesn't let Jarvis register itself. Rendered in the Portal, outside the
+ * QueryClientProvider: no query hooks here.
+ */
+const ClientDialog = ({ name, callback, onClose, onSignIn }: {
+  name: string; callback: string; onClose: () => void; onSignIn: (client: { client_id: string; client_secret?: string }) => void;
+}) => {
+  const [id, setID] = useState('');
+  const [secret, setSecret] = useState('');
+  const [copied, setCopied] = useState(false);
+  const ready = id.trim() !== '';
+
+  return (
+    <Dialog visible onDismiss={onClose}>
+      <Dialog.Title>Sign in to {name}</Dialog.Title>
+      <Dialog.ScrollArea style={styles.dialogArea}>
+        <ScrollView keyboardShouldPersistTaps="handled">
+          <Text variant="bodySmall" style={styles.dialogIntro}>
+            This server doesn't let Jarvis register itself. Create an app (an OAuth client) on its site, then enter its client ID here.
+          </Text>
+          <Text variant="labelMedium">Callback address</Text>
+          <Text variant="bodyMedium" selectable testID="connector-client-callback">{callback}</Text>
+          <View style={styles.row}>
+            <Button
+              compact icon={copied ? 'check' : 'content-copy'}
+              onPress={() => void Clipboard.setStringAsync(callback).then(() => setCopied(true))}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </Button>
+          </View>
+          <HelperText type="info">Give the app this address as its redirect or callback URL.</HelperText>
+          <TextInput
+            label="Client ID" mode="outlined" value={id} onChangeText={setID} autoCapitalize="none" autoCorrect={false}
+            testID="connector-client-id"
+          />
+          <TextInput
+            label="Client secret (optional)" mode="outlined" value={secret} onChangeText={setSecret} secureTextEntry
+            autoCapitalize="none" autoCorrect={false} style={styles.field} testID="connector-client-secret"
+          />
+          <HelperText type="info">Only if the site gave the app one.</HelperText>
+        </ScrollView>
+      </Dialog.ScrollArea>
+      <Dialog.Actions>
+        <Button onPress={onClose}>Cancel</Button>
+        <Button
+          mode="contained" disabled={!ready} testID="connector-client-sign-in"
+          onPress={() => onSignIn({ client_id: id.trim(), client_secret: secret.trim() || undefined })}
+        >
+          Sign in
+        </Button>
       </Dialog.Actions>
     </Dialog>
   );

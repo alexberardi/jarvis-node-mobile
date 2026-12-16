@@ -56,6 +56,15 @@ export const refreshConnector = async (hh: string, id: string): Promise<Connecto
 export const switchConnectorTool = async (hh: string, id: string, name: string, on: boolean): Promise<Connector> =>
   (await apiClient.put<Connector>(`${base(hh)}/${encodeURIComponent(id)}/tools`, { name, on })).data;
 
-/** The provider's sign-in address; with app set, jarvisd ends the sign-in on jarvis://auth-complete. */
-export const connectorSignIn = async (hh: string, id: string): Promise<string> =>
-  (await apiClient.post<{ authorize_url: string }>(`${base(hh)}/${encodeURIComponent(id)}/sign-in`, { app: true })).data.authorize_url;
+/**
+ * The provider's sign-in address; with app set, jarvisd ends the sign-in on jarvis://auth-complete.
+ * A server that doesn't let Jarvis register itself answers 409 connector_no_registration with the
+ * callback_url to give the provider; the client id (and secret) the member made there go in client.
+ */
+export const connectorSignIn = async (
+  hh: string,
+  id: string,
+  client?: { client_id: string; client_secret?: string },
+): Promise<string> =>
+  (await apiClient.post<{ authorize_url: string }>(`${base(hh)}/${encodeURIComponent(id)}/sign-in`, { app: true, ...client }))
+    .data.authorize_url;
