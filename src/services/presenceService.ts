@@ -35,6 +35,7 @@ import {
 } from '../config/storageKeys';
 import { firePresenceNotification } from './presenceNotifications';
 import {
+  decodeJwtExpSeconds,
   persistBgRotatedTokens,
   readDurableRefreshToken,
   readTokenForBg,
@@ -517,20 +518,6 @@ export const flushPendingQueue = async (
 };
 
 // ── Headless background report (Phase 3) ────────────────────────────────
-
-/** Decode a JWT's `exp` (seconds) without verifying the signature. */
-const decodeJwtExpSeconds = (token: string): number | null => {
-  try {
-    const payload = token.split('.')[1];
-    if (!payload) return null;
-    const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
-    const claims = JSON.parse(atob(padded));
-    return typeof claims.exp === 'number' ? claims.exp : null;
-  } catch {
-    return null;
-  }
-};
 
 const accessTokenUsable = (token: string | null): boolean => {
   if (!token) return false;

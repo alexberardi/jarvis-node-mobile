@@ -297,6 +297,20 @@ export async function clearTokens(): Promise<void> {
   ]);
 }
 
+/** Decode a JWT's `exp` (seconds) without verifying the signature. */
+export const decodeJwtExpSeconds = (token: string): number | null => {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const b64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    const claims = JSON.parse(atob(padded));
+    return typeof claims.exp === 'number' ? claims.exp : null;
+  } catch {
+    return null;
+  }
+};
+
 // ── Background-task token access (Phase 3) ──────────────────────────────
 // The headless geofence task runs with no React tree and often while the
 // device is locked. These helpers give it prompt-free, best-effort token

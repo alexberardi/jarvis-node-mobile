@@ -90,6 +90,7 @@ import {
   setBiometricLoginEnabled,
   biometricCapable,
   readTokenForBg,
+  decodeJwtExpSeconds,
 } from '../services/tokenStorage';
 
 const initialState: AuthState = {
@@ -107,6 +108,12 @@ const initialState: AuthState = {
 };
 
 const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
+// Resume refreshes only an access token this close to expiry: every rotation is
+// a chance to lose the new refresh token if the app is suspended mid-reply.
+const RESUME_REFRESH_SKEW_SECONDS = 5 * 60;
+
+/** Access-token expiry in seconds, 0 when absent or unreadable. */
+const accessExp = (token: string | null): number => (token && decodeJwtExpSeconds(token)) || 0;
 
 type AuthContextValue = {
   state: AuthState;
@@ -579,29 +586,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return;
       }
       if (next !== 'active' || !stateRef.current.isAuthenticated) return;
-      // Reconcile in-memory tokens from the keychain FIRST: the background
-      // geofence task can rotate the durable token while we were backgrounded,
-      // leaving our in-memory copy a stale ANCESTOR. Adopt the durable pair
-      // (prompt-free; refresh is null for biometric users → no-op) so the
-      // resume refresh below uses the live tail instead of 401-ing and burning
-      // a retry. The doRefresh keychain-retry safeguard still guarantees
-      // correctness even if this reconcile is skipped.
+      // Reconcile with the keychain FIRST, keeping whichever pair is newer (the
+      // later access-token expiry; a pair is issued together). The background
+      // geofence task may have rotated the keychain past us: adopt it. Or our
+      // own rotation's keychain write failed (phone locked): keep memory, and
+      // re-save it, never fall back to the older copy. Refresh is null for
+      // biometric users → no-op. The doRefresh keychain-retry safeguard still
+      // covers a skipped reconcile.
       try {
         const { access, refresh } = await readTokenForBg();
-        if (
-          access &&
-          refresh &&
-          (access !== stateRef.current.accessToken ||
-            refresh !== stateRef.current.refreshToken)
-        ) {
-          const reconciled = { ...stateRef.current, accessToken: access, refreshToken: refresh };
-          stateRef.current = reconciled; // sync so the immediate refresh sees it
-          setState(reconciled);
+        const mem = stateRef.current;
+        if (access && refresh && (access !== mem.accessToken || refresh !== mem.refreshToken)) {
+          if (accessExp(access) > accessExp(mem.accessToken)) {
+            const reconciled = { ...mem, accessToken: access, refreshToken: refresh };
+            stateRef.current = reconciled; // sync so the check below sees it
+            setState(reconciled);
+          } else if (mem.accessToken && mem.refreshToken) {
+            setTokens(mem.accessToken, mem.refreshToken).catch(() => {});
+          }
         }
       } catch {
         /* best-effort; the doRefresh safeguard protects correctness */
       }
-      refreshAuthToken().catch(() => {});
+      if (accessExp(stateRef.current.accessToken) - RESUME_REFRESH_SKEW_SECONDS <= Date.now() / 1000) {
+        refreshAuthToken().catch(() => {});
+      }
     });
     return () => sub.remove();
   }, [bootstrapAuth]);

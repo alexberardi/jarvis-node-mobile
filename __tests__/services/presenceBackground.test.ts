@@ -15,6 +15,7 @@ jest.mock('../../src/config/serviceConfig', () => ({
 }));
 
 jest.mock('../../src/services/tokenStorage', () => ({
+  decodeJwtExpSeconds: jest.requireActual('../../src/services/tokenStorage').decodeJwtExpSeconds,
   readTokenForBg: jest.fn(),
   persistBgRotatedTokens: jest.fn(),
   readDurableRefreshToken: jest.fn(),
