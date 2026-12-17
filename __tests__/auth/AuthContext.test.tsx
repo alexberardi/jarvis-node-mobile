@@ -783,6 +783,84 @@ describe('AuthContext', () => {
     });
   });
 
+  // Resume must neither spend a refresh it doesn't need (each rotation is a
+  // chance for the phone to lose the new token) nor swap a newer in-memory
+  // pair for an older keychain copy (a rotation whose keychain write failed
+  // while the phone was locked). Either one ended in a sign-out.
+  describe('resume', () => {
+    const jwt = (expInSeconds: number): string => {
+      const exp = Math.floor(Date.now() / 1000) + expInSeconds;
+      const b64 = (o: object) =>
+        Buffer.from(JSON.stringify(o)).toString('base64url');
+      return `${b64({ alg: 'none' })}.${b64({ exp, n: Math.random() })}.sig`;
+    };
+    const resume = async () => {
+      const listeners = (AppState.addEventListener as jest.Mock).mock.calls
+        .filter(([type]) => type === 'change')
+        .map(([, fn]) => fn as (s: string) => Promise<void>);
+      await act(async () => {
+        await Promise.all(listeners.map((fn) => fn('active')));
+      });
+    };
+    const refreshCalls = () =>
+      (authApi.post as jest.Mock).mock.calls.filter(([url]) => url === '/auth/refresh');
+    const signedIn = async (access: string, refresh: string) => {
+      setSecureTokens(access, refresh);
+      (AsyncStorage.multiGet as jest.Mock).mockResolvedValue([
+        ['@jarvis/user', JSON.stringify({ id: 1, email: 'u@e.com' })],
+        ['@jarvis/active_household_id', 'household-1'],
+      ]);
+      (authApi.get as jest.Mock).mockResolvedValue({ data: [] });
+      const hook = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(hook.result.current.state.isAuthenticated).toBe(true));
+      return hook;
+    };
+
+    it('does not refresh when the access token is still good', async () => {
+      await signedIn(jwt(25 * 60), 'r1');
+      await resume();
+      expect(refreshCalls()).toHaveLength(0);
+    });
+
+    it('refreshes when the access token is about to expire', async () => {
+      (authApi.post as jest.Mock).mockResolvedValue({ data: { access_token: jwt(1800), refresh_token: 'r2' } });
+      const { result } = await signedIn(jwt(60), 'r1');
+      await resume();
+      expect(refreshCalls()).toEqual([['/auth/refresh', { refresh_token: 'r1' }]]);
+      await waitFor(() => expect(result.current.state.refreshToken).toBe('r2'));
+    });
+
+    it('keeps a newer in-memory pair over an older keychain copy', async () => {
+      const oldAccess = jwt(60);
+      const newAccess = jwt(1800);
+      const { result } = await signedIn(oldAccess, 'r1');
+      // A refresh rotates r1 -> r2, but the keychain write fails (phone locked),
+      // so the keychain still holds the old pair.
+      (SecureStore.setItemAsync as jest.Mock).mockRejectedValue(new Error('User interaction is not allowed.'));
+      (authApi.post as jest.Mock).mockResolvedValue({ data: { access_token: newAccess, refresh_token: 'r2' } });
+      await act(async () => {
+        await result.current.refreshAccessToken();
+      });
+      expect(result.current.state.refreshToken).toBe('r2');
+      (authApi.post as jest.Mock).mockClear();
+
+      await resume();
+      expect(result.current.state.refreshToken).toBe('r2');
+      expect(result.current.state.accessToken).toBe(newAccess);
+      expect(refreshCalls()).toHaveLength(0);
+    });
+
+    it('adopts a newer keychain pair the background task rotated', async () => {
+      const { result } = await signedIn(jwt(60), 'r1');
+      const bgAccess = jwt(1800);
+      setSecureTokens(bgAccess, 'r9');
+      await resume();
+      expect(result.current.state.refreshToken).toBe('r9');
+      expect(result.current.state.accessToken).toBe(bgAccess);
+      expect(refreshCalls()).toHaveLength(0);
+    });
+  });
+
   describe('setActiveHousehold', () => {
     it('should update active household in state and storage', async () => {
       const { result } = renderHook(() => useAuth(), { wrapper });
