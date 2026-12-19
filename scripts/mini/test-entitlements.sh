@@ -2,6 +2,11 @@
 # Tests sign-archive-entitlements.sh and check-ipa-entitlements.sh on a fake archive (macOS only: codesign).
 # Usage: scripts/mini/test-entitlements.sh
 set -uo pipefail
+# Elsewhere every check would fail on the missing tools, not on a bug: say so and exit 2 (never 0).
+if [[ $(uname 2>/dev/null) != Darwin ]] || ! command -v plutil > /dev/null || ! command -v codesign > /dev/null; then
+  echo "needs macOS (plutil, codesign): not run" >&2
+  exit 2
+fi
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/entitlements.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT
