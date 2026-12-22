@@ -45,7 +45,7 @@ reason is in its `properties.skip_reason`).
 | Store/StoreDetailScreen | not tested | packages (user, 2026-10-17) |
 | Store/InstallProgressScreen | not tested | packages (user, 2026-10-17) |
 | Store/TestInstallScreen | not tested | packages (user, 2026-10-17) |
-| Home/HomeScreen: quick-open deep links (deepLinks.ts) | flow | deep-links.yaml (com.jarvis.app://chat, open, stt) |
+| Home/HomeScreen: quick-open deep links (deepLinks.ts) | flow | deep-links.yaml (com.jarvis.app://chat, open, stt; the Google OAuth redirect scheme returns to the app) |
 | Home/HomeScreen: Universal Link (https://docs.jarvisautomation.dev/app/...) | not tested | iOS-only entry point; Android has no App Link for it |
 | Home/HomeScreen: chat (send, scripted reply) | flow | home-chat.yaml |
 | Home/HomeRootScreen + BoardsScreen: Boards preference, Favorites, ★, new board, Arrange, robot → chat | flow | home-boards.yaml |

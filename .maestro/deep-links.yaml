@@ -7,7 +7,10 @@ name: Quick-open deep links
 # - com.jarvis.app://stt opens the chat and starts listening: the flow only checks that
 #   it tried (the listening bar, or the "couldn't start" hint); nothing is said or sent;
 # - a link that arrives before login is held, and login still lands on the chat.
-# Android only routes com.jarvis.app to the app through app.json's android.intentFilters.
+# - the Google OAuth redirect scheme (Gmail, Google Calendar sign-in) brings the app back
+#   from the home screen and is otherwise ignored.
+# Android only routes com.jarvis.app and the Google scheme to the app through app.json's
+# android.intentFilters.
 # Not covered: the https://docs.jarvisautomation.dev/app/... Universal Link, an iOS-only
 # entry point (Control Center) with no Android App Link behind it.
 tags:
@@ -48,6 +51,15 @@ env:
     timeout: 3000
 - assertVisible:
     id: "settings-section-account"
+
+# The Google OAuth redirect (Gmail, Google Calendar sign-in) brings the app back from the
+# home screen, where Settings is still up (it is not a quick-open link)
+- pressKey: Home
+- openLink: "com.googleusercontent.apps.683175564329-24fi9h6hck48hfrbjhb24vf12680e5ec:/oauthredirect?code=e2e"
+- extendedWaitUntil:
+    visible:
+      id: "settings-section-account"
+    timeout: 15000
 
 # ://stt: chat, and listening (or the hint that the mic could not start)
 - openLink: "com.jarvis.app://stt"

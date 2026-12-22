@@ -76,6 +76,9 @@
             {
               "scheme": "jarvis",
               "host": "oauth-callback"
+            },
+            {
+              "scheme": "com.googleusercontent.apps.683175564329-24fi9h6hck48hfrbjhb24vf12680e5ec"
             }
           ],
           "category": [
