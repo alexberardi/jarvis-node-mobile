@@ -15,6 +15,8 @@ export interface CommandSecretEntry {
   friendly_name?: string;
   enum_values?: string[];
   presets?: Record<string, Record<string, string>>;
+  /** SDK condition: show only when every named field has one of the listed values. */
+  show_when?: Record<string, string[]>;
 }
 
 export interface CommandParameterEntry {
