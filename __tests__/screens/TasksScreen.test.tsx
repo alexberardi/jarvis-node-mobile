@@ -109,6 +109,19 @@ it('Stop asks first, then stops and reloads', async () => {
   alert.mockRestore();
 });
 
+it("a standing task says it runs on its own, and its Stop says the approval goes too", async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  const detail = 'Every day at 7:00 AM · Next: Thu Dec 24, 7 AM · Runs on its own';
+  mockList.mockResolvedValue({ can_see_household: false, tasks: [task({ id: 'sch_9', title: 'AI news', standing: true, can_stop: true, detail })] });
+  const s = renderScreen();
+  expect(await s.findByText(detail)).toBeTruthy();
+  fireEvent.press(s.getByTestId('task-stop-sch_9'));
+  const [title, body] = alert.mock.calls[0] as [string, string];
+  expect(title).toBe('Cancel this scheduled errand?');
+  expect(body).toContain('what you approved for it is forgotten');
+  alert.mockRestore();
+});
+
 it('says so when there is nothing', async () => {
   mockList.mockResolvedValue({ can_see_household: false, tasks: [] });
   const s = renderScreen();
