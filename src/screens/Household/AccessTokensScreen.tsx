@@ -54,15 +54,19 @@ const AccessTokensScreen = () => {
   const [error, setError] = useState('');
   const reload = () => qc.invalidateQueries({ queryKey: key });
 
+  const [busy, setBusy] = useState(false);
   const revoke = async () => {
-    if (!revoking) return;
+    if (!revoking || busy) return;
+    setBusy(true);
+    setError('');
     try {
       await revokeMCPToken(hh, revoking.id);
-      setRevoking(null);
-      await reload();
     } catch (err) {
-      setRevoking(null);
       setError(detailOf(err, "Couldn't revoke it."));
+    } finally {
+      setRevoking(null);
+      setBusy(false);
+      await reload(); // also on failure: it may already be gone elsewhere
     }
   };
 
@@ -136,7 +140,7 @@ const AccessTokensScreen = () => {
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setRevoking(null)}>Keep it</Button>
-            <Button textColor={theme.colors.error} onPress={() => void revoke()} testID="tokens-revoke-confirm">Revoke</Button>
+            <Button textColor={theme.colors.error} onPress={() => void revoke()} loading={busy} disabled={busy} testID="tokens-revoke-confirm">Revoke</Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -209,8 +213,9 @@ const CreateDialog = ({ hh, onClose, onCreated }: { hh: string; onClose: () => v
 
 const CreatedDialog = ({ token: t, onClose }: { token: NewMCPToken; onClose: () => void }) => {
   const theme = useTheme();
+  // Only Done closes it: a stray tap or Back would lose the one copy of the token.
   return (
-    <Dialog visible onDismiss={onClose}>
+    <Dialog visible onDismiss={onClose} dismissable={false} dismissableBackButton={false}>
       <Dialog.Title>{t.name} is ready</Dialog.Title>
       <Dialog.ScrollArea style={styles.dialogArea}>
         <ScrollView>
