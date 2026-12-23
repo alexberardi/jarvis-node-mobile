@@ -17,7 +17,7 @@ env:
     file: subflows/open-household-section.yaml
     env:
       ENTRY: "household-tile-skills"
-      WAIT_ID: "skill-sk_5eed000000000002"
+      WAIT_ID: "skill-sk_5eed000000000004"
 - assertVisible:
     text: "Your own ways of getting things done.*"
 - assertVisible: "Drafts"
