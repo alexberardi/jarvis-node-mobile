@@ -25,12 +25,6 @@ env:
 - takeScreenshot: skills-list
 - scrollUntilVisible:
     element:
-      id: "skill-sk_5eed000000000002-share"
-    direction: DOWN
-- tapOn:
-    id: "skill-sk_5eed000000000002-share"
-- scrollUntilVisible:
-    element:
       text: "Shared by Carl"
     direction: DOWN
 - scrollUntilVisible:
@@ -44,3 +38,10 @@ env:
       id: "skills-note"
     timeout: 20000
 - takeScreenshot: skills-tried
+- scrollUntilVisible:
+    element:
+      id: "skill-sk_5eed000000000002-share"
+    direction: DOWN
+- tapOn:
+    id: "skill-sk_5eed000000000002-share"
+- takeScreenshot: skills-shared

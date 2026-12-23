@@ -12,6 +12,7 @@ import {
   Icon,
   IconButton,
   Portal,
+  Snackbar,
   Switch,
   Text,
   TextInput,
@@ -71,8 +72,6 @@ const SkillsScreen = () => {
           Your own ways of getting things done, in plain words. Ask in a way that fits one, or say its name, and Jarvis follows it.
           To make one, tell Jarvis in chat: “make a skill for…”.
         </Text>
-        {!!error && <HelperText type="error" visible testID="skills-error">{error}</HelperText>}
-        {!!note && <HelperText type="info" visible testID="skills-note">{note}</HelperText>}
         {q.isLoading && <ActivityIndicator style={styles.loading} />}
         {q.isError && (
           <View style={styles.empty}>
@@ -105,6 +104,11 @@ const SkillsScreen = () => {
           </>
         )}
       </ScrollView>
+      {/* Over the list, so a tap far down the page still shows what happened. */}
+      <Snackbar visible={!!error || !!note} onDismiss={() => { setError(''); setNote(''); }} duration={error ? 6000 : 4000}
+        testID={error ? 'skills-error' : 'skills-note'}>
+        {error || note}
+      </Snackbar>
 
       <Portal>
         {editing && <EditDialog hh={hh} skill={editing} onSaved={reload} onClose={() => setEditing(null)} />}
