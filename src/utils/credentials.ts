@@ -91,9 +91,25 @@ export function collectCredentials(snapshots: NodeSnapshot[]): Credential[] {
   return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Required fields a node's packages declare but that aren't set there. */
+/**
+ * The SDK's show_when: a field is shown when it has no condition, or when every named field's
+ * value is one of the listed ones (an unset controller hides it). A malformed condition shows
+ * the field, as before show_when existed. Hiding never clears a value.
+ */
+export function isShown(f: Pick<CommandSecretEntry, 'show_when'>, valueOf: (key: string) => string | undefined): boolean {
+  const sw: unknown = f.show_when;
+  if (!sw || typeof sw !== 'object' || Array.isArray(sw)) return true;
+  const conds = Object.entries(sw as Record<string, unknown>);
+  if (conds.length === 0 || conds.some(([, allowed]) => !Array.isArray(allowed) || allowed.some((a) => typeof a !== 'string'))) return true;
+  return conds.every(([key, allowed]) => {
+    const value = valueOf(key);
+    return value !== undefined && (allowed as string[]).includes(value);
+  });
+}
+
+/** Required fields a node's packages declare but that aren't set there (a hidden field isn't required). */
 export const missingOn = (c: Credential, n: CredentialOnNode): CredentialField[] =>
-  c.fields.filter((f) => f.required && n.set[f.key] === false);
+  c.fields.filter((f) => f.required && n.set[f.key] === false && isShown(f, (k) => n.values[k]));
 
 export const needsSetup = (c: Credential): boolean => c.nodes.some((n) => missingOn(c, n).length > 0);
 
