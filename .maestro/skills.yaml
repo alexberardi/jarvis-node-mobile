@@ -1,0 +1,46 @@
+appId: com.jarvis.nodemobile
+name: Skills, list, share and try
+# Skills (src/screens/Household/SkillsScreen.tsx) from Household › Skills, as the seeded
+# superuser (scripts/seed-dev.py rich): their own skills, one Carl shares, a draft waiting for
+# Save. Shares "Morning inbox sweep"; Try it on Carl's skill starts a run as the caller.
+tags:
+  - skills
+  - e2e
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- runFlow:
+    file: subflows/open-household-section.yaml
+    env:
+      ENTRY: "household-tile-skills"
+      WAIT_ID: "skill-sk_5eed000000000002"
+- assertVisible:
+    text: "Your own ways of getting things done.*"
+- assertVisible: "Drafts"
+- assertVisible: "Plant watering"
+- takeScreenshot: skills-list
+- scrollUntilVisible:
+    element:
+      id: "skill-sk_5eed000000000002-share"
+    direction: DOWN
+- tapOn:
+    id: "skill-sk_5eed000000000002-share"
+- scrollUntilVisible:
+    element:
+      text: "Shared by Carl"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "skill-sk_5eed000000000003-try"
+    direction: DOWN
+- tapOn:
+    id: "skill-sk_5eed000000000003-try"
+- extendedWaitUntil:
+    visible:
+      id: "skills-note"
+    timeout: 20000
+- takeScreenshot: skills-tried
