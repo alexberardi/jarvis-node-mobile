@@ -79,6 +79,7 @@ const HouseholdHomeScreen = () => {
     { key: 'credentials', icon: 'key-chain-variant', title: 'Credentials', subtitle: 'Sign-ins and API keys', onPress: () => navigation.navigate('Credentials') },
     { key: 'connectors', icon: 'power-plug-outline', title: 'Connectors', subtitle: "Other apps' tools, yours only", onPress: () => navigation.navigate('Connectors') },
     { key: 'access-tokens', icon: 'key-outline', title: 'Access tokens', subtitle: 'Use Jarvis from other assistants', onPress: () => navigation.navigate('AccessTokens') },
+    { key: 'skills', icon: 'star-four-points-outline', title: 'Skills', subtitle: 'Your ways of getting things done', onPress: () => navigation.navigate('Skills') },
     { key: 'checkin', icon: 'clock-check-outline', title: 'Check-in', subtitle: 'Hourly read, morning brief', onPress: () => navigation.navigate('Checkin') },
     { key: 'knowledge', icon: 'book-open-variant', title: 'Knowledge', subtitle: 'Memories', onPress: () => openSection('knowledge') },
     { key: 'members', icon: 'account-group-outline', title: 'Members', subtitle: memberCount != null ? `${memberCount} in this home` : 'Roles and invites', onPress: () => openSection('members') },

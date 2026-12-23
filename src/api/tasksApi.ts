@@ -27,6 +27,8 @@ export interface Task {
   goal_id?: string;
   /** A goal's log, newest first. */
   timeline?: TimelineEntry[];
+  /** A scheduled errand approved once that runs on its own (a standing task). */
+  standing?: boolean;
 }
 
 /** One line of a goal's log: what Jarvis noted, asked, told, started or heard, and what the member said. */
