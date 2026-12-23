@@ -37,6 +37,7 @@ export type NodesStackParamList = {
   CredentialDetail: { id: string; nodeId?: string };
   /** The member's own MCP servers (connectors). */
   Connectors: undefined;
+  AccessTokens: undefined;
   /** The member's own check-in: sources and hours. */
   Checkin: undefined;
   FacialRecognition: undefined;

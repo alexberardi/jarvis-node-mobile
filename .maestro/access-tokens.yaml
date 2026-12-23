@@ -1,0 +1,59 @@
+appId: com.jarvis.nodemobile
+name: Access tokens, make and revoke
+# Access tokens (src/screens/Household/AccessTokensScreen.tsx) from Household › Access tokens, as
+# the seeded superuser: make a token with a 30-day expiry, see it once, find it in the list with
+# its expiry, then revoke it.
+tags:
+  - access-tokens
+  - e2e
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- runFlow:
+    file: subflows/open-household-section.yaml
+    env:
+      ENTRY: "household-tile-access-tokens"
+      WAIT_ID: "tokens-add"
+- assertVisible:
+    text: "Let another assistant.*"
+- assertVisible:
+    id: "tokens-address"
+- takeScreenshot: access-tokens-list
+- tapOn:
+    id: "tokens-add"
+- extendedWaitUntil:
+    visible:
+      id: "token-name"
+    timeout: 10000
+- tapOn:
+    id: "token-name"
+- inputText: "E2E phone token"
+- hideKeyboard
+- tapOn:
+    id: "token-expiry-30"
+- takeScreenshot: access-tokens-new
+- tapOn:
+    id: "token-create-save"
+- extendedWaitUntil:
+    visible:
+      text: "E2E phone token is ready"
+    timeout: 20000
+- assertVisible:
+    text: "jat_.*"
+- tapOn:
+    id: "token-created-done"
+- assertVisible:
+    text: "E2E phone token"
+- assertVisible:
+    text: "Never used · Expires.*"
+- takeScreenshot: access-tokens-made
+- tapOn:
+    text: "Revoke E2E phone token"
+- tapOn:
+    id: "tokens-revoke-confirm"
+- assertNotVisible:
+    text: "E2E phone token"
