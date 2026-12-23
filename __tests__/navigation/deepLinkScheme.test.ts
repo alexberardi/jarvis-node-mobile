@@ -36,6 +36,23 @@ describe('quick-open URL scheme registration', () => {
     );
     expect(match).toBeDefined();
   });
+
+  // Android merges every <data> of one filter (schemes x hosts): a host on any entry would
+  // limit com.jarvis.app:// to that host, and com.jarvis.app://chat would stop resolving.
+  it('shares no Android intent filter with an entry that names a host', () => {
+    const filters = ((appJson.expo.android as { intentFilters?: IntentFilter[] }).intentFilters ?? []);
+    const withScheme = filters.filter((f) => (f.data ?? []).some((d) => d.scheme === SCHEME));
+    expect(withScheme.length).toBeGreaterThan(0);
+    for (const f of withScheme) {
+      expect((f.data ?? []).filter((d) => d.host !== undefined)).toEqual([]);
+    }
+  });
+
+  it('keeps the jarvis:// auth hosts on Android', () => {
+    const filters = ((appJson.expo.android as { intentFilters?: IntentFilter[] }).intentFilters ?? []);
+    const hosts = filters.flatMap((f) => (f.data ?? []).filter((d) => d.scheme === 'jarvis').map((d) => d.host));
+    expect(hosts).toEqual(expect.arrayContaining(['auth-complete', 'oauth-callback']));
+  });
 });
 
 // Google OAuth (Gmail, Google Calendar) redirects to `<GOOGLE_SCHEME>:/oauthredirect` (the
