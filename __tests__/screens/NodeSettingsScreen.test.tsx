@@ -1074,3 +1074,62 @@ describe('NodeSettingsScreen — a node whose key was reset', () => {
     expect(queryByTestId('node-settings-needs-k2')).toBeNull();
   });
 });
+
+describe('NodeSettingsScreen — show_when', () => {
+  const field = (key: string, over: Record<string, unknown> = {}) => ({
+    key, scope: 'integration', description: '', value_type: 'string', required: true,
+    is_sensitive: false, is_set: false, friendly_name: key, ...over,
+  });
+
+  function emailSnapshot(provider: string) {
+    return {
+      schema_version: 1,
+      commands_schema_version: 2,
+      commands: [
+        {
+          command_name: 'check_email',
+          description: 'Check email',
+          secrets: [
+            field('EMAIL_PROVIDER', { is_set: true, value: provider, enum_values: ['gmail', 'imap'] }),
+            field('IMAP_HOST', { is_set: true, value: 'mail.example.com', show_when: { EMAIL_PROVIDER: ['imap'] } }),
+          ],
+          enabled: true,
+          associated_service: 'Email',
+        },
+      ],
+      agents: [],
+      device_families: [],
+      device_managers: [],
+    };
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it.each([
+    ['gmail', false],
+    ['imap', true],
+  ])('with provider %s, the IMAP field is shown: %s', async (provider, shown) => {
+    const view = await renderLoaded(emailSnapshot(provider) as any);
+    await act(async () => {
+      fireEvent.press(view.getByText('Services'));
+    });
+    await waitFor(() => expect(view.getByText('EMAIL_PROVIDER')).toBeTruthy());
+    expect(view.queryByText('IMAP_HOST') !== null).toBe(shown);
+  });
+
+  it.each([
+    ['gmail', false],
+    ['imap', true],
+  ])('with provider %s and IMAP_HOST unset, the required banner shows: %s', async (provider, banner) => {
+    const snap = emailSnapshot(provider);
+    snap.commands[0].secrets[1] = field('IMAP_HOST', { show_when: { EMAIL_PROVIDER: ['imap'] } });
+    const view = await renderLoaded(snap as any);
+    await act(async () => {
+      fireEvent.press(view.getByText('Services'));
+    });
+    await waitFor(() => expect(view.getByText('EMAIL_PROVIDER')).toBeTruthy());
+    expect(view.queryByText('1 required setting not configured') !== null).toBe(banner);
+  });
+});

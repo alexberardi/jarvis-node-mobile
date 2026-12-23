@@ -13,7 +13,7 @@ import SecretEditDialog from '../../components/SecretEditDialog';
 import type { NodesStackParamList } from '../../navigation/types';
 import { encryptAndPushConfig } from '../../services/configPushService';
 import { buildSyncPushes } from '../../services/syncPushes';
-import { fieldStatus, missingOn, type CredentialField } from '../../utils/credentials';
+import { fieldStatus, isShown, missingOn, type CredentialField } from '../../utils/credentials';
 import StatusTag from '../../components/StatusTag';
 import { joinNames, snapshotQueryKey, useCredentials } from './useCredentials';
 
@@ -73,6 +73,8 @@ const CredentialDetailScreen = () => {
     for (const n of credential.nodes) if (ticked.includes(n.nodeId) && n.values[key] != null) return n.values[key];
     return undefined;
   };
+  // show_when, judged on the ticked nodes' values (the same ones the rows preview).
+  const shownFields = credential.fields.filter((f) => isShown(f, valueOf));
   const fieldNodes = (f: CredentialField) =>
     credential.nodes.filter((n) => ticked.includes(n.nodeId) && f.key in n.set).map((n) => n.nodeId);
 
@@ -202,12 +204,12 @@ const CredentialDetailScreen = () => {
           </Menu>
         )}
 
-        {credential.fields.length > 0 && (
+        {shownFields.length > 0 && (
           <>
             <Text variant="labelLarge" style={[styles.label, { color: theme.colors.onSurfaceVariant }]}>Settings</Text>
             <Card mode="outlined" style={styles.card}>
               <View>
-              {credential.fields.map((f, i) => {
+              {shownFields.map((f, i) => {
                 const preview = valueOf(f.key);
                 return (
                   <React.Fragment key={f.key}>

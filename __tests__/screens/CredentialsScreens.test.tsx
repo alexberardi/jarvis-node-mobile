@@ -147,3 +147,19 @@ describe('One credential', () => {
     expect(encryptAndPushConfig).toHaveBeenCalledWith('o', 'settings:secrets', { SPOTIFY_USER: 'you', __user_id__: '7' });
   });
 });
+
+describe('show_when on a credential', () => {
+  it.each([
+    ['gmail', false],
+    ['imap', true],
+  ])('with provider %s, the IMAP field is shown: %s', async (provider, shown) => {
+    mockParams = { id: 'service:Email' };
+    (fetchSettingsSnapshot as jest.Mock).mockResolvedValue(snap([{ command_name: 'check_email', associated_service: 'Email', description: '', secrets: [
+      secret('EMAIL_PROVIDER', { is_sensitive: false, value: provider }),
+      secret('IMAP_HOST', { is_set: false, show_when: { EMAIL_PROVIDER: ['imap'] } }),
+    ] }]));
+    const utils = renderWith(<CredentialDetailScreen />);
+    await utils.findByTestId('credential-field-EMAIL_PROVIDER');
+    expect(utils.queryByTestId('credential-field-IMAP_HOST') !== null).toBe(shown);
+  });
+});

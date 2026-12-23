@@ -45,6 +45,7 @@ import type { AuthenticationConfig } from '../../types/SmartHome';
 import { requestUninstall, pollUninstallStatus } from '../../api/packageInstallApi';
 import { configErrorBadge, needsSetupLabel } from '../../utils/packageStatus';
 import { userSecretDisplayValue } from '../../utils/userSecret';
+import { isShown } from '../../utils/credentials';
 import KeyboardSafeView from '../../components/KeyboardSafeView';
 
 type ScreenRoute = RouteProp<NodesStackParamList, 'NodeSettings'>;
@@ -112,6 +113,16 @@ const NodeSettingsScreen: React.FC = () => {
   const [commands, setCommands] = useState<CommandSettingsEntry[]>([]);
   const [agents, setAgents] = useState<AgentEntry[]>([]);
   const [deviceFamilies, setDeviceFamilies] = useState<DeviceFamilyEntry[]>([]);
+  // Values for show_when: the controlling field can belong to another package on this node.
+  const secretValues = useMemo(() => {
+    const values: Record<string, string> = {};
+    for (const s of [...commands, ...agents, ...deviceFamilies].flatMap((x) => x.secrets ?? [])) {
+      if (s.value != null && !(s.key in values)) values[s.key] = s.value;
+    }
+    return values;
+  }, [commands, agents, deviceFamilies]);
+  // Hidden fields keep their values; they just aren't listed.
+  const shownSecrets = (secrets: CommandSecretEntry[]) => secrets.filter((s) => isShown(s, (k) => secretValues[k]));
   const [error, setError] = useState<string | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1282,8 +1293,8 @@ const NodeSettingsScreen: React.FC = () => {
               { backgroundColor: theme.colors.surfaceVariant },
             ]}
           >
-            {group.secrets.map((secret, i) =>
-              renderSecretRow(secret, i === group.secrets.length - 1),
+            {shownSecrets(group.secrets).map((secret, i, shown) =>
+              renderSecretRow(secret, i === shown.length - 1),
             )}
           </Surface>
         )}
@@ -1441,7 +1452,7 @@ const NodeSettingsScreen: React.FC = () => {
     const enabled = agentStates[agent.agent_name] !== false;
     const displayName = agent.agent_name.replace(/_/g, ' ');
     const intervalLabel = formatInterval(agent.schedule.interval_seconds);
-    const agentSecrets = agent.secrets ?? [];
+    const agentSecrets = shownSecrets(agent.secrets ?? []);
 
     return (
       <View key={agent.agent_name} style={{ marginBottom: 12 }}>
@@ -1676,8 +1687,8 @@ const NodeSettingsScreen: React.FC = () => {
               { backgroundColor: theme.colors.surfaceVariant },
             ]}
           >
-            {family.secrets.map((secret, i) =>
-              renderSecretRow(secret, i === family.secrets.length - 1),
+            {shownSecrets(family.secrets).map((secret, i, shown) =>
+              renderSecretRow(secret, i === shown.length - 1),
             )}
           </Surface>
         ) : (
@@ -1777,7 +1788,7 @@ const NodeSettingsScreen: React.FC = () => {
     const commandSecrets = integrationServiceGroups.flatMap((g) => g.secrets);
     const familySecrets = deviceFamilies.flatMap((f) => f.secrets);
     const allSecrets = [...commandSecrets, ...familySecrets];
-    const missingRequired = allSecrets.filter((s) => s.required && !s.is_set);
+    const missingRequired = shownSecrets(allSecrets).filter((s) => s.required && !s.is_set);
 
     return (
       <View style={{ flex: 1 }}>
