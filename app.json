@@ -68,7 +68,16 @@
           "data": [
             {
               "scheme": "com.jarvis.app"
-            },
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        },
+        {
+          "action": "VIEW",
+          "data": [
             {
               "scheme": "jarvis",
               "host": "auth-complete"
