@@ -49,14 +49,17 @@ describe('Google OAuth redirect scheme registration', () => {
     expect(types.flatMap((t) => t.CFBundleURLSchemes)).toContain(GOOGLE_SCHEME);
   });
 
-  it('is registered on Android as a browsable VIEW intent filter with no host', () => {
+  // Android merges every <data> of one filter: if any entry names a host, a URI must match a
+  // host, so the hostless redirect needs a filter whose entries name none.
+  it('is registered on Android as a browsable VIEW intent filter that declares no host', () => {
     const filters = ((appJson.expo.android as { intentFilters?: IntentFilter[] }).intentFilters ?? []);
     const match = filters.find(
       (f) =>
         f.action === 'VIEW' &&
         (f.category ?? []).includes('BROWSABLE') &&
         (f.category ?? []).includes('DEFAULT') &&
-        (f.data ?? []).some((d) => d.scheme === GOOGLE_SCHEME && d.host === undefined),
+        (f.data ?? []).some((d) => d.scheme === GOOGLE_SCHEME) &&
+        (f.data ?? []).every((d) => d.host === undefined),
     );
     expect(match).toBeDefined();
   });
