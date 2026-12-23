@@ -1788,7 +1788,7 @@ const NodeSettingsScreen: React.FC = () => {
     const commandSecrets = integrationServiceGroups.flatMap((g) => g.secrets);
     const familySecrets = deviceFamilies.flatMap((f) => f.secrets);
     const allSecrets = [...commandSecrets, ...familySecrets];
-    const missingRequired = allSecrets.filter((s) => s.required && !s.is_set);
+    const missingRequired = shownSecrets(allSecrets).filter((s) => s.required && !s.is_set);
 
     return (
       <View style={{ flex: 1 }}>

@@ -1118,4 +1118,18 @@ describe('NodeSettingsScreen — show_when', () => {
     await waitFor(() => expect(view.getByText('EMAIL_PROVIDER')).toBeTruthy());
     expect(view.queryByText('IMAP_HOST') !== null).toBe(shown);
   });
+
+  it.each([
+    ['gmail', false],
+    ['imap', true],
+  ])('with provider %s and IMAP_HOST unset, the required banner shows: %s', async (provider, banner) => {
+    const snap = emailSnapshot(provider);
+    snap.commands[0].secrets[1] = field('IMAP_HOST', { show_when: { EMAIL_PROVIDER: ['imap'] } });
+    const view = await renderLoaded(snap as any);
+    await act(async () => {
+      fireEvent.press(view.getByText('Services'));
+    });
+    await waitFor(() => expect(view.getByText('EMAIL_PROVIDER')).toBeTruthy());
+    expect(view.queryByText('1 required setting not configured') !== null).toBe(banner);
+  });
 });
