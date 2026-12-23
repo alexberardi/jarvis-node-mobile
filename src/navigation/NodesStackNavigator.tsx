@@ -8,6 +8,7 @@ import FastPathInspectScreen from '../screens/Nodes/FastPathInspectScreen';
 import CredentialDetailScreen from '../screens/Household/CredentialDetailScreen';
 import CheckinScreen from '../screens/Household/CheckinScreen';
 import ConnectorsScreen from '../screens/Household/ConnectorsScreen';
+import AccessTokensScreen from '../screens/Household/AccessTokensScreen';
 import SkillsScreen from '../screens/Household/SkillsScreen';
 import CredentialsScreen from '../screens/Household/CredentialsScreen';
 import FacialRecognitionScreen from '../screens/Household/FacialRecognitionScreen';
@@ -39,6 +40,7 @@ const NodesStackNavigator = () => {
       <Stack.Screen name="Credentials" component={CredentialsScreen} />
       <Stack.Screen name="CredentialDetail" component={CredentialDetailScreen} />
       <Stack.Screen name="Connectors" component={ConnectorsScreen} />
+      <Stack.Screen name="AccessTokens" component={AccessTokensScreen} />
       <Stack.Screen name="Skills" component={SkillsScreen} />
       <Stack.Screen name="Checkin" component={CheckinScreen} />
       <Stack.Screen name="FacialRecognition" component={FacialRecognitionScreen} />
