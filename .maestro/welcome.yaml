@@ -1,0 +1,62 @@
+appId: com.jarvis.nodemobile
+name: Welcome screen and QR sign-in links
+# PhoneWelcome (src/screens/Auth/LandingScreen.tsx) and QR sign-in (QrSignInScreen.tsx,
+# SIMPLE-SETUP N2):
+# - the three ways in: Scan the code, I have an invite, Sign in with email; the server
+#   address is folded under Advanced (the e2e build's address is baked in, not set by hand);
+# - a jarvis://signin link opened from outside (as the phone's camera does) reaches the app
+#   through app.json's android.intentFilters, is redeemed against the sandbox, and an unknown
+#   code ends on the plain "expired" sentence with Scan again, never the server's error;
+# - I have an invite opens Join a home.
+# The link's server is the app's own (copied from the Advanced field): the runner passes no
+# server URL to flows. A real code, which signs in, is qr-signin-code.yaml.
+tags:
+  - auth
+  - e2e
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "landing-scan-button"
+    timeout: 30000
+- assertVisible: "Connect this phone to your home's Jarvis\\."
+- assertVisible:
+    id: "landing-register-button"
+    text: "I have an invite"
+- assertVisible:
+    id: "landing-login-button"
+    text: "Sign in with email"
+- assertNotVisible:
+    id: "server-url-input"
+
+# Advanced holds the server address
+- tapOn: "Advanced"
+- assertVisible:
+    id: "server-url-input"
+- copyTextFrom:
+    id: "server-url-input"
+- evalScript: ${output.server = maestro.copiedText}
+
+# A sign-in link with a code the server doesn't know
+- openLink: "jarvis://signin?server=${output.server}&code=E2E-UNKNOWN-CODE"
+- extendedWaitUntil:
+    visible:
+      id: "qr-signin-problem"
+    timeout: 30000
+- assertVisible: "This code has expired\\. Show a new one on your computer and scan again\\."
+- assertNotVisible: ".*Invalid or expired.*"
+- assertVisible:
+    id: "qr-signin-scan-again"
+- back
+
+# I have an invite → Join a home
+- extendedWaitUntil:
+    visible:
+      id: "landing-register-button"
+    timeout: 15000
+- tapOn:
+    id: "landing-register-button"
+- assertVisible: "Join a home"
+- assertVisible:
+    id: "register-invite-input"

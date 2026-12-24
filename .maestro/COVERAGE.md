@@ -10,7 +10,10 @@ reason is in its `properties.skip_reason`).
 
 | Screen (src/screens/) | Status | Flow / reason |
 |---|---|---|
-| Auth/LandingScreen | flow | every flow (subflows/login-as.yaml), register.yaml |
+| Auth/LandingScreen | flow | every flow (subflows/login-as.yaml), register.yaml, welcome.yaml (the three ways in, Advanced) |
+| Auth/QrSignInScreen: a sign-in link with an unknown code | flow | welcome.yaml |
+| Auth/QrSignInScreen: signing in with a real code | skip | qr-signin-code.yaml: needs AUTH_URL from the runner |
+| Auth/QrSignInScreen: the camera scanner | not tested | the headless emulator has no camera to point at a code (camera stays manual: user, 2026-10-17) |
 | Auth/LoginScreen | flow | every flow (subflows/login-as.yaml); bad login: register.yaml |
 | Auth/RegisterScreen | flow | register.yaml (form checks, invite), household-members.yaml |
 | Auth/ForcePasswordChangeScreen | skip | force-password-change.yaml: needs AUTH_URL from the runner |

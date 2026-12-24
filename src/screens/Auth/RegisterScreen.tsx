@@ -1,5 +1,5 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Appbar, Button, Checkbox, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
 
@@ -11,10 +11,17 @@ import KeyboardSafeView from '../../components/KeyboardSafeView';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
-const RegisterScreen = ({ navigation }: Props) => {
+/**
+ * PhoneJoin (SIMPLE-SETUP screen map, Phone 2): join a home with an invite code. Once the
+ * code checks out it names the home; then only an email and a password.
+ * shortcut: the invite QR (N2) isn't built server-side yet; when it is, it should open this
+ * screen with `inviteCode` set.
+ */
+const RegisterScreen = ({ navigation, route }: Props) => {
   const { register } = useAuth();
   const theme = useTheme();
-  const [inviteCode, setInviteCode] = useState('');
+  const initialInvite = (route?.params?.inviteCode ?? '').trim().toUpperCase();
+  const [inviteCode, setInviteCode] = useState(initialInvite);
   const [inviteStatus, setInviteStatus] = useState<{ valid: boolean; household_name: string | null } | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,16 +30,25 @@ const RegisterScreen = ({ navigation }: Props) => {
   const [error, setError] = useState<string | null>(null);
   const [enablePush, setEnablePush] = useState(false);
 
-  const handleInviteBlur = useCallback(async () => {
-    const code = inviteCode.trim();
+  const validateInvite = useCallback(async (raw: string) => {
+    const code = raw.trim();
     if (!code) { setInviteStatus(null); return; }
     try {
-      const res = await authApi.get<{ valid: boolean; household_name: string | null }>(`/invites/${code}/validate`);
+      const res = await authApi.get<{ valid: boolean; household_name: string | null }>(
+        `/invites/${encodeURIComponent(code)}/validate`,
+      );
       setInviteStatus(res.data);
     } catch {
       setInviteStatus({ valid: false, household_name: null });
     }
-  }, [inviteCode]);
+  }, []);
+
+  const handleInviteBlur = useCallback(() => validateInvite(inviteCode), [inviteCode, validateInvite]);
+
+  // A prefilled code is checked straight away, so the home's name shows on arrival.
+  useEffect(() => {
+    if (initialInvite) validateInvite(initialInvite);
+  }, [initialInvite, validateInvite]);
 
   const isValidEmail = useMemo(() => /\S+@\S+\.\S+/.test(email.trim()), [email]);
   const passwordError = useMemo(() => {
@@ -88,12 +104,15 @@ const RegisterScreen = ({ navigation }: Props) => {
     <KeyboardSafeView>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} color={theme.colors.onSurface} />
-        <Appbar.Content title="Create Account" />
+        <Appbar.Content title="Join a home" />
       </Appbar.Header>
       <View style={styles.container}>
+        <Text variant="bodyLarge">
+          Enter the invite code someone in your home gave you, then pick your email and password.
+        </Text>
         <TextInput
           testID="register-invite-input"
-          label="Invite Code (optional)"
+          label="Invite code"
           autoCapitalize="characters"
           value={inviteCode}
           onChangeText={(t) => { setInviteCode(t.toUpperCase()); setInviteStatus(null); }}
@@ -109,7 +128,7 @@ const RegisterScreen = ({ navigation }: Props) => {
         )}
         {inviteStatus && !inviteStatus.valid && (
           <HelperText testID="register-invite-invalid" type="error" visible>
-            Invalid or expired invite code
+            This invite code doesn't work. Ask for a new one.
           </HelperText>
         )}
         <TextInput
@@ -176,10 +195,10 @@ const RegisterScreen = ({ navigation }: Props) => {
             password !== confirmPassword
           }
         >
-          Create Account
+          Join
         </Button>
         <Button testID="register-login-link" mode="text" onPress={() => navigation.navigate('Login')}>
-          Back to Log In
+          I already have an account
         </Button>
       </View>
     </KeyboardSafeView>

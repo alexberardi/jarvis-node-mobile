@@ -12,7 +12,10 @@ export type ProvisioningStackParamList = {
 export type AuthStackParamList = {
   Landing: undefined;
   Login: undefined;
-  Register: undefined;
+  /** Join a home with an invite; the code may come prefilled. */
+  Register: { inviteCode?: string } | undefined;
+  /** Scan a sign-in QR code, or redeem the one in utils/signinLink's pending stash. */
+  QrSignIn: undefined;
 };
 
 /** One section of the household editor, opened from the Household tab. */

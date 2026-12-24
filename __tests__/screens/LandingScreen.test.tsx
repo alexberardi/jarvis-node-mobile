@@ -5,6 +5,7 @@ import { PaperProvider } from 'react-native-paper';
 
 import LandingScreen from '../../src/screens/Auth/LandingScreen';
 import { lightTheme } from '../../src/theme';
+import { clearPendingSignin, setPendingSignin } from '../../src/utils/signinLink';
 
 const mockNavigate = jest.fn();
 
@@ -63,6 +64,7 @@ describe('LandingScreen', () => {
     mockManualUrl = SERVER;
     mockConfigServiceUrl = SERVER;
     mockFallbackMessage = null;
+    clearPendingSignin();
   });
 
   it('stays on Landing after an ordinary sign-out', () => {
@@ -85,65 +87,59 @@ describe('LandingScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Login');
   });
 
-  it('gives Log In the testID the Maestro login subflow taps', () => {
+
+  it('gives Sign in with email the testID the Maestro login subflow taps', () => {
     const { getByTestId } = render(
       <LandingScreen navigation={mockNavigation} route={{} as any} />,
       { wrapper }
     );
 
+    expect(getByTestId('landing-login-button')).toHaveTextContent('Sign in with email');
     fireEvent.press(getByTestId('landing-login-button'));
 
     expect(mockNavigate).toHaveBeenCalledWith('Login');
   });
 
-  it('should render app title', () => {
+  it('says what the screen is for in one sentence', () => {
     const { getByText } = render(
       <LandingScreen navigation={mockNavigation} route={{} as any} />,
       { wrapper }
     );
 
     expect(getByText('Jarvis')).toBeTruthy();
+    expect(getByText("Connect this phone to your home's Jarvis.")).toBeTruthy();
   });
 
-  it('should render subtitle', () => {
+  it('opens the scanner from Scan the code, even with no server set', () => {
+    mockManualUrl = null;
+    mockConfigServiceUrl = null;
     const { getByText } = render(
       <LandingScreen navigation={mockNavigation} route={{} as any} />,
       { wrapper }
     );
 
-    expect(getByText('Your home, your voice, fully private.')).toBeTruthy();
+    fireEvent.press(getByText('Scan the code'));
+
+    expect(mockNavigate).toHaveBeenCalledWith('QrSignIn');
   });
 
-  it('should render login and create account buttons', () => {
-    const { getByText } = render(
+  it('opens the join screen from I have an invite', () => {
+    const { getByTestId } = render(
       <LandingScreen navigation={mockNavigation} route={{} as any} />,
       { wrapper }
     );
 
-    expect(getByText('Log In')).toBeTruthy();
-    expect(getByText('Create Account')).toBeTruthy();
-  });
-
-  it('should navigate to Login on login press', () => {
-    const { getByText } = render(
-      <LandingScreen navigation={mockNavigation} route={{} as any} />,
-      { wrapper }
-    );
-
-    fireEvent.press(getByText('Log In'));
-
-    expect(mockNavigate).toHaveBeenCalledWith('Login');
-  });
-
-  it('should navigate to Register on create account press', () => {
-    const { getByText } = render(
-      <LandingScreen navigation={mockNavigation} route={{} as any} />,
-      { wrapper }
-    );
-
-    fireEvent.press(getByText('Create Account'));
+    expect(getByTestId('landing-register-button')).toHaveTextContent('I have an invite');
+    fireEvent.press(getByTestId('landing-register-button'));
 
     expect(mockNavigate).toHaveBeenCalledWith('Register');
+  });
+
+  it('carries on with a sign-in link that is waiting (after the app pointed itself at its server)', () => {
+    setPendingSignin({ server: SERVER, code: 'abc' });
+    render(<LandingScreen navigation={mockNavigation} route={{} as any} />, { wrapper });
+
+    expect(mockNavigate).toHaveBeenCalledWith('QrSignIn');
   });
 
   it('should render theme toggle button', () => {
@@ -159,83 +155,90 @@ describe('LandingScreen', () => {
     expect(mockToggleTheme).toHaveBeenCalled();
   });
 
-  describe('server URL', () => {
+  describe('server address (Advanced)', () => {
     const renderLanding = () =>
       render(<LandingScreen navigation={mockNavigation} route={{} as any} />, { wrapper });
 
-    it('has a single server URL control and no network discovery', () => {
-      const { getAllByTestId, queryByLabelText, queryByText, getByText } = renderLanding();
-
-      expect(getAllByTestId('server-url-button')).toHaveLength(1);
-      expect(getByText(SERVER)).toBeTruthy();
-      // The old top-bar icon and the LAN scan button are gone.
-      expect(queryByLabelText('Set server URL')).toBeNull();
-      expect(queryByText('Find Local Server')).toBeNull();
-    });
-
-    it('shows a "Set Server URL" button when no URL is set', () => {
+    it('is folded away by default: no address shown or typed outside Advanced', () => {
       mockManualUrl = null;
-      mockConfigServiceUrl = null;
-      const { getAllByTestId, getByText, queryByText } = renderLanding();
+      const { getByText, queryByTestId, queryByText } = renderLanding();
 
-      expect(getAllByTestId('server-url-button')).toHaveLength(1);
-      expect(getByText('Set Server URL')).toBeTruthy();
-      expect(queryByText('Find Local Server')).toBeNull();
+      expect(getByText('Advanced')).toBeTruthy();
+      expect(queryByTestId('server-url-input')).toBeNull();
+      expect(queryByText(SERVER)).toBeNull();
+      expect(queryByText(/Config Service URL/i)).toBeNull();
     });
 
-    it.each(['Log In', 'Create Account'])(
-      'blocks %s with a warning when no URL is set',
+    it('opens by default when an address was set by hand', () => {
+      const { getByTestId } = renderLanding();
+
+      expect(getByTestId('server-url-input')).toBeTruthy();
+    });
+
+    it.each(['Sign in with email', 'I have an invite'])(
+      'blocks %s with a sentence and opens Advanced when no server is set',
       (label) => {
         mockManualUrl = null;
         mockConfigServiceUrl = null;
-        const { getByText, queryByText } = renderLanding();
+        const { getByText, queryByTestId, getByTestId } = renderLanding();
 
-        expect(queryByText('Enter your server URL first.')).toBeNull();
+        expect(queryByTestId('landing-needs-server')).toBeNull();
         fireEvent.press(getByText(label));
 
         expect(mockNavigate).not.toHaveBeenCalled();
-        expect(getByText('Enter your server URL first.')).toBeTruthy();
+        expect(getByTestId('landing-needs-server')).toHaveTextContent(
+          'Scan the code on your computer first, or enter your server under Advanced.',
+        );
+        expect(getByTestId('server-url-input')).toBeTruthy();
       },
     );
 
-    it('opens the dialog pre-filled with the shown URL and saves the trimmed value', async () => {
-      // A URL shown without being pinned (the DEV_MODE baked URL) still seeds the dialog.
+    it('is pre-filled with the shown address and saves the trimmed value', async () => {
+      // An address shown without being pinned (the DEV_MODE baked URL) still seeds the field.
       mockManualUrl = null;
-      const { getByTestId, getByDisplayValue, getByText, queryByText } = renderLanding();
+      const { getByText, getByDisplayValue, getByTestId } = renderLanding();
 
-      fireEvent.press(getByTestId('server-url-button'));
-
-      expect(queryByText(/auto-discover/i)).toBeNull();
+      fireEvent.press(getByText('Advanced'));
       const input = getByDisplayValue(SERVER);
       fireEvent.changeText(input, '  https://jarvis.example.com/  ');
       await act(async () => {
-        fireEvent.press(getByText('Save'));
+        fireEvent.press(getByTestId('server-url-save'));
       });
 
       expect(mockSetManualUrl).toHaveBeenCalledWith('https://jarvis.example.com');
     });
 
-    it('rejects a URL without http:// or https://', async () => {
-      const { getByTestId, getByDisplayValue, getByText } = renderLanding();
+    it('rejects an address without http:// or https://', async () => {
+      const { getByDisplayValue, getByTestId } = renderLanding();
 
-      fireEvent.press(getByTestId('server-url-button'));
       fireEvent.changeText(getByDisplayValue(SERVER), '192.168.1.5:7700');
       await act(async () => {
-        fireEvent.press(getByText('Save'));
+        fireEvent.press(getByTestId('server-url-save'));
       });
 
       expect(mockSetManualUrl).not.toHaveBeenCalled();
-      expect(Alert.alert).toHaveBeenCalledWith(
-        'Invalid URL',
-        'URL must start with http:// or https://',
-      );
+      expect(getByTestId('server-url-error')).toHaveTextContent('Start the address with http:// or https://.');
+      expect(Alert.alert).not.toHaveBeenCalled();
     });
 
-    it('shows the unreachable warning', () => {
-      mockFallbackMessage = `Can't reach the server at ${SERVER}. Check the URL or your connection.`;
-      const { getByText } = renderLanding();
+    it('clears a hand-set address', async () => {
+      const { getByTestId } = renderLanding();
 
-      expect(getByText(/Can't reach the server/)).toBeTruthy();
+      await act(async () => {
+        fireEvent.press(getByTestId('server-url-clear'));
+      });
+
+      expect(mockSetManualUrl).toHaveBeenCalledWith(null);
+    });
+
+    it('says the server is unreachable in household words, the detail under Advanced', () => {
+      mockFallbackMessage = `Can't reach the server at ${SERVER}. Check the URL or your connection.`;
+      const { getByTestId, getByText } = renderLanding();
+
+      expect(getByTestId('landing-unreachable')).toHaveTextContent(
+        "This phone can't reach your Jarvis right now. Check that it's on your home Wi-Fi.",
+      );
+      expect(getByText(/Can't reach the server at/)).toBeTruthy();
     });
   });
 });

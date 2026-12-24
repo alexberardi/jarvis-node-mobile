@@ -1,0 +1,49 @@
+appId: com.jarvis.nodemobile
+name: QR sign-in with a real code
+# QR sign-in (src/screens/Auth/QrSignInScreen.tsx, SIMPLE-SETUP N2): a code minted the way the
+# web app's Say hi step does (subflows/signin-code.js) opens the app signed in, on Home. The
+# same link opened again is ignored by the app (the code is one use), and a fresh link with
+# that code, after signing out, ends on the "expired" sentence.
+# The link's server is the app's own (copied from the Welcome screen's Advanced field).
+tags:
+  - auth
+  - e2e
+  - skip
+properties:
+  skip_reason: "needs AUTH_URL (jarvisd's auth API, as the host sees it) in the runner's flow environment to mint the sign-in code; the runner (jarvis-server docs/decisions/2026-10-18-e2e-mobile-runner.md) passes none yet"
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+---
+- launchApp:
+    clearState: true
+- runScript: subflows/signin-code.js
+- extendedWaitUntil:
+    visible:
+      id: "landing-scan-button"
+    timeout: 30000
+- tapOn: "Advanced"
+- copyTextFrom:
+    id: "server-url-input"
+- evalScript: ${output.server = maestro.copiedText}
+
+- openLink: "jarvis://signin?server=${output.server}&code=${output.signinCode}"
+- extendedWaitUntil:
+    visible:
+      id: "settings-button"
+    timeout: 30000
+
+# Signed out, the used code no longer works
+- runFlow: subflows/logout.yaml
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "landing-scan-button"
+    timeout: 30000
+- openLink: "jarvis://signin?server=${output.server}&code=${output.signinCode}"
+- extendedWaitUntil:
+    visible:
+      id: "qr-signin-problem"
+    timeout: 30000
+- assertVisible: "This code has expired\\. Show a new one on your computer and scan again\\."
