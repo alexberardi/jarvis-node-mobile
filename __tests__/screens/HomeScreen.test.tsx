@@ -603,6 +603,12 @@ describe('HomeScreen', () => {
       expect(mockNavigate).toHaveBeenCalledWith('Tasks');
     });
 
+    it('opens Errands', () => {
+      const s = render(<HomeScreen />, { wrapper });
+      fireEvent.press(s.getByTestId('errands-button'));
+      expect(mockNavigate).toHaveBeenCalledWith('Errands');
+    });
+
     it("puts Tasks' Edit message in the composer", async () => {
       openChatWithDraft('Change my watch "Kettle" (id wt_1): ');
       const s = render(<HomeScreen />, { wrapper });

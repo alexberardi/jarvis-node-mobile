@@ -13,8 +13,9 @@ import {
   useTheme,
 } from 'react-native-paper';
 
-import { listTasks, stopTask, Task, TaskKind, TaskScope, TaskStatus, TimelineEntry } from '../../api/tasksApi';
+import { ERRAND_KINDS, listTasks, stopTask, Task, TaskKind, TaskScope, TaskStatus, TimelineEntry } from '../../api/tasksApi';
 import { useAuth } from '../../auth/AuthContext';
+import { SayItBox } from '../../components/SayIt';
 import { openChatWithDraft } from '../../navigation/deepLinks';
 import { parseServerDate } from '../../utils/serverTime';
 import { pageTitleStyle } from '../../theme';
@@ -73,10 +74,12 @@ const GROUPS: { title: string; statuses: TaskStatus[] }[] = [
 ];
 
 /**
- * What Jarvis is doing for the member (ALWAYS-ON.md G3, "Yours; admins all"): running errands,
- * plans waiting for approval, scheduled errands, watches and goals, and those that finished this
- * week. A goal's errands, plans and watches are listed under it, with its timeline behind a toggle.
- * Stop asks first; Edit opens the chat with a message naming the task, and Jarvis makes the change.
+ * "Jobs Jarvis does on its own" (ALWAYS-ON.md G3, "Yours; admins all"; jarvis-server
+ * docs/SIMPLE-SETUP.md): scheduled errands, watches and goals, and those that finished this week.
+ * Errands in Jarvis's browser and plans are on the Errands screen, unless a goal here started them:
+ * a goal's errands, plans and watches are listed under it, with its timeline behind a toggle.
+ * The box drafts a new job in chat. Stop asks first; Edit opens the chat with a message naming the
+ * task, and Jarvis makes the change.
  */
 const TasksScreen = () => {
   const theme = useTheme();
@@ -118,7 +121,8 @@ const TasksScreen = () => {
   for (const t of all) {
     if (t.goal_id && goalIds.has(t.goal_id)) kids.set(t.goal_id, [...(kids.get(t.goal_id) ?? []), t]);
   }
-  const tasks = all.filter((t) => !(t.goal_id && goalIds.has(t.goal_id)));
+  // Errands and plans are the Errands screen's; one a listed goal started stays under that goal.
+  const tasks = all.filter((t) => !(t.goal_id && goalIds.has(t.goal_id)) && !ERRAND_KINDS.includes(t.kind));
   const sections = GROUPS.map((g) => ({
     title: g.title,
     data: tasks.filter((t) => g.statuses.includes(t.status)),
@@ -219,7 +223,7 @@ const TasksScreen = () => {
     empty = (
       <View style={styles.center}>
         <Text variant="bodyLarge" style={{ color: theme.colors.error, marginBottom: 12 }}>
-          Couldn't load your tasks.
+          Couldn't load your jobs.
         </Text>
         <Button mode="outlined" onPress={() => q.refetch()}>
           Retry
@@ -249,8 +253,20 @@ const TasksScreen = () => {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header mode="small">
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="Tasks" titleStyle={pageTitleStyle(theme)} />
+        <Appbar.Content title="Jobs Jarvis does on its own" titleStyle={pageTitleStyle(theme)} />
       </Appbar.Header>
+      <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
+        Ongoing jobs that Jarvis keeps an eye on for you, and checks in when something needs you.
+      </Text>
+      <SayItBox
+        testID="tasks-say-it"
+        style={styles.box}
+        label="Give Jarvis a job"
+        action="Start"
+        lead="Keep an eye on this for me: "
+        hint="Jarvis tells you what it will check and how often, and asks before it does anything new."
+        example="Every Sunday, check the school emails for permission slips"
+      />
       {q.data?.can_see_household && (
         <SegmentedButtons
           style={styles.scope}
@@ -284,6 +300,8 @@ const TasksScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  intro: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
+  box: { marginHorizontal: 16, marginBottom: 0 },
   scope: { marginHorizontal: 16, marginTop: 8 },
   list: { paddingBottom: 48 },
   emptyList: { flexGrow: 1, justifyContent: 'center' },

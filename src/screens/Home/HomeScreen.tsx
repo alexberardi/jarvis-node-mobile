@@ -664,8 +664,16 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
             size={22}
             onPress={() => navigation.navigate('Tasks')}
             iconColor={theme.colors.onSurface}
-            accessibilityLabel="Tasks"
+            accessibilityLabel="Jobs Jarvis does on its own"
             testID="tasks-button"
+          />
+          <IconButton
+            icon="web"
+            size={22}
+            onPress={() => navigation.navigate('Errands')}
+            iconColor={theme.colors.onSurface}
+            accessibilityLabel="Errands"
+            testID="errands-button"
           />
           <View>
             <IconButton
