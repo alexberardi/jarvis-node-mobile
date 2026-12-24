@@ -85,6 +85,7 @@
   "jest": {
     "preset": "jest-expo",
     "maxWorkers": "25%",
+    "workerIdleMemoryLimit": "768MB",
     "setupFilesAfterEnv": [
       "@testing-library/jest-native/extend-expect",
       "<rootDir>/jest.setup.js"
