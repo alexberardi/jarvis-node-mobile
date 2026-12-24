@@ -118,6 +118,9 @@ const accessExp = (token: string | null): number => (token && decodeJwtExpSecond
 type AuthContextValue = {
   state: AuthState;
   login: (email: string, password: string, opts?: { enableBiometric?: boolean }) => Promise<void>;
+  /** Sign in with a one-use code from a QR sign-in link (SIMPLE-SETUP N2). Rejects with the
+   *  server's error (401 for an expired or used code). */
+  loginWithCode: (code: string) => Promise<void>;
   register: (email: string, password: string, username?: string, inviteCode?: string) => Promise<void>;
   /** Change the account password. `currentPassword` may be omitted right after
    *  a temp-password login (the login form's password is held in memory); after
@@ -251,6 +254,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (opts && typeof opts.enableBiometric === 'boolean') {
         const enabled = opts.enableBiometric;
         setState((prev) => ({ ...prev, biometricEnabled: enabled }));
+      }
+    },
+    [persistAuth],
+  );
+
+  // QR sign-in: the server answers the redeem as it does /auth/login. No password was typed,
+  // so a must-change gate asks for the current one.
+  const loginWithCode = useCallback(
+    async (code: string) => {
+      const res = await authApi.post<AuthResponse>('/auth/signin-codes/redeem', { code });
+      const mustChange = !!res.data.must_change_password;
+      tempPasswordRef.current = null;
+      await persistAuth({
+        accessToken: res.data.access_token,
+        refreshToken: res.data.refresh_token,
+        user: res.data.user,
+        mustChangePassword: mustChange,
+      });
+      if (mustChange) {
+        await AsyncStorage.setItem(MUST_CHANGE_PASSWORD_KEY, 'true');
+      } else {
+        await AsyncStorage.removeItem(MUST_CHANGE_PASSWORD_KEY);
       }
     },
     [persistAuth],
@@ -634,6 +659,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     () => ({
       state,
       login,
+      loginWithCode,
       register,
       changePassword,
       hasTempPassword,
@@ -650,7 +676,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setBackgroundPresence,
       biometricAvailable,
     }),
-    [bootstrapAuth, updateUser, changePassword, hasTempPassword, deleteAccount, fetchHouseholds, login, logout, refreshAccessToken, register, setActiveHousehold, switchHousehold, unlockWithBiometrics, setBiometricEnabled, setBackgroundPresence, biometricAvailable, state],
+    [bootstrapAuth, updateUser, changePassword, hasTempPassword, deleteAccount, fetchHouseholds, login, loginWithCode, logout, refreshAccessToken, register, setActiveHousehold, switchHousehold, unlockWithBiometrics, setBiometricEnabled, setBackgroundPresence, biometricAvailable, state],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

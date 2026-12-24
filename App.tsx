@@ -1,6 +1,6 @@
 import 'react-native-gesture-handler';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking } from 'react-native';
+import { Alert, Linking } from 'react-native';
 import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
@@ -27,6 +27,12 @@ import {
 import RootNavigator from './src/navigation/RootNavigator';
 import { RootStackParamList } from './src/navigation/types';
 import { ThemeProvider, useThemePreference } from './src/theme/ThemeProvider';
+import {
+  parseSigninUrl,
+  setPendingSignin,
+  signinLinkAction,
+  takePendingSignin,
+} from './src/utils/signinLink';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -123,6 +129,23 @@ const DeepLinkManager: React.FC<{ navReady: boolean }> = ({ navReady }) => {
   // Ref so the URL event callback (registered once) always sees current state.
   const canRouteRef = useRef(false);
   canRouteRef.current = navReady && isAuthenticated && !isLoading;
+  const authRef = useRef({ isLoading, isAuthenticated, navReady });
+  authRef.current = { isLoading, isAuthenticated, navReady };
+
+  // A QR sign-in link (jarvis://signin, SIMPLE-SETUP N2) the phone's camera opened: the
+  // QrSignIn screen redeems it. Signed in already: say so rather than switch accounts.
+  const routeSignin = useCallback(() => {
+    const action = signinLinkAction(authRef.current);
+    if (action === 'signed-in') {
+      takePendingSignin();
+      Alert.alert(
+        'Already signed in',
+        "This phone is already signed in to Jarvis. Sign out first to sign in as someone else.",
+      );
+    } else if (action === 'open' && navigationRef.isReady()) {
+      (navigationRef as any).navigate('QrSignIn');
+    }
+  }, []);
 
   // Bring the chat screen into focus for a pending quick-open. HomeScreen
   // consumes the stashed intent, so this only navigates — if it can't yet
@@ -139,6 +162,11 @@ const DeepLinkManager: React.FC<{ navReady: boolean }> = ({ navReady }) => {
   // warm/foreground opens.
   useEffect(() => {
     const handle = (url: string | null) => {
+      const signin = parseSigninUrl(url);
+      if (signin) {
+        if (setPendingSignin(signin)) routeSignin();
+        return;
+      }
       const intent = parseQuickOpenUrl(url);
       if (!intent) return;
       setPendingIntent(intent);
@@ -149,14 +177,15 @@ const DeepLinkManager: React.FC<{ navReady: boolean }> = ({ navReady }) => {
       .catch(() => {});
     const sub = Linking.addEventListener('url', ({ url }) => handle(url));
     return () => sub.remove();
-  }, [focusChat]);
+  }, [focusChat, routeSignin]);
 
   // When nav becomes ready / the user logs in, focus chat for any stashed
   // intent (covers cross-tab + cold-start-authed; the login race is handled
   // by HomeScreen draining on focus regardless).
   useEffect(() => {
     focusChat();
-  }, [navReady, isAuthenticated, isLoading, focusChat]);
+    routeSignin();
+  }, [navReady, isAuthenticated, isLoading, focusChat, routeSignin]);
 
   return null;
 };

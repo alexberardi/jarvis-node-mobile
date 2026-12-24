@@ -250,6 +250,81 @@ describe('AuthContext', () => {
     });
   });
 
+  describe('loginWithCode (QR sign-in)', () => {
+    it('redeems the code and signs in like a password login', async () => {
+      (authApi.post as jest.Mock).mockResolvedValue({
+        data: {
+          access_token: 'code-access-token',
+          refresh_token: 'code-refresh-token',
+          token_type: 'bearer',
+          user: { id: 3, email: 'qr@example.com' },
+        },
+      });
+      (authApi.get as jest.Mock).mockResolvedValue({ data: [] });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      await act(async () => {
+        await result.current.loginWithCode('ABCD1234');
+      });
+
+      expect(authApi.post).toHaveBeenCalledWith('/auth/signin-codes/redeem', { code: 'ABCD1234' });
+      expect(result.current.state.isAuthenticated).toBe(true);
+      expect(result.current.state.user).toEqual({ id: 3, email: 'qr@example.com' });
+      expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+        'jarvis_refresh_token',
+        'code-refresh-token',
+        expect.any(Object),
+      );
+      expect(AsyncStorage.removeItem).toHaveBeenCalledWith('@jarvis/must_change_password');
+    });
+
+    it('lands on the password gate when the account must change its password', async () => {
+      (authApi.post as jest.Mock).mockResolvedValue({
+        data: {
+          access_token: 'a',
+          refresh_token: 'r',
+          token_type: 'bearer',
+          user: { id: 3, email: 'qr@example.com' },
+          must_change_password: true,
+        },
+      });
+      (authApi.get as jest.Mock).mockResolvedValue({ data: [] });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      await act(async () => {
+        await result.current.loginWithCode('c');
+      });
+
+      expect(result.current.state.mustChangePassword).toBe(true);
+      // No password was typed, so the gate asks for the current one.
+      expect(result.current.hasTempPassword()).toBe(false);
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith('@jarvis/must_change_password', 'true');
+    });
+
+    it('stays signed out when the code is expired or used (401)', async () => {
+      const err = Object.assign(new Error('Request failed with status code 401'), {
+        response: { status: 401, data: { detail: 'Invalid or expired sign-in code' } },
+      });
+      (authApi.post as jest.Mock).mockRejectedValue(err);
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      await expect(
+        act(async () => {
+          await result.current.loginWithCode('old');
+        }),
+      ).rejects.toBe(err);
+
+      expect(result.current.state.isAuthenticated).toBe(false);
+      expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+    });
+  });
+
   describe('register', () => {
     it('should authenticate and set household on successful registration', async () => {
       const mockResponse = {

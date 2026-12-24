@@ -48,7 +48,8 @@
           {
             "CFBundleURLSchemes": [
               "com.googleusercontent.apps.683175564329-24fi9h6hck48hfrbjhb24vf12680e5ec",
-              "com.jarvis.app"
+              "com.jarvis.app",
+              "jarvis"
             ]
           }
         ]
@@ -85,6 +86,10 @@
             {
               "scheme": "jarvis",
               "host": "oauth-callback"
+            },
+            {
+              "scheme": "jarvis",
+              "host": "signin"
             }
           ],
           "category": [
