@@ -2,8 +2,8 @@ appId: com.jarvis.nodemobile
 name: Thread history and Tasks
 # ALWAYS-ON.md G3 on the phone. An errand scheduled in chat (the scripted model's
 # schedule_errand rule, jarvis-server e2e/llm/mobile.json) stays in the stored thread:
-# after a new conversation it is shown above it as history. Tasks (src/screens/Tasks/TasksScreen.tsx,
-# the chat header's list icon) lists it; Edit opens the chat with a message naming it; Stop asks
+# after a new conversation it is shown above it as history. Jobs Jarvis does on its own
+# (src/screens/Tasks/TasksScreen.tsx, the chat header's list icon) lists it; Edit opens the chat with a message naming it; Stop asks
 # first and cancels it.
 tags:
   - home
@@ -46,6 +46,10 @@ env:
     id: "tasks-button"
 - assertVisible:
     id: "task-list"
+- assertVisible:
+    text: "Jobs Jarvis does on its own"
+- assertVisible:
+    id: "tasks-say-it"
 - assertVisible:
     text: "Scheduled"
 - assertVisible:
