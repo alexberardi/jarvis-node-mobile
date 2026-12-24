@@ -7,8 +7,7 @@ import AddComputerScreen from '../screens/Nodes/AddComputerScreen';
 import FastPathInspectScreen from '../screens/Nodes/FastPathInspectScreen';
 import CredentialDetailScreen from '../screens/Household/CredentialDetailScreen';
 import CheckinScreen from '../screens/Household/CheckinScreen';
-import ConnectorsScreen from '../screens/Household/ConnectorsScreen';
-import AccessTokensScreen from '../screens/Household/AccessTokensScreen';
+import OtherAppsScreen from '../screens/Household/OtherAppsScreen';
 import SkillsScreen from '../screens/Household/SkillsScreen';
 import CredentialsScreen from '../screens/Household/CredentialsScreen';
 import FacialRecognitionScreen from '../screens/Household/FacialRecognitionScreen';
@@ -39,8 +38,10 @@ const NodesStackNavigator = () => {
       <Stack.Screen name="NodeList" component={NodeListScreen} />
       <Stack.Screen name="Credentials" component={CredentialsScreen} />
       <Stack.Screen name="CredentialDetail" component={CredentialDetailScreen} />
-      <Stack.Screen name="Connectors" component={ConnectorsScreen} />
-      <Stack.Screen name="AccessTokens" component={AccessTokensScreen} />
+      {/* Use Jarvis in other apps; Connectors and AccessTokens are its older names. */}
+      <Stack.Screen name="OtherApps" component={OtherAppsScreen} />
+      <Stack.Screen name="Connectors" component={OtherAppsScreen} />
+      <Stack.Screen name="AccessTokens" component={OtherAppsScreen} />
       <Stack.Screen name="Skills" component={SkillsScreen} />
       <Stack.Screen name="Checkin" component={CheckinScreen} />
       <Stack.Screen name="FacialRecognition" component={FacialRecognitionScreen} />

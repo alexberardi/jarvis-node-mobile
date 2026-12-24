@@ -35,7 +35,8 @@ export type NodesStackParamList = {
   /** Every credential across the household's nodes, or one node's. */
   Credentials: { nodeId?: string } | undefined;
   CredentialDetail: { id: string; nodeId?: string };
-  /** The member's own MCP servers (connectors). */
+  /** Use Jarvis in other apps: connectors and access tokens. Connectors and AccessTokens open it too. */
+  OtherApps: undefined;
   Connectors: undefined;
   AccessTokens: undefined;
   /** The member's skills and the household's shared ones. */
@@ -221,4 +222,9 @@ export type RootStackParamList = {
   CallContext: NavigatorScreenParams<CallContextStackParamList> | undefined;
   NowPlaying: undefined;
   Tasks: undefined;
+  /** Simple setup's screens (jarvis-server docs/SIMPLE-SETUP.md). */
+  Privacy: undefined;
+  YourHome: undefined;
+  UpdatesHealth: undefined;
+  Accounts: undefined;
 };

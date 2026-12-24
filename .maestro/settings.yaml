@@ -162,4 +162,4 @@ env:
 - tapOn:
     id: "settings-close"
 - assertVisible:
-    id: "household-tile-jarvis"
+    id: "household-tile-your-home"

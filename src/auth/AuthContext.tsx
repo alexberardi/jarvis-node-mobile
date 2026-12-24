@@ -25,6 +25,8 @@ export interface AuthUser {
   username?: string;
   /** Optional friendly name (jarvisd). Missing or null on older servers. */
   display_name?: string | null;
+  /** Set up Jarvis on this server (jarvisd's UserOut); missing on older logins and servers. */
+  is_superuser?: boolean;
 }
 
 export type HouseholdRole = 'admin' | 'power_user' | 'member';

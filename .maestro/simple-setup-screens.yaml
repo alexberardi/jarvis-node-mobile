@@ -1,0 +1,112 @@
+appId: com.jarvis.nodemobile
+name: Simple setup screens, Privacy, Your home, Accounts, Updates and health
+# The simple setup screens on the Household tab (jarvis-server docs/SIMPLE-SETUP.md), as the
+# seeded superuser: Privacy (src/screens/Settings/PrivacyScreen.tsx) shows what Jarvis
+# remembers and shares with its Advanced folded; Your home (YourHomeScreen.tsx) shows the
+# house rules and Notifications; Accounts (AccountsScreen.tsx) lists Google and Microsoft;
+# Updates and health (UpdatesHealthScreen.tsx, superusers only) says whether Jarvis works.
+# Read only: nothing is switched or signed in.
+tags:
+  - settings
+  - household
+  - e2e
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+
+# Privacy
+- runFlow:
+    file: subflows/open-household-section.yaml
+    env:
+      ENTRY: "household-tile-privacy"
+      WAIT_ID: "switch-memory.enabled"
+- assertVisible:
+    text: "What Jarvis remembers about your home.*"
+- assertVisible:
+    id: "switch-web_search.enabled"
+- assertNotVisible:
+    id: "switch-web_scraping.allow_external"
+- takeScreenshot: simple-privacy
+- scrollUntilVisible:
+    element:
+      id: "advanced-privacy-toggle"
+    direction: DOWN
+- tapOn:
+    id: "advanced-privacy-toggle"
+- scrollUntilVisible:
+    element:
+      id: "switch-web_scraping.allow_external"
+    direction: DOWN
+- takeScreenshot: simple-privacy-advanced
+- back
+
+# Your home
+- tapOn:
+    id: "household-tile-your-home"
+- extendedWaitUntil:
+    visible:
+      id: "household-name-input"
+    timeout: 15000
+- takeScreenshot: simple-your-home
+- scrollUntilVisible:
+    element:
+      id: "switch-goals.enabled"
+    direction: DOWN
+- takeScreenshot: simple-your-home-rules
+- scrollUntilVisible:
+    element:
+      id: "your-home-notifications"
+    direction: DOWN
+- takeScreenshot: simple-your-home-notifications
+- back
+
+# Accounts
+- scrollUntilVisible:
+    element:
+      id: "household-tile-accounts"
+    direction: DOWN
+- tapOn:
+    id: "household-tile-accounts"
+- extendedWaitUntil:
+    visible:
+      id: "account-google"
+    timeout: 15000
+- assertVisible:
+    id: "account-microsoft"
+- takeScreenshot: simple-accounts
+- back
+
+# Use Jarvis in other apps
+- scrollUntilVisible:
+    element:
+      id: "household-tile-other-apps"
+    direction: DOWN
+- tapOn:
+    id: "household-tile-other-apps"
+- extendedWaitUntil:
+    visible:
+      id: "connectors-add"
+    timeout: 15000
+- takeScreenshot: simple-other-apps
+- back
+
+# Updates and health (the seeded user is the superuser)
+- scrollUntilVisible:
+    element:
+      id: "household-tile-updates"
+    direction: DOWN
+- tapOn:
+    id: "household-tile-updates"
+- extendedWaitUntil:
+    visible:
+      id: "health-title"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible:
+      text: "Checking Jarvis.*"
+    timeout: 20000
+- takeScreenshot: simple-updates-health
