@@ -7,7 +7,7 @@
  * until success/failed or the deadline (an offline node never answers).
  */
 import apiClient from '../../src/api/apiClient';
-import { nodeErrorMessage, removeNode, signOutNode, startFactoryReset, waitForFactoryReset } from '../../src/api/nodeApi';
+import { getNodeConfigValues, nodeErrorMessage, playTestSound, removeNode, signOutNode, startFactoryReset, waitForFactoryReset } from '../../src/api/nodeApi';
 import { getNodeTask } from '../../src/api/nodeUpdateApi';
 
 jest.mock('../../src/config/serviceConfig', () => ({
@@ -150,5 +150,22 @@ describe('signOutNode (desktop agent sign-out)', () => {
     expect(nodeErrorMessage(err, 'x')).toBe(
       'Only the member who added this device, or a household admin, can sign it out',
     );
+  });
+});
+
+describe('playTestSound (simple setup N5)', () => {
+  it('posts to the node\'s test-sound route', async () => {
+    mockPost.mockResolvedValue({ data: { ok: true } });
+    await playTestSound('node 1');
+    expect(mockPost).toHaveBeenCalledWith('http://cc.test/api/v0/nodes/node%201/test-sound', undefined, { timeout: 10000 });
+  });
+});
+
+describe('getNodeConfigValues', () => {
+  it('reads the node\'s settings from cc\'s plain node-config route', async () => {
+    const mockGet = (apiClient as unknown as { get: jest.Mock }).get;
+    mockGet.mockResolvedValue({ data: { fields: [], values: { volume_percent: 40 } } });
+    await expect(getNodeConfigValues('n1')).resolves.toEqual({ volume_percent: 40 });
+    expect(mockGet).toHaveBeenCalledWith('http://cc.test/api/v0/nodes/n1/node-config', { timeout: 15000 });
   });
 });

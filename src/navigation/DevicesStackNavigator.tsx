@@ -14,6 +14,7 @@ import CameraViewScreen from '../screens/Devices/CameraViewScreen';
 import CameraAreasScreen from '../screens/Devices/CameraAreasScreen';
 import RoomDetailScreen from '../screens/Devices/RoomDetailScreen';
 import RoomManagementScreen from '../screens/Devices/RoomManagementScreen';
+import SpeakerScreen from '../screens/Devices/SpeakerScreen';
 import AddComputerScreen from '../screens/Nodes/AddComputerScreen';
 import IntegrationAuthScreen from '../screens/Settings/IntegrationAuthScreen';
 import DeviceDiscoveryScreen from '../screens/SmartHome/DeviceDiscoveryScreen';
@@ -42,6 +43,7 @@ const DevicesStackNavigator = () => {
       <Stack.Screen name="RoomManagement" component={RoomManagementScreen} />
       <Stack.Screen name="RoomDetail" component={RoomDetailScreen} />
       <Stack.Screen name="DeviceDiscovery" component={DeviceDiscoveryScreen} />
+      <Stack.Screen name="Speaker" component={SpeakerScreen} />
     </Stack.Navigator>
   );
 };

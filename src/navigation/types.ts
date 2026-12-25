@@ -92,6 +92,8 @@ export type DevicesStackParamList = {
   DeviceDiscovery: { nodeId: string };
   CameraView: { deviceId: string; householdId: string; deviceName: string };
   CameraAreas: { deviceId: string; householdId: string; deviceName: string };
+  /** A Jarvis speaker's page: volume, test sound, room and name. */
+  Speaker: { nodeId: string };
 };
 
 export type SmartHomeSetupParamList = {
