@@ -31,6 +31,8 @@ export interface FieldSpec {
   item_type?: string;
   fields?: FieldSpec[];
   placeholder?: string;
+  /** Initial value for a new record, when the node sends one. */
+  default?: unknown;
 }
 
 export interface CommandSchema {
