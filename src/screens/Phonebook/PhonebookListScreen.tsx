@@ -1,7 +1,8 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import * as Contacts from 'expo-contacts';
 import React, { useCallback, useState } from 'react';
-import { Alert, FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Linking, StyleSheet, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import type { SharedValue } from 'react-native-reanimated';
 import {
@@ -89,6 +90,30 @@ const PhonebookListScreen = () => {
     },
     [householdId],
   );
+
+  // The contacts permission is asked here, on the tap, never on mount: someone
+  // who never imports is never asked.
+  const handleImport = useCallback(async () => {
+    let granted: boolean;
+    try {
+      ({ granted } = await Contacts.requestPermissionsAsync());
+    } catch {
+      Alert.alert('Error', 'Could not open your contacts');
+      return;
+    }
+    if (!granted) {
+      Alert.alert(
+        'Jarvis can’t see your contacts',
+        'To import from your contacts, turn on Contacts for Jarvis in your phone’s Settings.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => { Linking.openSettings().catch(() => {}); } },
+        ],
+      );
+      return;
+    }
+    navigation.navigate('PhonebookImport');
+  }, [navigation]);
 
   const renderCard = (contact: PhoneContact) => (
     <Card
@@ -210,6 +235,19 @@ const PhonebookListScreen = () => {
             </Text>
           ) : null
         }
+        ListFooterComponent={
+          householdId ? (
+            <Button
+              testID="phonebook-import"
+              mode="outlined"
+              icon="account-multiple-plus"
+              onPress={handleImport}
+              style={styles.importButton}
+            >
+              Import from your contacts
+            </Button>
+          ) : null
+        }
       />
 
       {householdId && (
@@ -247,6 +285,7 @@ const styles = StyleSheet.create({
   sourceChip: { alignSelf: 'flex-start' },
   sourceChipText: { fontSize: 10, lineHeight: 14 },
   purpose: { marginBottom: 12 },
+  importButton: { marginTop: 4, alignSelf: 'center' },
   emptyHint: { opacity: 0.6, textAlign: 'center', marginTop: 8 },
   deleteAction: {
     backgroundColor: '#ef4444',
