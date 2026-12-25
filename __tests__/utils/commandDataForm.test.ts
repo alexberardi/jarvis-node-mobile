@@ -55,3 +55,25 @@ describe('seedDefaults', () => {
     expect(seed).not.toHaveProperty('user_id');
   });
 });
+
+describe('seedDefaults: a new alarm', () => {
+  const ALARM_FIELDS: FieldSpec[] = [
+    { name: 'time', type: 'time' },
+    { name: 'enabled', type: 'bool', label: 'On' },
+    { name: 'briefing', type: 'bool' },
+  ];
+
+  it('is seeded switched on, other switches off', () => {
+    const seed = seedDefaults(ALARM_FIELDS);
+    expect(seed.enabled).toBe(true);
+    expect(seed.briefing).toBe(false);
+  });
+
+  it("honours a default the node sends", () => {
+    const seed = seedDefaults([
+      { name: 'enabled', type: 'bool', default: false },
+      { name: 'label', type: 'string', default: 'Wake up' },
+    ]);
+    expect(seed).toEqual({ enabled: false, label: 'Wake up' });
+  });
+});

@@ -1,0 +1,165 @@
+appId: com.jarvis.nodemobile
+name: House rules, read, add, edit and remove
+# Household › Your home's House rules (src/components/HouseRules.tsx) as the household admin
+# (the seeded superuser): the seeded rules (scripts/seed-dev.py, rich profile) show how Jarvis
+# read each and which are guidance only; the technical side waits under Advanced. A rule Jarvis
+# can't read isn't saved and keeps what was typed. Then a rule is added, given to one person
+# and removed.
+#
+# Saving asks the model. The scripted one answers RULE with a limit when its script has it
+# (`^Rule: Nobody changes the e2e thermostat`, as jarvis-server's e2e/llm/web.json does); with a
+# script that hasn't, the server says it couldn't read the rule and the add/edit/remove part
+# is left out. BAD_RULE is in no script.
+#
+# State: a run that died before the remove leaves RULE; the next run removes it first.
+tags:
+  - settings
+  - household
+  - e2e
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+  RULE: "Nobody changes the e2e thermostat."
+  BAD_RULE: "Unreadable e2e rule."
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- runFlow:
+    file: subflows/open-household-section.yaml
+    env:
+      ENTRY: "household-tile-your-home"
+      WAIT_ID: "household-name-input"
+
+# The seeded rules
+- scrollUntilVisible:
+    element:
+      id: "house-rule-hr_5eed0001"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Never unlock the front door."
+- assertVisible: "Everyone: can't unlock the front door.*"
+- scrollUntilVisible:
+    element: "Guidance only.*"
+    direction: DOWN
+    centerElement: true
+- takeScreenshot: house-rules-list
+- scrollUntilVisible:
+    element:
+      id: "house-rule-add"
+    direction: DOWN
+    centerElement: true
+- runFlow:
+    when:
+      visible: "Remove “${RULE}”"
+    commands:
+      - tapOn: "Remove “${RULE}”"
+      - extendedWaitUntil:
+          visible: "Rule removed"
+          timeout: 15000
+
+# A rule Jarvis can't read isn't saved
+- tapOn:
+    id: "house-rule-add"
+# The form above the middle, so the keyboard leaves the field and its hint in view
+- scrollUntilVisible:
+    element:
+      id: "house-rule-save"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "house-rule-text"
+- inputText: ${BAD_RULE}
+- tapOn: "Jarvis reads it when you save.*" # puts the keyboard away; hideKeyboard scrolls on iOS
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: "house-rule-save"
+    direction: DOWN
+- takeScreenshot: house-rules-add
+- tapOn:
+    id: "house-rule-save"
+- extendedWaitUntil:
+    visible:
+      id: "house-rule-error"
+    timeout: 75000
+- assertVisible:
+    id: "house-rule-text"
+    text: ${BAD_RULE}
+- takeScreenshot: house-rules-unread
+
+# One it can: added for everyone
+- runFlow:
+    file: subflows/clear-field.yaml
+    env:
+      FIELD_ID: "house-rule-text"
+- inputText: ${RULE}
+- tapOn: "Jarvis reads it when you save.*" # puts the keyboard away; hideKeyboard scrolls on iOS
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: "house-rule-save"
+    direction: DOWN
+- tapOn:
+    id: "house-rule-save"
+- extendedWaitUntil:
+    notVisible: "Reading it…"
+    timeout: 75000
+- runFlow:
+    when:
+      visible:
+        id: "house-rule-error"
+    commands:
+      - tapOn:
+          id: "house-rule-cancel"
+- runFlow:
+    when:
+      visible: "Edit “${RULE}”"
+    commands:
+      - assertVisible: "Everyone: can't change the thermostat's temperature or mode."
+      - takeScreenshot: house-rules-added
+      # Given to one person
+      - tapOn: "Edit “${RULE}”"
+      - scrollUntilVisible:
+          element:
+            id: "house-rule-save"
+          direction: DOWN
+          centerElement: true
+      - tapOn: "Kai"
+      - takeScreenshot: house-rules-edit
+      - tapOn:
+          id: "house-rule-save"
+      - extendedWaitUntil:
+          visible: "Rule changed"
+          timeout: 75000
+      - scrollUntilVisible:
+          element: "Remove “${RULE}”"
+          direction: DOWN
+          centerElement: true
+      - assertNotVisible: "Everyone: can't change the thermostat's temperature or mode."
+      - takeScreenshot: house-rules-edited
+      - tapOn: "Remove “${RULE}”"
+      - extendedWaitUntil:
+          visible: "Rule removed"
+          timeout: 15000
+      - extendedWaitUntil:
+          notVisible: ${RULE}
+          timeout: 15000
+
+# The technical side, and the free-text instructions, are under Advanced
+- scrollUntilVisible:
+    element:
+      id: "advanced-home-toggle"
+    direction: DOWN
+    centerElement: true
+- assertNotVisible:
+    id: "house-rules-instructions"
+- tapOn:
+    id: "advanced-home-toggle"
+- scrollUntilVisible:
+    element:
+      id: "house-rules-instructions"
+    direction: DOWN
+    centerElement: true
+- assertVisible: ".*tools: control_device.*"
+- takeScreenshot: house-rules-advanced

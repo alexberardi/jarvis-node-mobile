@@ -42,6 +42,7 @@ reason is in its `properties.skip_reason`).
 | Household/ConnectorsScreen (ConnectorsSection, part of OtherAppsScreen) | flow | connectors.yaml |
 | Household/AccessTokensScreen (AccessTokensSection, part of OtherAppsScreen) | flow | access-tokens.yaml |
 | Settings/PrivacyScreen | flow | simple-setup-screens.yaml, household-edit.yaml, memories.yaml |
+| Settings/YourHomeScreen: the house rules list (components/HouseRules) | flow | household-house-rules.yaml (add, edit, remove), household-member-view.yaml (read only) |
 | Settings/YourHomeScreen: name, place, voice, house rules, Notifications | flow | simple-setup-screens.yaml, household-edit.yaml, household-member-view.yaml, household-watches-errands.yaml |
 | Settings/AccountsScreen: list | flow | simple-setup-screens.yaml |
 | Settings/AccountsScreen: a real Google or Microsoft sign-in | not tested | needs the user's own account (real_account) |

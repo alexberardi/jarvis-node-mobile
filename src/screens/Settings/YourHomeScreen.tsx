@@ -1,9 +1,9 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { Appbar, Button, Card, Chip, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+import { Appbar, Button, Card, Chip, HelperText, Snackbar, Text, TextInput, useTheme } from 'react-native-paper';
 
 import authApi from '../../api/authApi';
 import {
@@ -15,6 +15,7 @@ import {
 import { useAuth } from '../../auth/AuthContext';
 import CameraTurnCard, { turnStateFromSettings } from '../../components/CameraTurnCard';
 import HouseholdSwitches, { householdSettingsKey, useHouseholdSettings } from '../../components/HouseholdSwitches';
+import HouseRules, { HouseRulesAdvanced, houseRulesKey } from '../../components/HouseRules';
 import HouseholdTimezoneCard from '../../components/HouseholdTimezoneCard';
 import KeyboardSafeView from '../../components/KeyboardSafeView';
 import ScreenAdvanced from '../../components/ScreenAdvanced';
@@ -47,6 +48,18 @@ const YourHomeScreen = () => {
   const household = state.households.find((h) => h.id === hh);
   const data = query.data;
   const reload = () => qc.invalidateQueries({ queryKey: householdSettingsKey(hh) });
+  const [toast, setToast] = useState('');
+  // Each message gets a fresh Snackbar: Paper arms its hide timer only when visible turns on, so a toast
+  // that replaces another would otherwise vanish when the first one's 4 s run out.
+  const [toastKey, setToastKey] = useState(0);
+  const showToast = useCallback((t: string) => {
+    setToast(t);
+    setToastKey((k) => k + 1);
+  }, []);
+  const refresh = () => {
+    void query.refetch();
+    void qc.invalidateQueries({ queryKey: houseRulesKey(hh) });
+  };
   const turn = data && 'cameras.turn_url' in data ? turnStateFromSettings(data) : undefined;
 
   return (
@@ -58,7 +71,7 @@ const YourHomeScreen = () => {
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => query.refetch()} />}
+        refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={refresh} />}
         testID="your-home-screen"
       >
         <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
@@ -78,11 +91,13 @@ const YourHomeScreen = () => {
             <VoiceCard hh={hh} saved={data['persona.household_prompt'] ?? ''} canEdit={isAdmin} />
           </>
         )}
-        <HouseholdSwitches id="house-rules" title="House rules" description="What Jarvis may do here on its own." keys={HOUSE_RULES}>
-          {data && 'autonomy.instructions' in data && (
-            <RulesBox hh={hh} saved={data['autonomy.instructions'] ?? ''} canEdit={isAdmin} />
-          )}
-        </HouseholdSwitches>
+        <HouseholdSwitches
+          id="house-rules"
+          title="House rules"
+          description="Plain sentences Jarvis always follows, and what it may do here on its own."
+          keys={HOUSE_RULES}
+          before={!!hh && <HouseRules key={hh} hh={hh} canEdit={isAdmin} onToast={showToast} />}
+        />
         <Card mode="outlined" style={styles.card} testID="your-home-notifications">
           <Card.Content style={styles.gap}>
             <Text variant="titleMedium">Notifications</Text>
@@ -97,6 +112,10 @@ const YourHomeScreen = () => {
           </Card.Content>
         </Card>
         <ScreenAdvanced id="home">
+          <HouseRulesAdvanced hh={hh} />
+          {data && 'autonomy.instructions' in data && (
+            <InstructionsBox hh={hh} saved={data['autonomy.instructions'] ?? ''} canEdit={isAdmin} />
+          )}
           {isAdmin && turn ? (
             <CameraTurnCard householdId={hh} state={turn} loading={false} onChanged={reload} />
           ) : (
@@ -106,6 +125,9 @@ const YourHomeScreen = () => {
           )}
         </ScreenAdvanced>
       </ScrollView>
+      <Snackbar key={toastKey} visible={!!toast} onDismiss={() => setToast('')} duration={4000} testID="your-home-toast">
+        {toast}
+      </Snackbar>
     </KeyboardSafeView>
   );
 };
@@ -255,19 +277,19 @@ const VoiceCard = ({ hh, saved, canEdit }: { hh: string; saved: string; canEdit:
   );
 };
 
-/** The rules Jarvis checks before it acts on its own (autonomy.instructions). */
-const RulesBox = ({ hh, saved, canEdit }: { hh: string; saved: string; canEdit: boolean }) => {
+/** What Jarvis checks, beside the house rules, before it acts on its own (autonomy.instructions). */
+const InstructionsBox = ({ hh, saved, canEdit }: { hh: string; saved: string; canEdit: boolean }) => {
   const theme = useTheme();
   const s = useTextSetting(hh, 'autonomy.instructions', saved);
   return (
     <View style={styles.gap}>
-      <Text variant="bodyLarge">Rules for acting on its own</Text>
+      <Text variant="bodyLarge">Instructions for working on its own</Text>
       <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-        Before an errand step or a "Just do it" trigger runs without asking, Jarvis checks it against these and against
-        what was asked. Anything that goes against them asks first.
+        Before an errand step or a "Just do it" trigger runs without asking, Jarvis checks it against these, the
+        house rules and what was asked. Anything that goes against them asks first.
       </Text>
       <TextInput testID="house-rules-instructions" mode="outlined" multiline value={s.value} onChangeText={s.setDraft}
-        maxLength={INSTRUCTIONS_MAX} disabled={!canEdit} accessibilityLabel="Rules for acting on its own"
+        maxLength={INSTRUCTIONS_MAX} disabled={!canEdit} accessibilityLabel="Instructions for working on its own"
         placeholder="Never spend money without asking. No music after 9 PM." />
       {canEdit && (
         <View style={styles.footer}>
@@ -276,7 +298,7 @@ const RulesBox = ({ hh, saved, canEdit }: { hh: string; saved: string; canEdit: 
           </Text>
           <Button testID="house-rules-save" mode="contained-tonal" compact onPress={() => void s.save()}
             loading={s.saving} disabled={s.saving || !s.dirty}>
-            Save rules
+            Save
           </Button>
         </View>
       )}
