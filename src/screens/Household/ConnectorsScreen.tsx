@@ -1,12 +1,10 @@
-import { useNavigation } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   ActivityIndicator,
-  Appbar,
   Button,
   Card,
   Dialog,
@@ -38,11 +36,11 @@ const detailOf = (err: unknown, fallback: string): string =>
   (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? fallback;
 
 /**
- * ConnectorsScreen is the member's own MCP servers (jarvis-server ALWAYS-ON.md G7): add one by
- * its address, sign in when it asks, switch its tools. jarvisd holds the key or sign-in.
+ * ConnectorsSection is the member's own MCP servers (jarvis-server ALWAYS-ON.md G7), the first
+ * part of Use Jarvis in other apps (OtherAppsScreen): add one by its address, sign in when it
+ * asks, switch its tools. jarvisd holds the key or sign-in.
  */
-const ConnectorsScreen = () => {
-  const navigation = useNavigation();
+const ConnectorsSection = () => {
   const theme = useTheme();
   const qc = useQueryClient();
   const hh = useAuth().state.activeHouseholdId ?? '';
@@ -93,49 +91,48 @@ const ConnectorsScreen = () => {
 
   const items = q.data?.connectors ?? [];
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header>
-        <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="Connectors" />
-        <Appbar.Action icon="plus" accessibilityLabel="Add connector" testID="connectors-add" onPress={() => setAdding(true)} />
-      </Appbar.Header>
-      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} />}>
-        <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
-          Other apps' tools that Jarvis can use for you, from MCP servers you add. Only you can use the ones you add.
-        </Text>
-        {!!q.data?.model_warning && (
-          <Card mode="contained" style={[styles.card, { backgroundColor: theme.colors.tertiaryContainer }]} testID="connectors-warning">
-            <Card.Content style={styles.row}>
-              <Icon source="alert-outline" size={20} color={theme.colors.onTertiaryContainer} />
-              <View style={styles.flex}>
-                <Text variant="titleSmall" style={{ color: theme.colors.onTertiaryContainer }}>Many tools for a small model</Text>
-                <Text variant="bodySmall" style={{ color: theme.colors.onTertiaryContainer }}>{q.data.model_warning}</Text>
-              </View>
-            </Card.Content>
-          </Card>
-        )}
-        {!!error && <HelperText type="error" visible testID="connectors-error">{error}</HelperText>}
-        {q.isLoading && <ActivityIndicator style={styles.loading} />}
-        {q.isError && (
-          <View style={styles.empty}>
-            <Text variant="bodyMedium">{detailOf(q.error, "Couldn't load your connectors.")}</Text>
-            <Button onPress={() => q.refetch()}>Try again</Button>
-          </View>
-        )}
-        {q.isSuccess && items.length === 0 && (
-          <View style={styles.empty} testID="connectors-empty">
-            <Icon source="power-plug-outline" size={32} color={theme.colors.onSurfaceVariant} />
-            <Text variant="titleMedium">No connectors yet</Text>
-            <Text variant="bodyMedium" style={[styles.center, { color: theme.colors.onSurfaceVariant }]}>
-              Add an MCP server by its address, such as one for your notes, tasks or calendar. Jarvis can then use its tools in chat, voice and errands.
-            </Text>
-            <Button mode="contained" icon="plus" onPress={() => setAdding(true)}>Add connector</Button>
-          </View>
-        )}
-        {items.map((c) => (
-          <ConnectorCard key={c.id} hh={hh} connector={c} onSignIn={() => void signIn(c)} onRemove={() => setRemoving(c)} onError={setError} />
-        ))}
-      </ScrollView>
+    <View testID="connectors-section">
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <Text variant="titleMedium">Apps Jarvis uses</Text>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            Tools from apps you add, such as your notes, tasks or calendar. Only you can use the ones you add.
+          </Text>
+        </View>
+        <Button icon="plus" compact accessibilityLabel="Add connector" testID="connectors-add" onPress={() => setAdding(true)}>Add</Button>
+      </View>
+      {!!q.data?.model_warning && (
+        <Card mode="contained" style={[styles.card, { backgroundColor: theme.colors.tertiaryContainer }]} testID="connectors-warning">
+          <Card.Content style={styles.row}>
+            <Icon source="alert-outline" size={20} color={theme.colors.onTertiaryContainer} />
+            <View style={styles.flex}>
+              <Text variant="titleSmall" style={{ color: theme.colors.onTertiaryContainer }}>Many tools for a small model</Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onTertiaryContainer }}>{q.data.model_warning}</Text>
+            </View>
+          </Card.Content>
+        </Card>
+      )}
+      {!!error && <HelperText type="error" visible testID="connectors-error">{error}</HelperText>}
+      {q.isLoading && <ActivityIndicator style={styles.loading} />}
+      {q.isError && (
+        <View style={styles.empty}>
+          <Text variant="bodyMedium">{detailOf(q.error, "Couldn't load your connectors.")}</Text>
+          <Button onPress={() => q.refetch()}>Try again</Button>
+        </View>
+      )}
+      {q.isSuccess && items.length === 0 && (
+        <View style={styles.empty} testID="connectors-empty">
+          <Icon source="power-plug-outline" size={32} color={theme.colors.onSurfaceVariant} />
+          <Text variant="titleMedium">No connectors yet</Text>
+          <Text variant="bodyMedium" style={[styles.center, { color: theme.colors.onSurfaceVariant }]}>
+            Add an app's connector, such as one for your notes, tasks or calendar. Jarvis can then use its tools in chat, voice and errands.
+          </Text>
+          <Button mode="contained" icon="plus" onPress={() => setAdding(true)}>Add connector</Button>
+        </View>
+      )}
+      {items.map((c) => (
+        <ConnectorCard key={c.id} hh={hh} connector={c} onSignIn={() => void signIn(c)} onRemove={() => setRemoving(c)} onError={setError} />
+      ))}
 
       <Portal>
         {adding && <AddDialog hh={hh} onAdded={reload} onClose={() => setAdding(false)} />}
@@ -380,9 +377,7 @@ const ClientDialog = ({ name, callback, onClose, onSignIn }: {
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
-  intro: { marginBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 12 },
   card: { marginBottom: 12, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1, gap: 2 },
@@ -397,4 +392,4 @@ const styles = StyleSheet.create({
   field: { marginTop: 8 },
 });
 
-export default ConnectorsScreen;
+export default ConnectorsSection;

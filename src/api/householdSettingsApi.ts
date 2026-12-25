@@ -41,6 +41,22 @@ export interface HouseholdSettings {
    */
   'errands.autonomous_enabled'?: boolean;
   /**
+   * House rules on jarvisd (Your home): goals Jarvis works on over days, suggested actions,
+   * standing tasks (a repeating errand approved once) and Jarvis's own browser. Household
+   * admin only to write. ABSENT on a server that doesn't know one: the app hides its switch.
+   */
+  'goals.enabled'?: boolean;
+  'proposals.enabled'?: boolean;
+  'errands.standing_tasks'?: boolean;
+  'browser.enabled'?: boolean;
+  /** What auto-review checks Jarvis's own actions against (free text, house rules' Advanced). */
+  'autonomy.instructions'?: string;
+  /**
+   * Let research fall back to an outside page reader (r.jina.ai) when a page can't be fetched
+   * directly, which tells it what pages are read. Default off; Privacy's Advanced.
+   */
+  'web_scraping.allow_external'?: boolean;
+  /**
    * Where the household is, as a free-text locality ("Springfield, IL 62704").
    * Biases business lookups so a phone call reaches the nearby branch —
    * a search for "Tony's Pizzeria" once resolved to Maryland for a New
