@@ -45,6 +45,7 @@ import type {
 } from '../../types/Routine';
 import { ALL_DAYS, INTERVAL_PRESETS, WEEKDAYS, WEEKENDS } from '../../types/Routine';
 import KeyboardSafeView from '../../components/KeyboardSafeView';
+import { Advanced } from '../../components/SayIt';
 import { NodeKindIcon } from '../../components/NodeKindIcon';
 import { useNodeKinds } from '../../hooks/useNodeKinds';
 import { nodeDisplayName, withKnownKind } from '../../utils/nodeKind';
@@ -785,13 +786,6 @@ const RoutineEditScreen = () => {
           <Card.Content>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
               <Text variant="labelLarge" style={[styles.cardTitle, { color: theme.colors.primary, flex: 1, marginBottom: 0 }]}>JARVIS WILL</Text>
-              <SegmentedButtons value={mode} onValueChange={(value) => {
-                modeChosen.current = true;
-                setMode(value as RoutineMode);
-              }} density="small" style={{ width: 190 }} buttons={[
-                { value: 'simple', label: 'Describe', testID: 'routine-mode-simple', disabled: !!modesQuery.data && !supportsSimple },
-                { value: 'advanced', label: 'Steps', testID: 'routine-mode-advanced' },
-              ]} />
             </View>
           {modesQuery.isPending && <Text variant="bodySmall" style={{ marginTop: 8 }}>Checking routine support…</Text>}
           {modesQuery.data && !supportsSimple && <Text variant="bodySmall" style={{ marginTop: 8 }}>Update the server to use Simple routines.</Text>}
@@ -799,7 +793,7 @@ const RoutineEditScreen = () => {
             <Text variant="bodySmall">Could not check Simple routine support. Advanced is still available.</Text>
             <Button compact onPress={() => modesQuery.refetch()}>Retry</Button>
           </View>}
-            {mode === 'simple' ? (
+            {mode === 'simple' && (
               <>
             <TextInput mode="flat" label="What should Jarvis do?" testID="routine-utterance-input"
               value={utterance} onChangeText={setUtterance} multiline numberOfLines={5}
@@ -809,8 +803,25 @@ const RoutineEditScreen = () => {
               Write what you'd normally ask Jarvis. It will interpret this each time.
             </Text>
               </>
-            ) : (
-              <>
+            )}
+            {/* The step editor is the technical way to build one: under Advanced, open when it is in use (as on the web). */}
+            <Advanced testID="routine-advanced" summary="Step editor and raw steps" open={mode === 'advanced'} style={{ marginTop: 8 }}>
+              <View style={styles.bgToggleRow}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyLarge">Fixed steps</Text>
+                  <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                    A list of commands, run in order, then one reply, instead of one instruction.
+                  </Text>
+                </View>
+                <Switch value={mode === 'advanced'} testID="routine-steps-switch" accessibilityLabel="Fixed steps"
+                  disabled={mode === 'advanced' && !!modesQuery.data && !supportsSimple}
+                  onValueChange={(v) => {
+                    modeChosen.current = true;
+                    setMode(v ? 'advanced' : 'simple');
+                  }} />
+              </View>
+            {mode === 'advanced' && (
+              <View>
           {nodes.length > 0 && (
             <View style={styles.catalogRow}>
               <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>Commands from</Text>
@@ -856,8 +867,9 @@ const RoutineEditScreen = () => {
                 <DraggableFlatList data={steps} keyExtractor={(_, i) => `step-${i}`} renderItem={renderStep}
                   onDragEnd={({ data }) => setSteps(data)} scrollEnabled={false} />
                 <Button mode="text" icon="plus" testID="routine-add-step" onPress={addStep} compact style={{ alignSelf: 'flex-start' }}>Add step</Button>
-              </>
+              </View>
             )}
+            </Advanced>
           </Card.Content>
         </Card>
 

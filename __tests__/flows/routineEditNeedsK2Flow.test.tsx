@@ -72,7 +72,8 @@ describe('Routine editor — a catalog node with no encryption key', () => {
     });
 
     const screen = renderScreen();
-    fireEvent.press(screen.getByTestId('routine-mode-advanced'));
+    fireEvent.press(screen.getByTestId('routine-advanced'));
+    fireEvent(screen.getByTestId('routine-steps-switch'), 'valueChange', true);
 
     await waitFor(() => expect(screen.getByTestId('routine-catalog-needs-k2')).toBeTruthy());
     expect(screen.queryByText(/did not respond/i)).toBeNull();
@@ -92,7 +93,8 @@ describe('Routine editor — a catalog node with no encryption key', () => {
     });
 
     const screen = renderScreen();
-    fireEvent.press(screen.getByTestId('routine-mode-advanced'));
+    fireEvent.press(screen.getByTestId('routine-advanced'));
+    fireEvent(screen.getByTestId('routine-steps-switch'), 'valueChange', true);
 
     await waitFor(() => expect(screen.getByText(/did not respond in time/)).toBeTruthy());
     expect(screen.queryByText('Set up encryption key')).toBeNull();

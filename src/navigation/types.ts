@@ -221,4 +221,5 @@ export type RootStackParamList = {
   CallContext: NavigatorScreenParams<CallContextStackParamList> | undefined;
   NowPlaying: undefined;
   Tasks: undefined;
+  Errands: undefined;
 };

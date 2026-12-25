@@ -6,18 +6,19 @@ import { PaperProvider } from 'react-native-paper';
 import RoutineEditScreen from '../../src/screens/Routines/RoutineEditScreen';
 import { lightTheme } from '../../src/theme';
 import { getSmartHomeConfig } from '../../src/api/smartHomeApi';
-import { createRoutine, getRoutineModes } from '../../src/api/routineApi';
+import { createRoutine, getRoutine, getRoutineModes } from '../../src/api/routineApi';
 
 // The controls .maestro/routines.yaml drives by testID: name, trigger phrase, a free-text
 // step command (no catalog without a key), save.
 
 const mockGoBack = jest.fn();
+let mockParams: { routineId?: string } = {};
 jest.mock('@react-navigation/native', () => {
   const actual = jest.requireActual('@react-navigation/native');
   return {
     ...actual,
     useNavigation: () => ({ navigate: jest.fn(), goBack: mockGoBack, setOptions: jest.fn() }),
-    useRoute: () => ({ params: {} }),
+    useRoute: () => ({ params: mockParams }),
   };
 });
 jest.mock('../../src/auth/AuthContext', () => ({
@@ -45,6 +46,12 @@ jest.mock('../../src/hooks/useSettingsSnapshot', () => ({
   }),
 }));
 
+// The step editor is under the Advanced fold: open it (if closed) and turn Fixed steps on or off.
+const useSteps = (screen: ReturnType<typeof render>, on = true) => {
+  if (!screen.queryByTestId('routine-steps-switch')) fireEvent.press(screen.getByTestId('routine-advanced'));
+  fireEvent(screen.getByTestId('routine-steps-switch'), 'valueChange', on);
+};
+
 const renderScreen = () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
@@ -59,6 +66,7 @@ const renderScreen = () => {
 describe('RoutineEditScreen — new routine by testID', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockParams = {};
     (getSmartHomeConfig as jest.Mock).mockResolvedValue({
       nodes: [{ node_id: 'desk-1', room: 'desktop', online: true }],
       primary_node_id: 'desk-1',
@@ -69,7 +77,7 @@ describe('RoutineEditScreen — new routine by testID', () => {
 
   it('creates a routine from the name, trigger, step and save controls', async () => {
     const screen = renderScreen();
-    fireEvent.press(screen.getByTestId('routine-mode-advanced'));
+    useSteps(screen);
 
     fireEvent.changeText(screen.getByTestId('routine-name-input'), 'E2E routine');
     fireEvent.changeText(screen.getByTestId('routine-trigger-input'), 'e2e phrase');
@@ -113,10 +121,10 @@ describe('RoutineEditScreen — new routine by testID', () => {
     fireEvent.changeText(screen.getByTestId('routine-trigger-input'), 'morning shortcut');
     fireEvent.press(screen.getByTestId('routine-trigger-add'));
     fireEvent.changeText(screen.getByTestId('routine-utterance-input'), 'Play the radio');
-    fireEvent.press(screen.getByTestId('routine-mode-advanced'));
+    useSteps(screen);
     fireEvent.press(screen.getByTestId('routine-add-step'));
     fireEvent.changeText(screen.getByTestId('routine-step-command-0'), 'get_weather');
-    fireEvent.press(screen.getByTestId('routine-mode-simple'));
+    useSteps(screen, false);
     expect(screen.getByTestId('routine-utterance-input').props.value).toBe('Play the radio');
     await waitFor(() => expect(screen.getByTestId('routine-save-button')).toBeEnabled());
     fireEvent.press(screen.getByTestId('routine-save-button'));
@@ -132,6 +140,27 @@ describe('RoutineEditScreen — new routine by testID', () => {
     await waitFor(() => expect(screen.getByTestId('routine-add-step')).toBeTruthy());
     expect(screen.queryByTestId('routine-utterance-input')).toBeNull();
     expect(screen.getByText('Update the server to use Simple routines.')).toBeTruthy();
+  });
+
+  it('keeps the step editor under a closed Advanced fold for a new routine', async () => {
+    const screen = renderScreen();
+    expect(screen.getByText('Advanced · Step editor and raw steps')).toBeTruthy();
+    expect(screen.queryByTestId('routine-steps-switch')).toBeNull();
+    expect(screen.queryByTestId('routine-add-step')).toBeNull();
+    fireEvent.press(screen.getByTestId('routine-advanced'));
+    expect(screen.getByText('Fixed steps')).toBeTruthy();
+    expect(screen.queryByTestId('routine-add-step')).toBeNull();
+  });
+
+  it('opens the fold for a routine built with steps', async () => {
+    mockParams = { routineId: 'r-9' };
+    (getRoutine as jest.Mock).mockResolvedValue({
+      id: 'r-9', name: 'Movie night', trigger_phrases: ['movie time'], mode: 'advanced',
+      steps: [{ command: 'get_weather', label: 'Weather', args: {} }], response_instruction: '', response_length: 'short', schedule: null,
+    });
+    const screen = renderScreen();
+    await waitFor(() => expect(screen.getByTestId('routine-add-step')).toBeTruthy());
+    expect(screen.getByTestId('routine-steps-switch').props.value).toBe(true);
   });
 
   it('has no delete button on a new routine', () => {
