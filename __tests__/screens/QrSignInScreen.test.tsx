@@ -174,4 +174,28 @@ describe('QrSignInScreen', () => {
     expect(await findByTestId('qr-signin-problem')).toHaveTextContent(PROBLEMS.failed);
     expect(queryByText(/boom/)).toBeNull();
   });
+
+  it('redeems a link with no server on the server the app already uses', async () => {
+    pointedAt(SERVER);
+    mockLoginWithCode.mockResolvedValue(undefined);
+    renderScreen();
+
+    await act(async () => mockOnScan?.({ data: 'jarvis://signin?code=CODE1234' }));
+
+    await waitFor(() => expect(mockLoginWithCode).toHaveBeenCalledWith('CODE1234'));
+    expect(mockSetManualUrl).not.toHaveBeenCalled();
+    expect(peekPendingSignin()).toBeNull();
+  });
+
+  it('asks for the home Wi-Fi when a link has no server and the app knows none', async () => {
+    setPendingSignin({ server: null, code: 'CODE1234' });
+
+    const { findByTestId } = renderScreen();
+
+    expect(await findByTestId('qr-signin-problem')).toHaveTextContent(
+      'Open Jarvis on your home Wi-Fi and scan again, or enter your server under Advanced.',
+    );
+    expect(mockSetManualUrl).not.toHaveBeenCalled();
+    expect(mockLoginWithCode).not.toHaveBeenCalled();
+  });
 });

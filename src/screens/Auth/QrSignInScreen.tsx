@@ -18,20 +18,22 @@ import {
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'QrSignIn'>;
 
-type Problem = 'expired' | 'unreachable' | 'failed';
+type Problem = 'expired' | 'unreachable' | 'failed' | 'noServer';
 
 export const PROBLEMS: Record<Problem, string> = {
   expired: 'This code has expired. Show a new one on your computer and scan again.',
   unreachable:
     "This phone can't reach your Jarvis. Make sure it's on the same Wi-Fi as your computer, then scan again.",
   failed: "Jarvis couldn't sign you in. Show a new code on your computer and scan again.",
+  noServer: 'Open Jarvis on your home Wi-Fi and scan again, or enter your server under Advanced.',
 };
 
 const NOT_A_CODE = "That isn't a Jarvis sign-in code. Scan the one Jarvis shows on your computer.";
 
 /**
  * QR sign-in (SIMPLE-SETUP N2): scans the code the web app shows, or redeems a link the
- * phone's camera opened (App.tsx). Pointing the app at the link's server remounts the
+ * phone's camera opened (App.tsx). A link with no server signs in on the server the app
+ * already knows. Pointing the app at the link's server remounts the
  * whole app; the link waits in utils/signinLink and the Welcome screen brings it back here.
  */
 const QrSignInScreen = ({ navigation }: Props) => {
@@ -52,13 +54,20 @@ const QrSignInScreen = ({ navigation }: Props) => {
       return;
     }
     const current = manualUrl ?? config.configServiceUrl;
-    if (!sameServer(link.server, current) && !link.pointed) {
+    // A link with no server (behind a tunnel or proxy) signs in on the server the app knows.
+    if (!link.server && !current) {
+      takePendingSignin();
+      setProblem('noServer');
+      setWorking(false);
+      return;
+    }
+    if (link.server && !sameServer(link.server, current) && !link.pointed) {
       markSigninPointed();
       await setManualUrl(link.server);
       return;
     }
     takePendingSignin();
-    if (!sameServer(link.server, current) || fallbackMessage || !config.authBaseUrl) {
+    if ((link.server && !sameServer(link.server, current)) || fallbackMessage || !config.authBaseUrl) {
       setProblem('unreachable');
       setWorking(false);
       return;

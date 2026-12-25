@@ -1,5 +1,7 @@
 /**
  * QR sign-in links (SIMPLE-SETUP N2): `jarvis://signin?server=<config URL>&code=<code>`.
+ * `server` is left out behind a tunnel or proxy whose Host names no port; the phone then
+ * redeems the code on the server it already knows.
  *
  * The web app's Say hi step shows the link as a QR code. The phone gets it two ways, both
  * ending on the QrSignIn screen: the OS camera opens the link (App.tsx's DeepLinkManager), or
@@ -12,8 +14,8 @@
  */
 
 export interface SigninLink {
-  /** The config service URL, without trailing slashes. */
-  server: string;
+  /** The config service URL, without trailing slashes; null when the link left it out. */
+  server: string | null;
   code: string;
 }
 
@@ -30,7 +32,7 @@ const decode = (value: string): string | null => {
   }
 };
 
-/** The sign-in link in `url`, or null if it isn't one (or its server isn't http(s)). */
+/** The sign-in link in `url`, or null if it isn't one (or it names a server that isn't http(s)). */
 export function parseSigninUrl(url: string | null | undefined): SigninLink | null {
   if (!url) return null;
   const match = url.match(/^jarvis:\/\/signin\/?\?(.*)$/i);
@@ -47,6 +49,7 @@ export function parseSigninUrl(url: string | null | undefined): SigninLink | nul
   const server = (params.server ?? '').trim().replace(/\/+$/, '');
   const code = (params.code ?? '').trim();
   if (!code) return null;
+  if (!server) return { server: null, code };
   if (!/^https?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/i.test(server)) return null;
   return { server, code };
 }
@@ -63,7 +66,7 @@ const usedCodes = new Set<string>();
 /** Hold a link for the QrSignIn screen. False if its code was already handed out. */
 export function setPendingSignin(link: SigninLink): boolean {
   if (usedCodes.has(link.code)) return false;
-  if (pending && pending.code === link.code && sameServer(pending.server, link.server)) return true;
+  if (pending && pending.code === link.code && (pending.server === link.server || sameServer(pending.server, link.server))) return true;
   pending = { ...link, pointed: false };
   return true;
 }

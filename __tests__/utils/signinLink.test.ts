@@ -31,6 +31,11 @@ describe('parseSigninUrl', () => {
     });
   });
 
+  it('accepts a link with no server (behind a tunnel or proxy): the phone uses the one it knows', () => {
+    expect(parseSigninUrl('jarvis://signin?code=abc')).toEqual({ server: null, code: 'abc' });
+    expect(parseSigninUrl('jarvis://signin?server=&code=abc')).toEqual({ server: null, code: 'abc' });
+  });
+
   it.each([
     null,
     undefined,
@@ -41,7 +46,6 @@ describe('parseSigninUrl', () => {
     'https://example.com/signin?server=http://h:7700&code=c',
     'jarvis://signin?server=http://h:7700',
     'jarvis://signin?server=http://h:7700&code=',
-    'jarvis://signin?code=abc',
     'jarvis://signin?server=javascript:alert(1)&code=abc',
     'jarvis://signin?server=file:///etc/passwd&code=abc',
     'jarvis://signin?server=h:7700&code=abc',
