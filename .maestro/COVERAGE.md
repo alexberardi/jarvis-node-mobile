@@ -19,7 +19,7 @@ reason is in its `properties.skip_reason`).
 | Auth/ForcePasswordChangeScreen | skip | force-password-change.yaml: needs AUTH_URL from the runner |
 | Settings/SettingsScreen: Settings (profile, Notifications, Read replies out loud, Accounts, Your voice, Home and people, Help; Advanced: Server, Appearance, Home opens to, Call details, Delete account), Households, Smart home | flow | settings.yaml |
 | Household/HouseholdHomeScreen: switcher, tiles, This home rows | flow | settings.yaml, household-edit.yaml, household-members.yaml, signal-automations.yaml, nodes.yaml |
-| Household/HouseholdHomeScreen: greeting and Get more out of Jarvis (count, Connect, Hide for now) | flow | household-checklist.yaml |
+| Household/HouseholdHomeScreen: greeting and Get more out of Jarvis (count, Connect, the voice item, Hide for now) | flow | household-checklist.yaml |
 | Settings/SettingsScreen: Sign in with Face ID (biometric login) | not tested | biometrics stay manual (user, 2026-10-17); biometric-login.yaml is skipped |
 | Settings/SettingsScreen: Log Out (and staying logged out after a relaunch) | flow | auth-logout.yaml |
 | Settings/SettingsScreen: each seeded role's household and role | flow | auth-roles.yaml |
@@ -30,7 +30,7 @@ reason is in its `properties.skip_reason`).
 | Settings/PrivacyScreen: pantry switch | not tested | packages (user, 2026-10-17) |
 | Settings/HouseholdEditScreen: home presence (location) | not tested | needs a location fix; not in this piece |
 | Settings/SignalAutomationsScreen | flow | signal-automations.yaml |
-| Settings/VoiceProfileScreen (no recording) | flow | voice-profile.yaml; recording is the voice lane's |
+| Settings/VoiceProfileScreen: Your voice (Sentence 1 of 3, Recording on, Advanced: samples; no recording) | flow | voice-profile.yaml; recording is the voice lane's |
 | Settings/IntegrationAuthScreen | later | not in piece 6 |
 | Nodes/NodeListScreen | flow | nodes.yaml |
 | Nodes/NodeDetailScreen: status, cards, key banner | flow | nodes.yaml |

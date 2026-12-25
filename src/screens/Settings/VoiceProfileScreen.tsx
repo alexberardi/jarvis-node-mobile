@@ -1,34 +1,26 @@
 /**
- * Voice Profile enrollment, testing, and management screen.
- *
- * Node-mic only — phone-mic enrollment was dropped because its acoustic
- * profile diverges enough from the stationary node's mic that profiles
- * built on phone audio score poorly at runtime. Every flow on this
- * screen orchestrates the target node's mic via MQTT.
+ * Your voice (SIMPLE-SETUP N4, mockup PhoneVoice): teach Jarvis your voice by reading 3
+ * sentences on a speaker or a family computer. The phone only starts the recording; the node's
+ * (or agent's) own mic records, because a profile built on phone audio scores poorly against
+ * the stationary mic at runtime. Every flow here orchestrates the picked node via the server.
  *
  * Flow:
- * 1. Check if profile exists → idle / enrolled
- * 2. Pick a node → orchestrate 3 takes (varied prompts) on that node
- * 3. After all takes: test verification on the same node
- * 4. Enrolled view: add one more sample, re-record all, or delete
+ * 1. Check if a profile exists and list the online speakers and computers ("Recording on")
+ * 2. Start → 3 takes (varied prompts) on the picked node, one sentence at a time
+ * 3. Advanced: samples, test match, add one, re-record all, delete, the recognition note
+ *
+ * A computer records only when it is set to "The whole family" (capabilities.who_uses, N3);
+ * a "just me" computer answers as its signed-in person, and the server answers 409 for it.
  */
 
 import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
-import {
-  ActivityIndicator,
-  Appbar,
-  Button,
-  Card,
-  Divider,
-  Icon,
-  List,
-  Text,
-} from 'react-native-paper';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Appbar, Button, Card, Chip, Icon, Text } from 'react-native-paper';
 
 import { useAuth } from '../../auth/AuthContext';
 import { HelpIcon } from '../../components/HelpIcon';
+import ScreenAdvanced from '../../components/ScreenAdvanced';
 import { helpCopy } from '../../copy/help';
 import { useThemePreference } from '../../theme/ThemeProvider';
 import {
@@ -48,18 +40,12 @@ type Phase =
   | 'loading'
   | 'idle'             // no profile enrolled
   | 'enrolled'         // profile exists
-  | 'select_target'    // pick which node to enroll/test on
   | 'awaiting_node'    // node is recording + uploading; polling for result
-  | 'test_prompt'      // prompt user to verify after enrollment
-  | 'test_result'      // showing match result
   | 'deleting';
 
 // Multi-take wizard state. When non-null, we're mid-wizard — each take is
 // a full round-trip (mobile → CC → MQTT → node TTS + record + upload →
-// mobile poll). After all `totalTakes` complete, we drop into test_prompt.
-// `useExplicitIndices` is unused for node-mic (the whisper backend
-// auto-allocates next index for each enrollment), kept structurally for
-// symmetry with the prior phone-mic flow.
+// mobile poll). Null while recording means a verification is running.
 type MultiTakeContext = {
   totalTakes: number;
   currentTake: number; // 0-indexed
@@ -96,19 +82,31 @@ const POLL_INTERVAL_MS = 1_000;
 const NODE_ENROLLMENT_DURATION_S = 8.0;
 const NODE_VERIFICATION_DURATION_S = 5.0;
 
+/** A speaker always records; a computer only when the whole family uses it (N3). */
+const canRecord = (node: NodeInfo) => !isDesktopAgent(node) || node.capabilities?.who_uses === 'family';
+
+/** The server's own words for a refused start (a 409 says why), else the fallback. */
+const startError = (e: unknown, fallback: string) =>
+  (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? fallback;
+
+const listening = (node: NodeInfo) => {
+  const name = nodeDisplayName(node, 'node');
+  return isDesktopAgent(node) ? `${name} is listening…` : `The ${name} speaker is listening…`;
+};
+
 // --- Component ---
 
 const VoiceProfileScreen = () => {
   const navigation = useNavigation();
   const { state: authState } = useAuth();
   const { paperTheme } = useThemePreference();
+  const colors = paperTheme.colors;
 
   const householdId = authState.activeHouseholdId;
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<string | null>(null);
-  const [confidence, setConfidence] = useState(0);
-  const [matched, setMatched] = useState(false);
+  const [testResult, setTestResult] = useState<{ matched: boolean; confidence: number } | null>(null);
   const [sampleCount, setSampleCount] = useState(0);
   // Household's voice.recognition_enabled (off by default; enrolling does not
   // turn it on). null = unknown (older server that doesn't report it).
@@ -124,26 +122,20 @@ const VoiceProfileScreen = () => {
     multiTakeRef.current = multiTake;
   }, [multiTake]);
 
-  // Node-mediated enrollment state
+  // "Recording on": the online speakers and computers, and the one picked.
   const [nodes, setNodes] = useState<NodeInfo[]>([]);
-  const [loadingNodes, setLoadingNodes] = useState(false);
-  const [activeNode, setActiveNode] = useState<NodeInfo | null>(null);
+  const [picked, setPicked] = useState<NodeInfo | null>(null);
   const [nodeRequestId, setNodeRequestId] = useState<string | null>(null);
 
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollDeadlineRef = useRef<number>(0);
-  // What the node picker should do when a node is tapped:
-  //   'enroll'  → fresh 3-take wizard (clears existing profile)
-  //   'add_one' → single-take wizard appended to existing profile
-  //   'test'    → run node verification against existing profile
-  type TargetPurpose = 'enroll' | 'add_one' | 'test';
-  const targetPurposeRef = useRef<TargetPurpose>('enroll');
 
   // --- Lifecycle ---
 
   useEffect(() => {
     if (householdId) {
       checkStatus();
+      loadNodes();
     }
     return () => {
       clearTimers();
@@ -171,29 +163,22 @@ const VoiceProfileScreen = () => {
       setPhase(status.has_profile ? 'enrolled' : 'idle');
     } catch (e) {
       console.error('[VoiceProfile] status check failed:', e);
-      setError('Could not check voice profile status.');
+      setError('Could not check your voice profile.');
       setPhase('idle');
     }
   }, [householdId]);
 
-  // --- Node target selection ---
-
-  const openTargetPicker = useCallback(async (purpose: TargetPurpose = 'enroll') => {
-    setError(null);
-    targetPurposeRef.current = purpose;
-    setPhase('select_target');
+  const loadNodes = useCallback(async () => {
     if (!householdId) return;
-    setLoadingNodes(true);
     try {
-      const all = await listNodes(householdId);
-      // Only show online nodes — offline ones can't record.
-      setNodes(all.filter((n) => n.online));
+      // Only online ones: an offline speaker can't record.
+      const online = (await listNodes(householdId)).filter((n) => n.online);
+      setNodes(online);
+      setPicked(online.find(canRecord) ?? null);
     } catch (e) {
       console.error('[VoiceProfile] listNodes failed:', e);
-      setError('Could not load nodes.');
+      setError('Could not load your speakers and computers.');
       setNodes([]);
-    } finally {
-      setLoadingNodes(false);
     }
   }, [householdId]);
 
@@ -211,6 +196,11 @@ const VoiceProfileScreen = () => {
     setPhase('awaiting_node');
     const prompt =
       ENROLLMENT_PROMPTS[ctx.currentTake % ENROLLMENT_PROMPTS.length];
+    const stopWizard = () => {
+      multiTakeRef.current = null;
+      setMultiTake(null);
+      setPhase(sampleCount > 0 ? 'enrolled' : 'idle');
+    };
     try {
       const { request_id } = await startNodeEnrollment(
         ctx.node.node_id,
@@ -223,11 +213,8 @@ const VoiceProfileScreen = () => {
       pollRef.current = setInterval(async () => {
         if (Date.now() > pollDeadlineRef.current) {
           clearTimers();
-          setError("Node didn't report back in time. Try again.");
-          // Drop out of the wizard to whichever resting state matches.
-          multiTakeRef.current = null;
-          setMultiTake(null);
-          setPhase(sampleCount > 0 ? 'enrolled' : 'idle');
+          setError(`${nodeDisplayName(ctx.node, 'The speaker')} didn't report back in time. Try again.`);
+          stopWizard();
           return;
         }
         try {
@@ -235,10 +222,8 @@ const VoiceProfileScreen = () => {
           if (result === null) return; // still pending
           clearTimers();
           if (!result.success) {
-            setError(`Enrollment failed: ${result.error || 'unknown error'}`);
-            multiTakeRef.current = null;
-            setMultiTake(null);
-            setPhase(sampleCount > 0 ? 'enrolled' : 'idle');
+            setError(`That recording didn't work: ${result.error || 'unknown error'}`);
+            stopWizard();
             return;
           }
 
@@ -256,10 +241,9 @@ const VoiceProfileScreen = () => {
           if (!live) return; // user cancelled mid-poll
           const nextTake = live.currentTake + 1;
           if (nextTake >= live.totalTakes) {
-            // Wizard complete — drop into the test step.
             multiTakeRef.current = null;
             setMultiTake(null);
-            setPhase('test_prompt');
+            setPhase('enrolled');
           } else {
             const advanced = { ...live, currentTake: nextTake };
             multiTakeRef.current = advanced;
@@ -274,24 +258,22 @@ const VoiceProfileScreen = () => {
       }, POLL_INTERVAL_MS);
     } catch (e) {
       console.error('[VoiceProfile] startNodeEnrollment failed:', e);
-      setError('Could not start enrollment on that node.');
-      multiTakeRef.current = null;
-      setMultiTake(null);
-      setPhase(sampleCount > 0 ? 'enrolled' : 'idle');
+      setError(startError(e, `Could not start recording on ${nodeDisplayName(ctx.node, 'that speaker')}.`));
+      stopWizard();
     }
   }, [householdId, sampleCount]);
 
   /**
    * Begin a multi-take wizard on the given node.
    * - clearExisting=true → wipes any prior profile so the new takes form
-   *   a fresh centroid (used for "Re-Record All").
-   * - totalTakes=1 with clearExisting=false → "Add One More Sample".
+   *   a fresh centroid (used for "Re-record all").
+   * - totalTakes=1 with clearExisting=false → "Add one more sample".
    */
   const startMultiTakeNodeWizard = useCallback(
     async (node: NodeInfo, totalTakes: number, clearExisting: boolean) => {
       if (!householdId) return;
       setError(null);
-      setActiveNode(node);
+      setTestResult(null);
       if (clearExisting) {
         setPhase('deleting');
         try {
@@ -299,16 +281,12 @@ const VoiceProfileScreen = () => {
           setSampleCount(0);
         } catch (e) {
           console.error('[VoiceProfile] clear-before-wizard failed:', e);
-          setError('Could not clear existing profile. Try again.');
-          setPhase('idle');
+          setError('Could not clear your old samples. Try again.');
+          setPhase('enrolled');
           return;
         }
       }
-      const ctx: MultiTakeContext = {
-        totalTakes,
-        currentTake: 0,
-        node,
-      };
+      const ctx: MultiTakeContext = { totalTakes, currentTake: 0, node };
       multiTakeRef.current = ctx;
       setMultiTake(ctx);
       await triggerCurrentNodeTake();
@@ -319,7 +297,7 @@ const VoiceProfileScreen = () => {
   const startNodeVerifyFlow = useCallback(async (node: NodeInfo) => {
     if (!householdId) return;
     setError(null);
-    setActiveNode(node);
+    setTestResult(null);
     setPhase('awaiting_node');
     try {
       const { request_id } = await startNodeVerification(
@@ -333,7 +311,7 @@ const VoiceProfileScreen = () => {
       pollRef.current = setInterval(async () => {
         if (Date.now() > pollDeadlineRef.current) {
           clearTimers();
-          setError("Node didn't report back in time. Try again.");
+          setError(`${nodeDisplayName(node, 'The speaker')} didn't report back in time. Try again.`);
           setPhase('enrolled');
           return;
         }
@@ -342,20 +320,21 @@ const VoiceProfileScreen = () => {
           if (result === null) return;
           clearTimers();
           if (result.success) {
-            setMatched(result.matched ?? false);
-            setConfidence(Math.round((result.confidence ?? 0) * 100));
-            setPhase('test_result');
+            setTestResult({
+              matched: result.matched ?? false,
+              confidence: Math.round((result.confidence ?? 0) * 100),
+            });
           } else {
-            setError(`Verification failed: ${result.error || 'unknown error'}`);
-            setPhase('enrolled');
+            setError(`The test didn't work: ${result.error || 'unknown error'}`);
           }
+          setPhase('enrolled');
         } catch (e) {
           console.error('[VoiceProfile] verify poll failed:', e);
         }
       }, POLL_INTERVAL_MS);
     } catch (e) {
       console.error('[VoiceProfile] startNodeVerification failed:', e);
-      setError('Could not start verification on that node.');
+      setError(startError(e, `Could not start a test on ${nodeDisplayName(node, 'that speaker')}.`));
       setPhase('enrolled');
     }
   }, [householdId]);
@@ -365,22 +344,14 @@ const VoiceProfileScreen = () => {
     multiTakeRef.current = null;
     setMultiTake(null);
     setNodeRequestId(null);
-    setActiveNode(null);
     setError(null);
-    // Verification was launched from "enrolled"; enrollment from "idle".
-    setPhase(
-      targetPurposeRef.current === 'test'
-        ? 'enrolled'
-        : sampleCount > 0
-          ? 'enrolled'
-          : 'idle',
-    );
+    setPhase(sampleCount > 0 ? 'enrolled' : 'idle');
   }, [sampleCount]);
 
   const handleDelete = useCallback(() => {
     Alert.alert(
-      'Delete Voice Profile',
-      'Are you sure? You can always re-enroll later.',
+      'Delete your voice profile?',
+      'Jarvis will stop knowing your voice. You can teach it again later.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -392,6 +363,7 @@ const VoiceProfileScreen = () => {
             try {
               await deleteVoiceProfile(householdId);
               setSampleCount(0);
+              setTestResult(null);
               setPhase('idle');
             } catch (e) {
               console.error('[VoiceProfile] delete failed:', e);
@@ -404,448 +376,254 @@ const VoiceProfileScreen = () => {
     );
   }, [householdId]);
 
-  // --- Render helpers ---
+  // --- Render ---
 
-  // Shown above every phase once the status says recognition is off, so it's
-  // visible before AND after enrolling. Enrollment stays fully usable.
-  const renderRecognitionOffNotice = () => (
-    <Card
-      testID="voice-recognition-off-notice"
-      style={[styles.card, { backgroundColor: paperTheme.colors.secondaryContainer }]}
-    >
-      <Card.Content>
-        <View style={styles.noticeRow}>
-          <Icon source="information-outline" size={24} color={paperTheme.colors.onSecondaryContainer} />
-          <Text
-            variant="titleSmall"
-            style={[styles.noticeTitle, { color: paperTheme.colors.onSecondaryContainer }]}
-          >
-            {helpCopy.voiceProfile.recognitionOffTitle}
-          </Text>
-        </View>
-        <Text variant="bodySmall" style={{ color: paperTheme.colors.onSecondaryContainer }}>
-          {helpCopy.voiceProfile.recognitionOff}
-        </Text>
-      </Card.Content>
-    </Card>
-  );
-
-  const renderLoading = () => (
-    <View style={styles.center}>
-      <ActivityIndicator size="large" />
-      <Text variant="bodyMedium" style={styles.statusText}>
-        Checking voice profile...
-      </Text>
-    </View>
-  );
-
-  const renderIdle = () => (
-    <Card style={styles.card} testID="voice-idle">
-      <Card.Content>
-        <Icon source="account-voice" size={48} color={paperTheme.colors.primary} />
-        <Text variant="titleMedium" style={styles.title}>
-          Set Up Voice Recognition
-        </Text>
-        <Text variant="bodyMedium" style={styles.body}>
-          We'll record {TARGET_TAKES} short voice samples on the node you
-          pick — a command, a question, and a casual statement. The varied
-          prompts help Jarvis recognize you across the natural pitch and
-          tone shifts in your everyday speech.
-        </Text>
-        <Button
-          testID="voice-start-enrollment"
-          mode="contained"
-          icon="microphone"
-          onPress={() => openTargetPicker()}
-          style={styles.button}
-        >
-          Start Enrollment
-        </Button>
-      </Card.Content>
-    </Card>
-  );
-
-  const renderSelectTarget = () => {
-    const purpose = targetPurposeRef.current;
-    const heading =
-      purpose === 'test'
-        ? 'Pick a node to test on'
-        : purpose === 'add_one'
-          ? 'Add a sample on which node?'
-          : 'Pick a node to enroll on';
-    const subhead =
-      purpose === 'test'
-        ? 'The verification will run on the same mic, so use the node you usually speak to.'
-        : purpose === 'add_one'
-          ? 'One short take. Pick the node whose mic you want to enrich this profile with.'
-          : `Enrollment runs on the node's mic so daytime recognition matches your enrollment acoustics. ${TARGET_TAKES} takes total.`;
-    const onPickNode = (node: NodeInfo) => {
-      switch (purpose) {
-        case 'test':
-          return startNodeVerifyFlow(node);
-        case 'add_one':
-          return startMultiTakeNodeWizard(node, 1, false);
-        case 'enroll':
-        default:
-          return startMultiTakeNodeWizard(node, TARGET_TAKES, sampleCount > 0);
-      }
-    };
+  if (phase === 'loading') {
     return (
-      <Card style={styles.card} testID="voice-select-target">
-        <Card.Content>
-          <Icon source="microphone-settings" size={48} color={paperTheme.colors.primary} />
-          <Text variant="titleMedium" style={styles.title}>
-            {heading}
-          </Text>
-          <Text variant="bodyMedium" style={styles.body}>
-            {subhead}
-          </Text>
-
-          {loadingNodes ? (
-            <ActivityIndicator style={styles.button} />
-          ) : nodes.length === 0 ? (
-            <Text variant="bodySmall" style={[styles.body, { opacity: 0.6 }]}>
-              No online nodes available. Make sure a node is online and try again.
-            </Text>
-          ) : (
-            <View>
-              {nodes.map((node) => {
-                // A computer needs no enrollment (Jarvis uses the account
-                // signed in to the agent), and the agent has no enroll_voice /
-                // verify_voice handler, so a pick would wait out the 60 s poll.
-                const desktop = isDesktopAgent(node);
-                return (
-                  <List.Item
-                    key={node.node_id}
-                    title={nodeDisplayName(node, 'Unnamed node')}
-                    description={
-                      desktop
-                        ? 'Not needed: Jarvis uses the account signed in to the agent'
-                        : node.user || node.node_id.substring(0, 8)
-                    }
-                    left={(props) => (
-                      <NodeKindIcon
-                        node={node}
-                        size={24}
-                        color={props.color}
-                        testID={`voice-target-kind-${node.node_id}`}
-                        style={[props.style, { justifyContent: 'center' }]}
-                      />
-                    )}
-                    onPress={desktop ? undefined : () => onPickNode(node)}
-                    disabled={desktop}
-                    style={[styles.nodeRow, desktop && { opacity: 0.5 }]}
-                  />
-                );
-              })}
-            </View>
-          )}
-
-          <Divider style={{ marginVertical: 12 }} />
-
-          <Button
-            testID="voice-select-target-cancel"
-            mode="text"
-            onPress={() =>
-              setPhase(sampleCount > 0 ? 'enrolled' : 'idle')
-            }
-          >
-            Cancel
-          </Button>
-        </Card.Content>
-      </Card>
-    );
-  };
-
-  const renderAwaitingNode = () => {
-    const isVerify = targetPurposeRef.current === 'test' && !multiTake;
-    const prompt = isVerify
-      ? VERIFY_NODE_PROMPT
-      : multiTake
-        ? ENROLLMENT_PROMPTS[multiTake.currentTake % ENROLLMENT_PROMPTS.length]
-        : ENROLLMENT_PROMPTS[0];
-    const titleSuffix = multiTake
-      ? ` — Take ${multiTake.currentTake + 1} of ${multiTake.totalTakes}`
-      : '';
-    return (
-      <Card style={styles.card}>
-        <Card.Content style={styles.center}>
-          <Icon source="microphone" size={64} color={paperTheme.colors.primary} />
-          <Text variant="titleMedium" style={styles.title}>
-            {isVerify ? 'Testing' : 'Recording'} on {activeNode ? nodeDisplayName(activeNode, 'node') : 'node'}
-            {titleSuffix}
-          </Text>
-          <ActivityIndicator size="large" style={{ marginVertical: 12 }} />
-          <Text variant="bodyMedium" style={styles.prompt}>
-            The node will play a cue and then record. Read this prompt
-            aloud when you hear it:{'\n\n'}"{prompt}"
-          </Text>
-          <Text variant="bodySmall" style={[styles.body, { marginTop: 12 }]}>
-            Request ID: {nodeRequestId?.substring(0, 8) || '...'}
-          </Text>
-          <Button
-            mode="outlined"
-            onPress={cancelNodeFlow}
-            style={styles.button}
-            icon="stop"
-          >
-            Cancel
-          </Button>
-        </Card.Content>
-      </Card>
-    );
-  };
-
-  const renderTestPrompt = () => (
-    <Card style={styles.card}>
-      <Card.Content>
-        <Icon source="check-circle" size={48} color={paperTheme.colors.primary} />
-        <Text variant="titleMedium" style={styles.title}>
-          Enrollment Complete
-        </Text>
-        <Text variant="bodyMedium" style={styles.body}>
-          {sampleCount} samples enrolled on {activeNode ? nodeDisplayName(activeNode, 'the node') : 'the node'}.
-          Now let's verify it works — speak to the same node.
-        </Text>
-        <Button
-          mode="contained"
-          icon="microphone"
-          onPress={() =>
-            activeNode ? startNodeVerifyFlow(activeNode) : openTargetPicker('test')
-          }
-          style={styles.button}
-        >
-          Test My Voice{activeNode ? ` on ${nodeDisplayName(activeNode, 'node')}` : ''}
-        </Button>
-        <Button
-          mode="text"
-          onPress={() => setPhase('enrolled')}
-          style={styles.skipButton}
-        >
-          Skip Test
-        </Button>
-      </Card.Content>
-    </Card>
-  );
-
-  const renderTestResult = () => (
-    <Card style={styles.card}>
-      <Card.Content style={styles.center}>
-        <Icon
-          source={matched ? 'check-circle' : 'close-circle'}
-          size={64}
-          color={matched ? paperTheme.colors.primary : paperTheme.colors.error}
-        />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="titleMedium" style={styles.title}>
-            {matched ? `Matched — ${confidence}% confidence` : 'No Match'}
-          </Text>
-          {matched && <HelpIcon text={helpCopy.voiceProfile.confidenceAnchor} size={16} />}
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+        <Appbar.Header>
+          <Appbar.BackAction onPress={() => navigation.goBack()} />
+          <Appbar.Content title="Your voice" />
+        </Appbar.Header>
+        <View style={styles.loading}>
+          <ActivityIndicator size="large" />
         </View>
-        <Text variant="bodyMedium" style={styles.body}>
-          {matched
-            ? 'Your voice profile is working on this node.'
-            : "The test sample didn't match your profile. You can re-record the test, add more enrollment samples, or re-record the full profile from scratch."}
-        </Text>
-        {matched ? (
-          <Button
-            mode="contained"
-            onPress={() => setPhase('enrolled')}
-            style={styles.button}
-          >
-            Done
-          </Button>
-        ) : (
-          <>
-            <Button
-              mode="contained"
-              icon="microphone"
-              onPress={() =>
-                activeNode ? startNodeVerifyFlow(activeNode) : openTargetPicker('test')
-              }
-              style={styles.button}
-            >
-              Try Test Again
-            </Button>
-            <Button
-              mode="outlined"
-              onPress={() => openTargetPicker()}
-              style={styles.button}
-            >
-              Add More Samples
-            </Button>
-          </>
-        )}
-      </Card.Content>
-    </Card>
-  );
+      </View>
+    );
+  }
 
-  const renderEnrolled = () => (
-    <Card style={styles.card}>
-      <Card.Content>
-        <Icon source="account-check" size={48} color={paperTheme.colors.primary} />
-        <Text variant="titleMedium" style={styles.title}>
-          Voice Profile Active
-        </Text>
-        <Text variant="bodyMedium" style={styles.body}>
-          {sampleCount === 1
-            ? '1 sample enrolled. Adding more samples improves accuracy across pitch and tone variation.'
-            : `${sampleCount} samples enrolled. Add more to widen recognition across pitch and tone.`}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Button
-            mode="contained"
-            icon="microphone"
-            onPress={() => openTargetPicker('test')}
-            style={[styles.button, { flex: 1 }]}
-          >
-            Test Match
-          </Button>
-          <HelpIcon text={helpCopy.voiceProfile.testMatch} size={16} />
-        </View>
-        <Button
-          mode="outlined"
-          icon="plus"
-          onPress={() => openTargetPicker('add_one')}
-          style={styles.button}
-        >
-          Add One More Sample
-        </Button>
-        <Button
-          mode="outlined"
-          icon="refresh"
-          onPress={() => openTargetPicker()}
-          style={styles.button}
-        >
-          Re-Record All {TARGET_TAKES} Samples
-        </Button>
-        <Button
-          mode="text"
-          icon="delete"
-          textColor={paperTheme.colors.error}
-          onPress={handleDelete}
-          style={styles.button}
-        >
-          Delete Profile
-        </Button>
-      </Card.Content>
-    </Card>
-  );
-
-  const renderDeleting = () => (
-    <View style={styles.center}>
-      <ActivityIndicator size="large" />
-      <Text variant="bodyMedium" style={styles.statusText}>
-        Deleting voice profile...
-      </Text>
-    </View>
-  );
-
-  // --- Main render ---
-
-  const renderPhase = () => {
-    switch (phase) {
-      case 'loading':
-        return renderLoading();
-      case 'idle':
-        return renderIdle();
-      case 'select_target':
-        return renderSelectTarget();
-      case 'awaiting_node':
-        return renderAwaitingNode();
-      case 'test_prompt':
-        return renderTestPrompt();
-      case 'test_result':
-        return renderTestResult();
-      case 'enrolled':
-        return renderEnrolled();
-      case 'deleting':
-        return renderDeleting();
-    }
-  };
+  const recording = phase === 'awaiting_node';
+  const busy = recording || phase === 'deleting';
+  const verifying = recording && !multiTake;
+  const enrolled = phase === 'enrolled' || (phase === 'deleting' && sampleCount > 0);
+  const sentence = verifying
+    ? VERIFY_NODE_PROMPT
+    : ENROLLMENT_PROMPTS[(multiTake?.currentTake ?? 0) % ENROLLMENT_PROMPTS.length];
+  const stepLine = verifying
+    ? 'Testing your voice'
+    : multiTake
+      ? `Sentence ${multiTake.currentTake + 1} of ${multiTake.totalTakes}`
+      : enrolled
+        ? null
+        : `Sentence 1 of ${TARGET_TAKES}`;
+  const justMe = nodes.filter((n) => !canRecord(n));
+  const muted = { color: colors.onSurfaceVariant };
 
   return (
-    <View style={[styles.container, { backgroundColor: paperTheme.colors.background }]}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="Voice Recognition" />
+        <Appbar.Content title="Your voice" />
       </Appbar.Header>
 
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} testID="voice-screen">
+        {stepLine && (
+          <Text variant="bodyMedium" style={muted} testID="voice-step">
+            {stepLine}
+          </Text>
+        )}
+        <Text variant="headlineMedium" style={styles.heading}>
+          Teach Jarvis your voice
+        </Text>
+        {enrolled && !recording ? (
+          <View testID="voice-enrolled">
+            <Text variant="titleMedium">Jarvis knows your voice</Text>
+            <Text variant="bodyLarge" style={muted}>
+              It can tell you apart from the rest of your home. To test it or start over, open
+              Advanced.
+            </Text>
+          </View>
+        ) : (
+          <Text variant="bodyLarge" style={muted} testID={recording ? undefined : 'voice-idle'}>
+            Stand near the speaker you picked and read this out loud in your normal voice. It
+            records there, so it learns how you sound in that room.
+          </Text>
+        )}
+
+        <View style={styles.group}>
+          <Text variant="labelLarge">Recording on</Text>
+          {nodes.length === 0 ? (
+            <Text variant="bodyMedium" style={muted}>
+              No speaker or computer is online. Turn one on, then come back here.
+            </Text>
+          ) : (
+            <View style={styles.chips}>
+              {nodes.map((node) => (
+                <Chip
+                  key={node.node_id}
+                  testID={`voice-target-${node.node_id}`}
+                  selected={picked?.node_id === node.node_id}
+                  showSelectedOverlay
+                  showSelectedCheck={false}
+                  disabled={busy || !canRecord(node)}
+                  onPress={() => setPicked(node)}
+                  icon={({ size, color }) => (
+                    <NodeKindIcon node={node} size={size} color={color} testID={`voice-target-kind-${node.node_id}`} />
+                  )}
+                >
+                  {nodeDisplayName(node, 'Unnamed')}
+                </Chip>
+              ))}
+            </View>
+          )}
+          {justMe.map((node) => (
+            <Text key={node.node_id} variant="bodySmall" style={muted}>
+              {`${nodeDisplayName(node, 'This computer')} answers as the person signed in to it. To record voices on it, choose The whole family in its settings.`}
+            </Text>
+          ))}
+        </View>
+
+        {(!enrolled || recording) && (
+          <Card mode="contained" style={{ backgroundColor: colors.surfaceVariant }}>
+            <Card.Content>
+              <Text variant="headlineSmall" style={styles.sentence} testID="voice-sentence">
+                {`“${sentence}”`}
+              </Text>
+            </Card.Content>
+          </Card>
+        )}
+
         {error && (
-          <Text
-            variant="bodySmall"
-            style={[styles.error, { color: paperTheme.colors.error }]}
-          >
+          <Text variant="bodyMedium" style={{ color: colors.error }} testID="voice-error">
             {error}
           </Text>
         )}
-        {recognitionEnabled === false && phase !== 'loading' && renderRecognitionOffNotice()}
-        {renderPhase()}
-      </View>
+
+        {recording && picked ? (
+          <>
+            <View
+              style={[styles.listening, { borderColor: colors.primary, backgroundColor: colors.primaryContainer }]}
+              testID="voice-listening"
+            >
+              <Icon source="microphone" size={28} color={colors.primary} />
+              <Text variant="titleSmall" style={{ color: colors.primary, flex: 1 }}>
+                {listening(multiTake?.node ?? picked)}
+              </Text>
+              <ActivityIndicator size="small" />
+            </View>
+            <Button mode="outlined" icon="stop" onPress={cancelNodeFlow} testID="voice-cancel">
+              Stop
+            </Button>
+          </>
+        ) : (
+          !enrolled &&
+          picked && (
+            <Button
+              mode="contained"
+              icon="microphone"
+              disabled={busy}
+              onPress={() => startMultiTakeNodeWizard(picked, TARGET_TAKES, false)}
+              testID="voice-start-enrollment"
+            >
+              Start
+            </Button>
+          )
+        )}
+
+        <ScreenAdvanced id="voice">
+          {recognitionEnabled === false && (
+            <View
+              testID="voice-recognition-off-notice"
+              style={[styles.notice, { backgroundColor: colors.secondaryContainer }]}
+            >
+              <Text variant="titleSmall" style={{ color: colors.onSecondaryContainer }}>
+                {helpCopy.voiceProfile.recognitionOffTitle}
+              </Text>
+              <Text variant="bodySmall" style={{ color: colors.onSecondaryContainer }}>
+                {helpCopy.voiceProfile.recognitionOff}
+              </Text>
+            </View>
+          )}
+          <Text variant="bodyMedium" testID="voice-sample-count">
+            {sampleCount === 1 ? '1 sample recorded' : `${sampleCount} samples recorded`}
+          </Text>
+          {testResult && (
+            <View style={styles.row} testID="voice-test-result">
+              <Text variant="bodyMedium" style={{ color: testResult.matched ? colors.primary : colors.error }}>
+                {testResult.matched
+                  ? `Matched, ${testResult.confidence}% confidence`
+                  : 'No match. Add a sample or re-record all.'}
+              </Text>
+              <HelpIcon text={helpCopy.voiceProfile.confidenceAnchor} size={16} />
+            </View>
+          )}
+          {recording && nodeRequestId && (
+            <Text variant="bodySmall" style={muted}>
+              Request ID: {nodeRequestId.substring(0, 8)}
+            </Text>
+          )}
+          {sampleCount > 0 && (
+            <>
+              <View style={styles.row}>
+                <Button
+                  mode="outlined"
+                  icon="microphone"
+                  disabled={busy || !picked}
+                  onPress={() => picked && startNodeVerifyFlow(picked)}
+                  style={{ flex: 1 }}
+                  testID="voice-test"
+                >
+                  Test match
+                </Button>
+                <HelpIcon text={helpCopy.voiceProfile.testMatch} size={16} />
+              </View>
+              <Button
+                mode="outlined"
+                icon="plus"
+                disabled={busy || !picked}
+                onPress={() => picked && startMultiTakeNodeWizard(picked, 1, false)}
+              >
+                Add one more sample
+              </Button>
+              <Button
+                mode="outlined"
+                icon="refresh"
+                disabled={busy || !picked}
+                onPress={() => picked && startMultiTakeNodeWizard(picked, TARGET_TAKES, true)}
+              >
+                Re-record all {TARGET_TAKES}
+              </Button>
+              <Button mode="text" icon="delete" textColor={colors.error} disabled={busy} onPress={handleDelete}>
+                Delete profile
+              </Button>
+            </>
+          )}
+        </ScreenAdvanced>
+
+        <View style={styles.foot}>
+          <Text variant="bodySmall" style={[muted, styles.center]}>
+            Your voice stays on your home’s Jarvis. On a Jarvis computer you can also do this right on
+            its screen.
+          </Text>
+          <Button mode="text" onPress={() => navigation.goBack()} testID="voice-later">
+            {enrolled ? 'Done' : 'Do this later'}
+          </Button>
+        </View>
+      </ScrollView>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  content: {
-    flex: 1,
-    padding: 16,
-    justifyContent: 'center',
-  },
-  center: {
-    alignItems: 'center',
-  },
-  card: {
-    marginVertical: 8,
-  },
-  title: {
-    marginTop: 12,
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  body: {
-    marginBottom: 16,
-    textAlign: 'center',
-    opacity: 0.7,
-  },
-  prompt: {
-    marginVertical: 16,
-    textAlign: 'center',
-    fontStyle: 'italic',
-    opacity: 0.8,
-    paddingHorizontal: 8,
-  },
-  button: {
-    marginTop: 8,
-  },
-  skipButton: {
-    marginTop: 4,
-  },
-  nodeRow: {
-    paddingHorizontal: 0,
-  },
-  statusText: {
-    marginTop: 12,
-    opacity: 0.7,
-  },
-  error: {
-    textAlign: 'center',
-    marginBottom: 12,
-  },
-  noticeRow: {
+  container: { flex: 1 },
+  loading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: 24, gap: 16 },
+  heading: { fontWeight: '600' },
+  group: { gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sentence: { fontWeight: '600', lineHeight: 32 },
+  listening: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
+    gap: 14,
+    padding: 14,
+    borderWidth: 2,
+    borderRadius: 14,
   },
-  noticeTitle: {
-    flex: 1,
-    fontWeight: '600',
-  },
+  notice: { padding: 12, borderRadius: 12, gap: 4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  foot: { alignItems: 'center', gap: 6, marginTop: 8 },
+  center: { textAlign: 'center' },
 });
 
 export default VoiceProfileScreen;

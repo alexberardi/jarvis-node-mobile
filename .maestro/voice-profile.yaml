@@ -1,8 +1,9 @@
 appId: com.jarvis.nodemobile
-name: Voice profile screen (no recording)
-# Voice Recognition (src/screens/Settings/VoiceProfileScreen.tsx) from Settings → Voice:
-# the screen loads its status, the enrollment start opens the node picker, and Cancel goes
-# back. Nothing is recorded: enrolling records on a node's mic, which the sandbox's
+name: Your voice screen (no recording)
+# Your voice (src/screens/Settings/VoiceProfileScreen.tsx, SIMPLE-SETUP N4, mockup PhoneVoice) from
+# Settings → Your voice: the screen loads its status and the "Recording on" row of online speakers
+# and computers, shows the first of 3 sentences, keeps the samples under Advanced, and Do this
+# later goes back. Nothing is recorded: enrolling records on a node's mic, which the sandbox's
 # seeded nodes have not got (the voice lane covers speaker ID).
 tags:
   - settings
@@ -24,29 +25,37 @@ env:
     id: "settings-voice-profile-row"
 - extendedWaitUntil:
     visible:
-      text: "Voice Recognition"
+      text: "Teach Jarvis your voice"
     timeout: 10000
-# The seeded superuser has no voice profile, so the screen settles on the intro card.
+# The seeded superuser has no voice profile, so the screen settles on the first sentence.
 - extendedWaitUntil:
     visible:
       id: "voice-idle"
     timeout: 15000
-- tapOn:
-    id: "voice-start-enrollment"
-- extendedWaitUntil:
-    visible:
-      id: "voice-select-target"
-    timeout: 10000
 - assertVisible:
-    text: "Pick a node to enroll on"
+    id: "voice-step"
+    text: "Sentence 1 of 3"
+- assertVisible: "Recording on"
+- assertVisible:
+    id: "voice-sentence"
+- takeScreenshot: voice-profile
 - scrollUntilVisible:
     element:
-      id: "voice-select-target-cancel"
+      id: "advanced-voice-toggle"
     direction: DOWN
 - tapOn:
-    id: "voice-select-target-cancel"
-- assertVisible:
-    id: "voice-idle"
-- back
+    id: "advanced-voice-toggle"
+- scrollUntilVisible:
+    element:
+      id: "voice-sample-count"
+    direction: DOWN
+- assertVisible: "0 samples recorded"
+- takeScreenshot: voice-profile-advanced
+- scrollUntilVisible:
+    element:
+      id: "voice-later"
+    direction: DOWN
+- tapOn:
+    id: "voice-later"
 - assertVisible:
     id: "settings-voice-profile-row"

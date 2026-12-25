@@ -29,7 +29,11 @@ const ChecklistCard = ({ items, done, total, onOpen, onHide }: Props) => {
         {items.map((it, i) => (
           <React.Fragment key={it.id}>
             {i > 0 && <Divider />}
-            <View style={styles.row} testID={`checklist-item-${it.id}`}>
+            <View
+              style={[styles.row, it.locked && styles.locked]}
+              testID={`checklist-item-${it.id}`}
+              accessibilityState={{ disabled: it.locked }}
+            >
               <View
                 style={[
                   styles.tick,
@@ -76,6 +80,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   tick: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1 },
+  locked: { opacity: 0.5 },
   foot: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   footText: { flex: 1 },
 });
