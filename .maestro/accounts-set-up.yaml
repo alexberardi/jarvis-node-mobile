@@ -14,9 +14,9 @@ env:
   PASSWORD: "DevPass123!"
   PROVIDER: "microsoft"
 ---
-- runScript: subflows/reset-account-app.js
 - launchApp:
     clearState: true
+- runScript: subflows/reset-account-app.js
 - runFlow: subflows/login.yaml
 - runFlow:
     file: subflows/open-household-section.yaml
