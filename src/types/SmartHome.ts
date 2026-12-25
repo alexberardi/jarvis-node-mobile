@@ -206,6 +206,22 @@ export interface DiscoveredDeviceResult {
   is_controllable: boolean;
   already_registered: boolean;
   existing_device_id: string | null;
+  /** The room its integration names (a Home Assistant area). Missing from older nodes. */
+  area?: string | null;
+  room_name?: string | null;
+}
+
+/** What jarvisd can tell a device on its Wi-Fi apart as (jarvis-server docs/SIMPLE-SETUP.md N12). */
+export type LANKind = 'home_assistant' | 'hue' | 'tv' | 'camera' | 'speaker';
+
+/** One thing heard on the home's Wi-Fi, or typed by hand (service 'by hand'). */
+export interface LANDevice {
+  kind: LANKind;
+  name: string;
+  address: string;
+  /** 0 when it wasn't given. */
+  port: number;
+  service: string;
 }
 
 /** Normalized device state from CC, includes domain-specific UI hints. */

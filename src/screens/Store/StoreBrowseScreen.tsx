@@ -51,12 +51,16 @@ interface NodeToolInfo {
   versions: Record<string, string>;
 }
 
-const StoreBrowseScreen = () => {
+const StoreBrowseScreen = ({ route }: { route?: { params?: StoreStackParamList['StoreBrowse'] } }) => {
   const navigation = useNavigation<Nav>();
   const theme = useTheme();
   const { state: authState } = useAuth();
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(route?.params?.q ?? '');
+  // Another screen can ask for a search ("Find its add-on") while this tab is already open.
+  useEffect(() => {
+    if (route?.params?.q) setQuery(route.params.q);
+  }, [route?.params]);
   const [sort, setSort] = useState<SortOption>('popular');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [categories, setCategories] = useState<PackageCategory[]>([]);

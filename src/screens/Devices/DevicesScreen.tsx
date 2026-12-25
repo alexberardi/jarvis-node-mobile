@@ -10,7 +10,6 @@ import {
   Divider,
   FAB,
   List,
-  Snackbar,
   Text,
   useTheme,
 } from 'react-native-paper';
@@ -23,13 +22,11 @@ import {
   pollDeviceList,
   requestDeviceList,
 } from '../../api/smartHomeApi';
-import { listNodes, NodeInfo } from '../../api/nodeApi';
 import { useAuth } from '../../auth/AuthContext';
 import type { DeviceListItem, ExternalDeviceItem, Room } from '../../types/SmartHome';
 import type { DevicesStackParamList } from '../../navigation/types';
 import { pageTitleStyle } from '../../theme';
 import DeviceRow from '../../components/DeviceRow';
-import { nodeDisplayName } from '../../utils/nodeKind';
 
 type Nav = NativeStackNavigationProp<DevicesStackParamList>;
 
@@ -128,7 +125,6 @@ const DevicesScreen = () => {
   const { state: authState } = useAuth();
   const queryClient = useQueryClient();
   const householdId = authState.activeHouseholdId;
-  const [snackbar, setSnackbar] = useState('');
   const [roomFilter, setRoomFilter] = useState<string>('all');
   const [isFocused, setIsFocused] = useState(false);
 
@@ -248,40 +244,6 @@ const DevicesScreen = () => {
     }
   }
 
-  const startScan = useCallback(async () => {
-    if (!householdId) {
-      setSnackbar('No household selected');
-      return;
-    }
-    try {
-      const nodes: NodeInfo[] = await listNodes(householdId);
-      if (nodes.length === 0) {
-        setSnackbar('No nodes available. Add a node first.');
-        return;
-      }
-      // Scan with the household's designated primary node (the smart-home node)
-      // when it is online, else the first online node. An offline node never
-      // answers the scan request, so the scan would only time out.
-      const primary = nodes.find((n) => n.node_id === primaryNodeId);
-      const targetNode = primary?.online ? primary : nodes.find((n) => n.online);
-      if (!targetNode) {
-        setSnackbar('No node is online to scan for devices');
-        return;
-      }
-      navigation.navigate('DeviceDiscovery', { nodeId: targetNode.node_id });
-      const targetName = nodeDisplayName(targetNode, targetNode.node_id);
-      if (primary && primary !== targetNode) {
-        setSnackbar(
-          `${nodeDisplayName(primary, primary.node_id)} is offline, scanning with ${targetName}`,
-        );
-      } else if (nodes.length > 1) {
-        setSnackbar(`Scanning with node: ${targetName}`);
-      }
-    } catch {
-      setSnackbar('Failed to fetch nodes');
-    }
-  }, [navigation, householdId, primaryNodeId]);
-
   if (!householdId) {
     return (
       <View style={styles.centered}>
@@ -379,7 +341,7 @@ const DevicesScreen = () => {
           <Text variant="bodyLarge" style={{ opacity: 0.6, textAlign: 'center' }}>
             {useExternal
               ? 'No external devices found.\nCheck your device manager and primary node settings.'
-              : `No devices yet.\nTap + to scan for devices.`}
+              : `No devices yet.\nTap + to add some.`}
           </Text>,
           'devices-empty',
         )
@@ -478,17 +440,9 @@ const DevicesScreen = () => {
           testID="devices-add-button"
           style={[styles.fab, { backgroundColor: theme.colors.primary }]}
           color={theme.colors.onPrimary}
-          onPress={startScan}
+          onPress={() => navigation.navigate('AddDevice')}
         />
       )}
-
-      <Snackbar
-        visible={!!snackbar}
-        onDismiss={() => setSnackbar('')}
-        duration={3000}
-      >
-        {snackbar}
-      </Snackbar>
     </View>
   );
 };

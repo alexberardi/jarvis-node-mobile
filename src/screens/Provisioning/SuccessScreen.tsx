@@ -45,8 +45,10 @@ const SuccessScreen = ({ navigation }: Props) => {
     if (parent) {
       parent.dispatch(
         CommonActions.reset({
-          index: 1,
-          routes: [{ name: 'HouseholdHome' }, { name: 'NodeList' }],
+          // Opened from Devices ("Add to your home"), the parent is the Devices stack.
+          ...(parent.getState?.()?.routeNames?.includes('DevicesList')
+            ? { index: 0, routes: [{ name: 'DevicesList' }] }
+            : { index: 1, routes: [{ name: 'HouseholdHome' }, { name: 'NodeList' }] }),
         }),
       );
     } else {
