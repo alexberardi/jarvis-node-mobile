@@ -10,6 +10,7 @@ import {
   confirmAccount,
   getPendingAccount,
   listAccounts,
+  setAccountHome,
   signOutAccount,
   startAccountSignIn,
   type Account,
@@ -32,9 +33,12 @@ const confirmId = (url: string): string | null => {
 type Pending = PendingAccount & { hh: string; confirm: string };
 
 const status = (a: Account): string => {
-  if (a.signed_in) return a.email ? `Signed in as ${a.email}` : 'Signed in';
+  if (a.signed_in) {
+    const who = a.email ? `Signed in as ${a.email}` : 'Signed in';
+    return a.home ? `${who} · the home's account` : who;
+  }
   if (!a.ready) return "Not set up on this server yet";
-  return 'Not signed in';
+  return a.home_set ? "Not signed in · speakers use the home's account for you" : 'Not signed in';
 };
 
 /**
@@ -49,7 +53,9 @@ const AccountsScreen = () => {
   const navigation = useNavigation();
   const theme = useTheme();
   const qc = useQueryClient();
-  const hh = useAuth().state.activeHouseholdId ?? '';
+  const { state } = useAuth();
+  const hh = state.activeHouseholdId ?? '';
+  const isAdmin = state.households.find((h) => h.id === hh)?.role === 'admin';
   const key = ['accounts', hh];
   const q = useQuery({ queryKey: key, queryFn: () => listAccounts(hh), enabled: !!hh });
   const [busy, setBusy] = useState<string | null>(null);
@@ -121,7 +127,21 @@ const AccountsScreen = () => {
     }
   };
 
+  const setHome = async (a: Account) => {
+    setBusy(a.provider);
+    setError('');
+    try {
+      await setAccountHome(hh, a.provider, !a.home);
+    } catch (err) {
+      setError(settingErrorMessage(err, "Couldn't change the home account."));
+    } finally {
+      setBusy(null);
+      await reload();
+    }
+  };
+
   const items = q.data ?? [];
+  const spotify = items.find((a) => a.provider === 'spotify');
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
@@ -159,6 +179,12 @@ const AccountsScreen = () => {
               </Card.Content>
             )}
             <Card.Actions>
+              {/* Signed in only: jarvisd answers 409 "Sign in with Spotify first" otherwise. */}
+              {isAdmin && a.home_account && a.signed_in && (
+                <Button onPress={() => void setHome(a)} disabled={busy !== null} testID={`account-${a.provider}-home`}>
+                  {a.home ? 'Stop using for the home' : 'Use for the home'}
+                </Button>
+              )}
               {a.signed_in && (
                 <Button onPress={() => setSigningOut(a)} disabled={busy !== null} testID={`account-${a.provider}-sign-out`}>
                   Sign out
@@ -173,6 +199,12 @@ const AccountsScreen = () => {
             </Card.Actions>
           </Card>
         ))}
+        {spotify?.ready && !spotify.signed_in && (
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} testID="accounts-spotify-limit">
+            Spotify lets in only the people your home has added to its Spotify app, up to 25. If Spotify turns you away,
+            ask an admin to add you.
+          </Text>
+        )}
         <ScreenAdvanced id="accounts">
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
             A household can use its own sign-in app for any of these instead of Jarvis Automation's. An admin enters
@@ -182,7 +214,16 @@ const AccountsScreen = () => {
           {items.map((a) => (
             <View key={a.provider} style={styles.gap}>
               <Text variant="labelMedium">{a.label}</Text>
-              <Text variant="bodySmall" selectable testID={`account-${a.provider}-callback`}>{a.callback_url}</Text>
+              {a.provider === 'spotify' ? (
+                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} testID="accounts-spotify-advanced">
+                  Spotify needs your home's own app (developer.spotify.com): an admin enters its client ID, no secret, on
+                  Jarvis on your computer. Register this redirect URL in it:{' '}
+                  <Text selectable style={{ color: theme.colors.onSurface }} testID="account-spotify-callback">{a.callback_url}</Text>
+                  . Until Spotify approves the app, add each person's Spotify email under its Users and Access, up to 25.
+                </Text>
+              ) : (
+                <Text variant="bodySmall" selectable testID={`account-${a.provider}-callback`}>{a.callback_url}</Text>
+              )}
               {a.signed_in && a.scopes.length > 0 && (
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
                   Allowed: {a.scopes.join(', ')}
