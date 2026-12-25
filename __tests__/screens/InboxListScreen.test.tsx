@@ -106,6 +106,20 @@ describe('InboxListScreen', () => {
     });
   });
 
+  it('says what the inbox is for and links to what reaches the phone', async () => {
+    const parentNavigate = jest.fn();
+    mockGetParent.mockReturnValue({ goBack: mockGoBack, navigate: parentNavigate });
+    mockListInboxItems.mockResolvedValue(sampleItems);
+
+    const { getByText, getByTestId } = render(<InboxListScreen />, { wrapper });
+
+    await waitFor(() => expect(getByText('Research on AI trends')).toBeTruthy());
+    expect(getByText('Everything Jarvis told you, in one place.')).toBeTruthy();
+    fireEvent.press(getByTestId('inbox-notification-settings'));
+    expect(parentNavigate).toHaveBeenCalledWith('Settings');
+    mockGetParent.mockReturnValue({ goBack: mockGoBack });
+  });
+
   it('should show "No messages yet" when inbox is empty', async () => {
     mockListInboxItems.mockResolvedValue([]);
 

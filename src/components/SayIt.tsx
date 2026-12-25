@@ -1,10 +1,33 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { Button, Card, Text, TextInput, TouchableRipple, useTheme } from 'react-native-paper';
 
 import { openChatWithDraft } from '../navigation/deepLinks';
+
+/** "Or just say it: '…'": where asking Jarvis is easier than the form. */
+export const SayIt = ({
+  example,
+  lead = 'Or just say it:',
+  after,
+  testID = 'say-it',
+  style,
+}: {
+  example: string;
+  lead?: string;
+  after?: string;
+  testID?: string;
+  style?: StyleProp<TextStyle>;
+}) => {
+  const theme = useTheme();
+  return (
+    <Text testID={testID} variant="bodySmall" style={[{ color: theme.colors.onSurfaceVariant }, style]}>
+      {lead} <Text variant="bodySmall" style={{ fontStyle: 'italic', color: theme.colors.onSurfaceVariant }}>“{example}”</Text>
+      {after ?? ''}
+    </Text>
+  );
+};
 
 interface SayItBoxProps {
   /** The field's label, the board's words ("Describe a routine"). */

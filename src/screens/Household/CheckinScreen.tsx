@@ -2,16 +2,17 @@ import { useNavigation } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Appbar, Button, Card, Divider, HelperText, IconButton, Switch, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Appbar, Button, Card, Divider, HelperText, IconButton, List, Switch, Text, useTheme } from 'react-native-paper';
 
 import { getCheckin, putCheckin, type Checkin } from '../../api/checkinApi';
 import { useAuth } from '../../auth/AuthContext';
+import { AdvancedSection } from '../../components/AdvancedSection';
 
 /** The sources a member can switch on, by the item kind their package reports. */
 const SOURCES = [
-  { kind: 'email', label: 'Email', description: 'Unread mail in your inbox. Needs the Email package on one of your nodes.' },
-  { kind: 'event', label: 'Calendar', description: 'Your events today and tomorrow. Needs the Calendar package.' },
-  { kind: 'connector', label: 'Connectors', description: 'What changed in the connector tools you set to “Use in check-in”.' },
+  { kind: 'email', label: 'Email', description: 'Unread mail in your inbox.' },
+  { kind: 'event', label: 'Calendar', description: 'Your events today and tomorrow.' },
+  { kind: 'connector', label: 'Other apps', description: 'What changed in the apps you set to “Use in check-in”.' },
 ];
 
 /** hourLabel is 7 → "7 AM", 0 and 24 → "midnight". */
@@ -104,9 +105,8 @@ const CheckinScreen = () => {
       </Appbar.Header>
       <ScrollView contentContainerStyle={styles.content}>
         <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
-          Every hour in your hours, Jarvis reads what's new, tells you straight away about anything that can't wait, and sends
-          you a morning brief. It drafts replies to your inbox for you to send or ignore, and reminds you of deadlines on your
-          phone. Only you see yours.
+          Jarvis looks over what's new every hour in your hours, tells you about anything that can't wait, and sends you a
+          morning brief. Only you see yours.
         </Text>
         {q.isLoading && <ActivityIndicator style={styles.loading} />}
         {q.isError && (
@@ -146,6 +146,20 @@ const CheckinScreen = () => {
                 {badHours && <HelperText type="error" visible>Pick an end after the start.</HelperText>}
               </Card.Content>
             </Card>
+            <AdvancedSection testID="checkin-advanced" description="What each source needs">
+              <List.Item
+                testID="checkin-needs-email"
+                title="Email"
+                description="Needs the Email package on one of your nodes."
+                descriptionNumberOfLines={3}
+              />
+              <List.Item title="Calendar" description="Needs the Calendar package." descriptionNumberOfLines={3} />
+              <List.Item
+                title="Other apps"
+                description="Connector tools, switched on with “Use in check-in” on each tool."
+                descriptionNumberOfLines={3}
+              />
+            </AdvancedSection>
             {!!error && <HelperText type="error" visible testID="checkin-error">{error}</HelperText>}
             {!!saved && <HelperText type="info" visible testID="checkin-saved">{saved}</HelperText>}
             <Button mode="contained" loading={saving} disabled={!dirty || badHours || saving} onPress={() => void save()} testID="checkin-save">

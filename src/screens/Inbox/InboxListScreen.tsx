@@ -442,7 +442,7 @@ const InboxListScreen = () => {
             <Menu.Item
               testID="open-suppressed-suggestions"
               leadingIcon="bell-off-outline"
-              title="Suppressed suggestions"
+              title="Suggestions you turned off"
               onPress={() => {
                 setMenuOpen(false);
                 navigation.navigate('SuppressedSuggestions');
@@ -451,6 +451,12 @@ const InboxListScreen = () => {
           </Menu>
         )}
       </View>
+
+      {!selectMode && (
+        <Text testID="inbox-purpose" variant="bodyMedium" style={[styles.purpose, { color: theme.colors.onSurfaceVariant }]}>
+          Everything Jarvis told you, in one place.
+        </Text>
+      )}
 
       <FirstRunCard
         visible={firstRun.visible}
@@ -489,6 +495,18 @@ const InboxListScreen = () => {
         refreshing={refreshing}
         onRefresh={onRefresh}
         ListEmptyComponent={emptyComponent}
+        ListFooterComponent={
+          selectMode ? null : (
+            <Button
+              testID="inbox-notification-settings"
+              mode="text"
+              icon="bell-cog-outline"
+              onPress={() => navigation.getParent()?.navigate('Settings')}
+            >
+              Choose what reaches your phone
+            </Button>
+          )
+        }
       />
 
       {selectMode && (
@@ -545,6 +563,7 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   title: { fontWeight: 'bold', flex: 1 },
+  purpose: { paddingHorizontal: 16, marginBottom: 4 },
   titleGroup: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   list: { padding: 16, gap: 12, paddingBottom: 32 },
   emptyList: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },

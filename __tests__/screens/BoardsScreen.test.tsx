@@ -224,6 +224,14 @@ it('a package tile whose sizes are unknown has no size control in Arrange', asyn
   expect(getByTestId('arrange-resize-0')).toBeTruthy();
 });
 
+it('says a board can be changed by asking, except while arranging', async () => {
+  const { findByText, getByTestId, queryByTestId } = renderScreen();
+  await findByText('Lamp');
+  expect(getByTestId('board-say-it')).toHaveTextContent(/Change it by asking:.*Add the laundry status to this board/);
+  fireEvent.press(getByTestId('board-arrange'));
+  expect(queryByTestId('board-say-it')).toBeNull();
+});
+
 it('picks the node a per-node tile reads in Arrange, with the default named', async () => {
   const pkg = { type: 'package', size: 'wide', ref: 'shopping_list.items' };
   (getSmartHomeConfig as jest.Mock).mockResolvedValueOnce({ device_manager: 'jarvis_direct', primary_node_id: 'n1', use_external_devices: false, nodes: [
