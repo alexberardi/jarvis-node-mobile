@@ -510,8 +510,8 @@ const SettingsScreen = () => {
         <Row
           testID="settings-accounts-row"
           title="Accounts"
-          subtitle="Sign-ins and API keys"
-          onPress={() => navigation.navigate('Main', { screen: 'HouseholdTab', params: { screen: 'Credentials' } })}
+          subtitle="Your Google, Microsoft and Spotify sign-ins"
+          onPress={() => navigation.navigate('Accounts')}
         />
         {householdId && (
           <Row
