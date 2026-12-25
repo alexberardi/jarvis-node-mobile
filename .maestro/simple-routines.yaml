@@ -14,11 +14,10 @@ env:
     id: "tab-routines"
 - extendedWaitUntil:
     visible:
-      id: "routine-add-fab"
+      id: "routine-card-.*"
     timeout: 20000
 - evalScript: ${output.routine = 'E2E simple ' + Date.now()}
-- tapOn:
-    id: "routine-add-fab"
+- runFlow: subflows/new-routine.yaml
 - extendedWaitUntil:
     visible:
       id: "routine-utterance-input"
@@ -38,8 +37,7 @@ env:
 - hideKeyboard
 - takeScreenshot: simple-routine-editor
 # Switching preserves both forms; saving activates only the selected mode.
-- tapOn:
-    id: "routine-mode-advanced"
+- runFlow: subflows/routine-steps-on.yaml
 - scrollUntilVisible:
     element:
       id: "routine-add-step"
@@ -52,12 +50,13 @@ env:
 - hideKeyboard
 - tapOn:
     id: "routine-step-done"
+# Fixed steps off again: back to the instruction.
 - scrollUntilVisible:
     element:
-      id: "routine-mode-simple"
+      id: "routine-steps-switch"
     direction: UP
 - tapOn:
-    id: "routine-mode-simple"
+    id: "routine-steps-switch"
 - assertVisible:
     id: "routine-utterance-input"
     text: "Turn on the kitchen lights and play the radio."
@@ -69,7 +68,7 @@ env:
     id: "routine-save-button"
 - extendedWaitUntil:
     visible:
-      id: "routine-add-fab"
+      id: "routine-card-.*"
     timeout: 10000
 - scrollUntilVisible:
     element:
@@ -82,8 +81,7 @@ env:
       id: "routine-utterance-input"
       text: "Turn on the kitchen lights and play the radio."
     timeout: 10000
-- tapOn:
-    id: "routine-mode-advanced"
+- runFlow: subflows/routine-steps-on.yaml
 - scrollUntilVisible:
     element:
       id: "routine-step-row-0"
@@ -102,7 +100,7 @@ env:
     id: "android:id/button1"
 - extendedWaitUntil:
     visible:
-      id: "routine-add-fab"
+      id: "routine-card-.*"
     timeout: 10000
 - assertNotVisible:
     text: ${output.routine}

@@ -2,7 +2,9 @@ appId: com.jarvis.nodemobile
 name: Skills, list, share and try
 # Skills (src/screens/Household/SkillsScreen.tsx) from Household › Skills, as the seeded
 # superuser (scripts/seed-dev.py rich): their own skills, one Carl shares, a draft waiting for
-# Save. Shares "Morning inbox sweep"; Try it on Carl's skill starts a run as the caller.
+# Save. Shares "Morning inbox sweep" (its switches are under the card's Advanced fold); Try it
+# on Carl's skill starts a run as the caller. The page reads "Things you've taught Jarvis" with
+# a box that drafts a new skill in chat (simple setup 7a).
 tags:
   - skills
   - e2e
@@ -19,13 +21,15 @@ env:
       ENTRY: "household-tile-skills"
       WAIT_ID: "skill-sk_5eed000000000004"
 - assertVisible:
-    text: "Your own ways of getting things done.*"
+    text: "Your own way of doing things.*"
+- assertVisible:
+    id: "skills-say-it"
 - assertVisible: "Drafts"
 - assertVisible: "Plant watering"
 - takeScreenshot: skills-list
 - scrollUntilVisible:
     element:
-      text: "Shared by Carl"
+      text: "Shared with the family by Carl"
     direction: DOWN
 - scrollUntilVisible:
     element:
@@ -38,6 +42,12 @@ env:
       id: "skills-note"
     timeout: 20000
 - takeScreenshot: skills-tried
+- scrollUntilVisible:
+    element:
+      id: "skill-sk_5eed000000000002-advanced"
+    direction: DOWN
+- tapOn:
+    id: "skill-sk_5eed000000000002-advanced"
 - scrollUntilVisible:
     element:
       id: "skill-sk_5eed000000000002-share"

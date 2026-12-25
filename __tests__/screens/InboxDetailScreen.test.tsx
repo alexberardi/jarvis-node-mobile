@@ -248,14 +248,17 @@ describe('InboxDetailScreen', () => {
     });
   });
 
-  it('should render the source service', async () => {
+  it('keeps the source service under Advanced until it is pressed', async () => {
     mockGetInboxItem.mockResolvedValue(sampleItem);
 
-    const { getByText } = render(<InboxDetailScreen />, { wrapper });
+    const { getByText, queryByText, getByTestId } = render(<InboxDetailScreen />, { wrapper });
 
     await waitFor(() => {
-      expect(getByText(/command-center/)).toBeTruthy();
+      expect(getByText('Deep Research Results')).toBeTruthy();
     });
+    expect(queryByText(/command-center/)).toBeNull();
+    fireEvent.press(getByTestId('inbox-advanced'));
+    expect(getByText(/command-center/)).toBeTruthy();
   });
 
   it('should render the body content', async () => {

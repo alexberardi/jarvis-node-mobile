@@ -14,9 +14,9 @@ reason is in its `properties.skip_reason`).
 | Auth/LoginScreen | flow | every flow (subflows/login-as.yaml); bad login: register.yaml |
 | Auth/RegisterScreen | flow | register.yaml (form checks, invite), household-members.yaml |
 | Auth/ForcePasswordChangeScreen | skip | force-password-change.yaml: needs AUTH_URL from the runner |
-| Settings/SettingsScreen: You (Account, Voice, Appearance, Chat, Privacy, Connection, Config Service URL), Households, Smart home | flow | settings.yaml |
+| Settings/SettingsScreen: Settings (profile, Notifications, Read replies out loud, Accounts, Your voice, Home and people, Help; Advanced: Server, Appearance, Home opens to, Call details, Delete account), Households, Smart home | flow | settings.yaml |
 | Household/HouseholdHomeScreen: switcher, tiles, This home rows | flow | settings.yaml, household-edit.yaml, household-members.yaml, signal-automations.yaml, nodes.yaml |
-| Settings/SettingsScreen: Security (biometric login) | not tested | biometrics stay manual (user, 2026-10-17); biometric-login.yaml is skipped |
+| Settings/SettingsScreen: Sign in with Face ID (biometric login) | not tested | biometrics stay manual (user, 2026-10-17); biometric-login.yaml is skipped |
 | Settings/SettingsScreen: Log Out (and staying logged out after a relaunch) | flow | auth-logout.yaml |
 | Settings/SettingsScreen: each seeded role's household and role | flow | auth-roles.yaml |
 | Settings/SettingsScreen: Delete Account | flow | subflows/delete-account.yaml (throwaway accounts only) |
@@ -71,7 +71,8 @@ reason is in its `properties.skip_reason`).
 | Inbox/AdapterProposalScreen, AdapterProposalDetailScreen | not tested | no seeded item: the screen loads /api/v0/adapters/proposals, which jarvisd does not serve (the LoRA pipeline is cut; jarvis-server #457) |
 | Inbox/WebViewPickerScreen | later | opened from an interactive_list row action with a start_url; the seed has none (no item filed yet) |
 | Schedules/ScheduleListScreen | flow | schedules.yaml |
-| Tasks/TasksScreen | flow | tasks.yaml |
+| Tasks/TasksScreen (Jobs Jarvis does on its own) | flow | tasks.yaml |
+| Errands/ErrandsScreen: empty state, the box drafts in chat (rows: ErrandsScreen.test.tsx) | flow | errands.yaml |
 | Home/HomeScreen: thread history, Tasks' Edit draft | flow | tasks.yaml |
 | Provisioning/*, ImportKey/ImportKeyScreen | skip | provisioning-devmode-happy-path.yaml, k2-crypto-roundtrip.yaml: need a dev-client build and the fake node (piece 7) |
 | SmartHome/*, CommandData/* | later | not in piece 6 |

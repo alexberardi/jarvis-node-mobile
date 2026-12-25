@@ -8,10 +8,11 @@ import RoutineListScreen from '../../src/screens/Routines/RoutineListScreen';
 import { lightTheme } from '../../src/theme';
 import { listRoutines, deleteRoutine, runRoutineNow } from '../../src/api/routineApi';
 import { getSmartHomeConfig } from '../../src/api/smartHomeApi';
+import { consumeChatDraft } from '../../src/navigation/deepLinks';
 
 // L1 FLOW INTEGRATION — the Routines list (was zero coverage): React-Query load +
 // card rendering (schedule/trigger/steps), run-on-node (single-node direct run →
-// result Alert), swipe→Alert→deleteRoutine→refetch, FAB→create, and error+Retry.
+// result Alert), swipe→Alert→deleteRoutine→refetch, Advanced→New routine, the say-it box, and error+Retry.
 // Real screen + real query state; mocks only the api/auth/navigation leaves.
 
 const mockNavigate = jest.fn();
@@ -214,11 +215,24 @@ describe('Routines list — flow integration (load, run, delete, create)', () =>
     alertSpy.mockRestore();
   });
 
-  it('FAB navigates to create a new routine', async () => {
-    const { findByText, getByTestId } = renderScreen();
+  it('New routine (the step editor) is under the Advanced fold', async () => {
+    const { findByText, getByTestId, queryByTestId, getByText } = renderScreen();
     await findByText('Movie night');
-    fireEvent.press(getByTestId('routine-add-fab'));
+    expect(getByText('Several things at once, from one phrase or at a set time.')).toBeTruthy();
+    expect(queryByTestId('routine-new')).toBeNull();
+    fireEvent.press(getByTestId('routines-advanced'));
+    fireEvent.press(getByTestId('routine-new'));
     expect(mockNavigate).toHaveBeenCalledWith('RoutineEdit', {});
+  });
+
+  it('the box drafts a new routine in chat', async () => {
+    const { findByText, getByTestId, getByText } = renderScreen();
+    await findByText('Movie night');
+    expect(getByText('Or just say it: “When I say good night, turn off the lights and lock the doors”')).toBeTruthy();
+    fireEvent.changeText(getByTestId('routines-say-it-input'), 'movie lights at 8');
+    fireEvent.press(getByTestId('routines-say-it-go'));
+    expect(consumeChatDraft()).toBe('Make a routine: movie lights at 8');
+    expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'HomeTab', params: { screen: 'HomeRoot' } });
   });
 
   it('shows an error + Retry that refetches on failure', async () => {
@@ -274,7 +288,7 @@ describe('Routines tab segments', () => {
     await screen.findByText('Movie night');
     fireEvent.press(screen.getByTestId('open-schedules'));
     expect(await screen.findByText('scheduled errands')).toBeTruthy();
-    expect(screen.queryByTestId('routine-add-fab')).toBeNull();
+    expect(screen.queryByTestId('routines-say-it')).toBeNull();
     fireEvent.press(screen.getByTestId('routines-tab-triggers'));
     expect(await screen.findByText('triggers for hh-1')).toBeTruthy();
     fireEvent.press(screen.getByTestId('routines-tab-routines'));

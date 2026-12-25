@@ -1,0 +1,23 @@
+appId: com.jarvis.nodemobile
+name: routine-steps-on
+# In the routine editor: the step editor is under the Advanced fold
+# (src/screens/Routines/RoutineEditScreen.tsx). Opens the fold when it is closed and turns
+# Fixed steps on. Only for a routine in Describe mode (the switch is off).
+---
+- scrollUntilVisible:
+    element:
+      id: "routine-advanced"
+    direction: DOWN
+- runFlow:
+    when:
+      notVisible:
+        id: "routine-steps-switch"
+    commands:
+      - tapOn:
+          id: "routine-advanced"
+- scrollUntilVisible:
+    element:
+      id: "routine-steps-switch"
+    direction: DOWN
+- tapOn:
+    id: "routine-steps-switch"

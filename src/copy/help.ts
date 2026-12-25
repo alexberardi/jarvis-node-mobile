@@ -6,7 +6,7 @@ export const helpCopy = {
   home: {
     firstRunTitle: 'Chat with Jarvis',
     firstRun:
-      "Chat with Jarvis when speaking out loud isn't an option — away from a node, in a meeting, or just keeping quiet. Same brain, just typed.",
+      "Chat with Jarvis when speaking out loud isn't an option — away from a speaker, in a meeting, or just keeping quiet. Same brain, just typed.",
   },
 
   // Recurring terms — use these as the canonical phrasing when explaining elsewhere.
@@ -149,7 +149,7 @@ export const helpCopy = {
   inbox: {
     firstRunTitle: 'Your Jarvis inbox',
     firstRun:
-      'Background tasks and Jarvis itself drop things here — alerts you missed, things to confirm, reminders, and proposed model updates. Tap any to act.',
+      'Jarvis puts things here for you: alerts you missed, things to confirm, reminders and what it finished on its own. Tap any to act.',
     adapterProposal: "A proposed fine-tune of Jarvis's language model based on your usage. Apply to make Jarvis sharper.",
     adapterStats: 'How many of your past commands were used to train this update, and how it scored against them.',
     applyAdapter:

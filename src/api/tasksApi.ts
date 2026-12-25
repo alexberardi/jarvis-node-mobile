@@ -6,6 +6,9 @@ import { getCommandCenterUrl } from '../config/serviceConfig';
 import apiClient from './apiClient';
 
 export type TaskKind = 'errand' | 'plan' | 'schedule' | 'watch' | 'goal';
+
+/** The kinds the Errands screen lists; Jobs (TasksScreen) lists the rest. */
+export const ERRAND_KINDS: TaskKind[] = ['errand', 'plan'];
 export type TaskStatus = 'active' | 'waiting' | 'scheduled' | 'paused' | 'done';
 export type TaskScope = 'mine' | 'household';
 
@@ -29,6 +32,12 @@ export interface Task {
   timeline?: TimelineEntry[];
   /** A scheduled errand approved once that runs on its own (a standing task). */
   standing?: boolean;
+  /** An errand open in Jarvis's own browser: it has a live view. */
+  live?: boolean;
+  /** The household admins watching its live view now (the member sees who). */
+  watched_by?: string[];
+  /** What the errand waits on its member to do in its live view ("example.com wants you to sign in"). */
+  hand_off?: string;
 }
 
 /** One line of a goal's log: what Jarvis noted, asked, told, started or heard, and what the member said. */
