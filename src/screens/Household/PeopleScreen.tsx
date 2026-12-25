@@ -64,7 +64,7 @@ const ROLE_PERMISSIONS: [string, string][] = [
 ];
 
 // shortcut: the server has no endpoint listing guest scope tags; this copies the user-facing ones from
-// jarvis-server internal/modules/cc/policy/scope.go. Fetch them once the server lists them.
+// jarvis-server internal/modules/cc/policy/scope.go (the web PeoplePage's list). Fetch them once the server lists them.
 export const GUEST_SCOPES: { tag: string; label: string }[] = [
   { tag: 'lights', label: 'Lights' },
   { tag: 'music', label: 'Music' },
@@ -72,7 +72,11 @@ export const GUEST_SCOPES: { tag: string; label: string }[] = [
   { tag: 'locks', label: 'Locks' },
   { tag: 'covers', label: 'Blinds and shades' },
   { tag: 'timers', label: 'Timers' },
+  { tag: 'weather', label: 'Weather' },
+  { tag: 'time', label: 'Time' },
+  { tag: 'fun', label: 'Fun' },
   { tag: 'calculator', label: 'Calculator' },
+  { tag: 'sports', label: 'Sports' },
 ];
 
 /** Roles an invite can give: never Guest, which needs an end date (the server refuses it). */
