@@ -35,6 +35,7 @@ reason is in its `properties.skip_reason`).
 | Nodes/NodeDetailScreen: rename | not tested | the app has no node rename |
 | Nodes/HardwareTab | flow | nodes.yaml (when the node is not a docker install) |
 | Nodes/NodeSettingsScreen | flow | nodes.yaml (the "key required" state; loaded settings need a live node) |
+| Nodes/NodeFixScreen (Help me fix it: the light check; the report is the Jest flow nodeFixFlow) | flow | node-fix.yaml |
 | Nodes/AddComputerScreen, FastPathInspectScreen | later | not in piece 6 |
 | Memories/MemoriesListScreen, MemoriesEditScreen | flow | memories.yaml |
 | Household/ConnectorsScreen | flow | connectors.yaml |

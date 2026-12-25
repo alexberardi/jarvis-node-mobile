@@ -60,6 +60,7 @@ const fetchServiceUrls = async (
     let commandCenterUrl = '';
     let notificationsUrl = '';
     let pantryUrl = '';
+    let adminUrl = '';
 
     for (const svc of data.services) {
       // Replace localhost/127.0.0.1 in service URLs with the config host IP
@@ -74,6 +75,8 @@ const fetchServiceUrls = async (
         notificationsUrl = svcUrl;
       } else if (svc.name === 'jarvis-pantry') {
         pantryUrl = svcUrl;
+      } else if (svc.name === 'jarvis-admin') {
+        adminUrl = svcUrl;
       }
     }
 
@@ -85,6 +88,7 @@ const fetchServiceUrls = async (
       configServiceUrl: configBaseUrl,
       notificationsUrl,
       pantryUrl,
+      ...(adminUrl ? { adminUrl } : {}),
       // Same localhost rewrite as the services: a store on the server's own box.
       ...(data.pantries !== undefined
         ? {

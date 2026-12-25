@@ -219,6 +219,17 @@ export const OverviewTab = ({
         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2 }}>
           Last seen {formatLastSeen(node.last_seen, node.online)}
         </Text>
+        {!node.online && !desktop && (
+          <Button
+            testID="node-fix-open"
+            mode="contained-tonal"
+            icon="wrench-outline"
+            style={styles.fixButton}
+            onPress={() => navigation.navigate('NodeFix', { nodeId: node.node_id })}
+          >
+            Help me fix it
+          </Button>
+        )}
         {node.room ? (
           <Text testID="node-room" variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 2 }}>
             Room: {node.room}
@@ -871,6 +882,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  fixButton: { alignSelf: 'flex-start', marginTop: 10 },
   statusDot: {
     width: 12,
     height: 12,
