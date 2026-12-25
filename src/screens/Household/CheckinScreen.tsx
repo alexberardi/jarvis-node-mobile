@@ -4,9 +4,10 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Button, Card, Divider, HelperText, IconButton, List, Switch, Text, useTheme } from 'react-native-paper';
 
-import { getCheckin, putCheckin, type Checkin } from '../../api/checkinApi';
+import { getCheckin, getCheckinDigest, putCheckin, type Checkin, type CheckinDigestItem } from '../../api/checkinApi';
 import { useAuth } from '../../auth/AuthContext';
 import { AdvancedSection } from '../../components/AdvancedSection';
+import ScreenAdvanced from '../../components/ScreenAdvanced';
 
 /** The sources a member can switch on, by the item kind their package reports. */
 const SOURCES = [
@@ -22,6 +23,26 @@ export const hourLabel = (h: number): string => {
   return h < 12 ? `${h} AM` : `${h - 12} PM`;
 };
 
+/** greeting is "Good morning, Jordan" from the hour and the first word of the name. */
+export const greeting = (now: Date, name?: string | null): string => {
+  const h = now.getHours();
+  const part = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? `Good ${part}, ${first}` : `Good ${part}`;
+};
+
+/** The line under an item's title: who it's from, why it matters, a draft, a reminder. */
+const itemDetail = (it: CheckinDigestItem): string =>
+  [
+    it.sender && `From ${it.sender}`,
+    it.why,
+    it.drafted && 'Jarvis drafted a reply',
+    it.remind_at &&
+      `Reminder ${new Date(it.remind_at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 const detailOf = (err: unknown, fallback: string): string =>
   (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? fallback;
 
@@ -34,9 +55,14 @@ const CheckinScreen = () => {
   const navigation = useNavigation();
   const theme = useTheme();
   const qc = useQueryClient();
-  const hh = useAuth().state.activeHouseholdId ?? '';
+  const { state } = useAuth();
+  const hh = state.activeHouseholdId ?? '';
   const key = ['checkin', hh];
   const q = useQuery({ queryKey: key, queryFn: () => getCheckin(hh), enabled: !!hh });
+  const digest = useQuery({ queryKey: ['checkin-digest', hh], queryFn: () => getCheckinDigest(hh), enabled: !!hh });
+  // null: a server without the digest yet, shown like an empty one.
+  const d = digest.data ?? { needs_you: [], good_to_know: [], filed: 0 };
+  const nothing = !d.needs_you.length && !d.good_to_know.length && !d.filed;
   const [edited, setEdited] = useState<Checkin | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -97,6 +123,30 @@ const CheckinScreen = () => {
     </View>
   );
 
+  const group = (title: string, testID: string, items: CheckinDigestItem[], filed = 0) =>
+    (items.length > 0 || filed > 0) && (
+      <Card mode="outlined" style={styles.card} testID={testID}>
+        <Card.Title title={title} />
+        {items.map((it, i) => (
+          <View key={it.id}>
+            {i > 0 && <Divider />}
+            <List.Item
+              title={it.title}
+              titleNumberOfLines={2}
+              description={itemDetail(it) || undefined}
+              descriptionNumberOfLines={3}
+            />
+          </View>
+        ))}
+        {filed > 0 && (
+          <>
+            {items.length > 0 && <Divider />}
+            <List.Item testID="checkin-filed" title={`${filed} ${filed === 1 ? 'item' : 'items'} filed, nothing urgent`} />
+          </>
+        )}
+      </Card>
+    );
+
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
@@ -104,69 +154,93 @@ const CheckinScreen = () => {
         <Appbar.Content title="Check-in" />
       </Appbar.Header>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
-          Jarvis looks over what's new every hour in your hours, tells you about anything that can't wait, and sends you a
-          morning brief. Only you see yours.
+        <Text variant="headlineSmall" testID="checkin-greeting">
+          {greeting(new Date(), state.user?.display_name || state.user?.username)}
         </Text>
-        {q.isLoading && <ActivityIndicator style={styles.loading} />}
-        {q.isError && (
-          <View style={styles.empty}>
-            <Text variant="bodyMedium">{detailOf(q.error, "Couldn't load your check-in.")}</Text>
-            <Button onPress={() => q.refetch()}>Try again</Button>
+        <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
+          Here's what Jarvis sorted in the last day.
+        </Text>
+        {digest.isLoading && <ActivityIndicator style={styles.loading} />}
+        {digest.isError && (
+          <View style={styles.empty} testID="checkin-digest-error">
+            <Text variant="bodyMedium">{detailOf(digest.error, "Couldn't load your check-in.")}</Text>
+            <Button onPress={() => digest.refetch()}>Try again</Button>
           </View>
         )}
-        {draft && (
-          <>
-            <Card mode="outlined" style={styles.card}>
-              <Card.Title title="What Jarvis reads" />
-              {SOURCES.map((s, i) => (
-                <View key={s.kind}>
-                  {i > 0 && <Divider />}
-                  <View style={[styles.row, styles.source]}>
-                    <View style={styles.flex}>
-                      <Text variant="bodyLarge">{s.label}</Text>
-                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{s.description}</Text>
-                    </View>
-                    <Switch
-                      value={draft.sources.includes(s.kind)}
-                      disabled={saving}
-                      accessibilityLabel={s.label}
-                      testID={`checkin-source-${s.kind}`}
-                      onValueChange={(v) => toggle(s.kind, v)}
-                    />
-                  </View>
-                </View>
-              ))}
-            </Card>
-            <Card mode="outlined" style={styles.card}>
-              <Card.Title title="Your hours" />
-              <Card.Content>
-                {stepper('From', 'start_hour', 0, 23)}
-                {stepper('Until', 'end_hour', 1, 24)}
-                {badHours && <HelperText type="error" visible>Pick an end after the start.</HelperText>}
-              </Card.Content>
-            </Card>
-            <AdvancedSection testID="checkin-advanced" description="What each source needs">
-              <List.Item
-                testID="checkin-needs-email"
-                title="Email"
-                description="Needs the Email package on one of your nodes."
-                descriptionNumberOfLines={3}
-              />
-              <List.Item title="Calendar" description="Needs the Calendar package." descriptionNumberOfLines={3} />
-              <List.Item
-                title="Other apps"
-                description="Connector tools, switched on with “Use in check-in” on each tool."
-                descriptionNumberOfLines={3}
-              />
-            </AdvancedSection>
-            {!!error && <HelperText type="error" visible testID="checkin-error">{error}</HelperText>}
-            {!!saved && <HelperText type="info" visible testID="checkin-saved">{saved}</HelperText>}
-            <Button mode="contained" loading={saving} disabled={!dirty || badHours || saving} onPress={() => void save()} testID="checkin-save">
-              Save
-            </Button>
-          </>
+        {digest.isSuccess && nothing && (
+          <Text variant="bodyMedium" style={styles.nothing} testID="checkin-digest-empty">
+            {q.data && !q.data.sources.length
+              ? 'Check-in is off. Turn on what Jarvis reads under Advanced.'
+              : 'Nothing new yet. Jarvis looks every hour in your hours.'}
+          </Text>
         )}
+        {digest.isSuccess && group('Needs you', 'checkin-needs', d.needs_you)}
+        {digest.isSuccess && group('Good to know', 'checkin-good', d.good_to_know, d.filed)}
+        <ScreenAdvanced id="checkin">
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+            Jarvis looks over what's new every hour in your hours, tells you about anything that can't wait, and sends you a
+            morning brief. Only you see yours.
+          </Text>
+          {q.isLoading && <ActivityIndicator style={styles.loading} />}
+          {q.isError && (
+            <View style={styles.empty}>
+              <Text variant="bodyMedium">{detailOf(q.error, "Couldn't load your check-in.")}</Text>
+              <Button onPress={() => q.refetch()}>Try again</Button>
+            </View>
+          )}
+          {draft && (
+            <>
+              <Card mode="outlined" style={styles.card}>
+                <Card.Title title="What Jarvis reads" />
+                {SOURCES.map((s, i) => (
+                  <View key={s.kind}>
+                    {i > 0 && <Divider />}
+                    <View style={[styles.row, styles.source]}>
+                      <View style={styles.flex}>
+                        <Text variant="bodyLarge">{s.label}</Text>
+                        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{s.description}</Text>
+                      </View>
+                      <Switch
+                        value={draft.sources.includes(s.kind)}
+                        disabled={saving}
+                        accessibilityLabel={s.label}
+                        testID={`checkin-source-${s.kind}`}
+                        onValueChange={(v) => toggle(s.kind, v)}
+                      />
+                    </View>
+                  </View>
+                ))}
+              </Card>
+              <Card mode="outlined" style={styles.card}>
+                <Card.Title title="Your hours" />
+                <Card.Content>
+                  {stepper('From', 'start_hour', 0, 23)}
+                  {stepper('Until', 'end_hour', 1, 24)}
+                  {badHours && <HelperText type="error" visible>Pick an end after the start.</HelperText>}
+                </Card.Content>
+              </Card>
+              <AdvancedSection testID="checkin-advanced" description="What each source needs">
+                <List.Item
+                  testID="checkin-needs-email"
+                  title="Email"
+                  description="Needs the Email package on one of your nodes."
+                  descriptionNumberOfLines={3}
+                />
+                <List.Item title="Calendar" description="Needs the Calendar package." descriptionNumberOfLines={3} />
+                <List.Item
+                  title="Other apps"
+                  description="Connector tools, switched on with “Use in check-in” on each tool."
+                  descriptionNumberOfLines={3}
+                />
+              </AdvancedSection>
+              {!!error && <HelperText type="error" visible testID="checkin-error">{error}</HelperText>}
+              {!!saved && <HelperText type="info" visible testID="checkin-saved">{saved}</HelperText>}
+              <Button mode="contained" loading={saving} disabled={!dirty || badHours || saving} onPress={() => void save()} testID="checkin-save">
+                Save
+              </Button>
+            </>
+          )}
+        </ScreenAdvanced>
       </ScrollView>
     </View>
   );
@@ -182,6 +256,7 @@ const styles = StyleSheet.create({
   source: { paddingHorizontal: 16, paddingVertical: 10 },
   hour: { minWidth: 80, textAlign: 'center' },
   loading: { marginTop: 32 },
+  nothing: { marginVertical: 16 },
   empty: { alignItems: 'center', gap: 8, marginTop: 32, paddingHorizontal: 16 },
 });
 

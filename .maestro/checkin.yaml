@@ -1,7 +1,8 @@
 appId: com.jarvis.nodemobile
 name: Check-in, switch a source on and save
 # Check-in (src/screens/Household/CheckinScreen.tsx) from Household › Check-in, as the seeded
-# superuser: it opens with the hours, switching Email on and moving the start an hour earlier
+# superuser: it opens on the digest ("Good …" and what Jarvis sorted), the hours sit under
+# Advanced; switching Email on and moving the start an hour earlier
 # saves, and the screen says so.
 tags:
   - checkin
@@ -17,9 +18,20 @@ env:
     file: subflows/open-household-section.yaml
     env:
       ENTRY: "household-tile-checkin"
-      WAIT_ID: "checkin-save"
+      WAIT_ID: "checkin-greeting"
+- assertVisible:
+    text: "Good (morning|afternoon|evening).*"
+- assertVisible:
+    text: "Here.s what Jarvis sorted in the last day."
+- takeScreenshot: checkin-digest
+- tapOn:
+    id: "advanced-checkin-toggle"
 - assertVisible:
     text: "Jarvis looks over what.s new.*"
+- scrollUntilVisible:
+    element:
+      id: "checkin-start_hour"
+    direction: DOWN
 - assertVisible:
     id: "checkin-start_hour"
     text: "7 AM"
