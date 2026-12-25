@@ -52,6 +52,7 @@ reason is in its `properties.skip_reason`).
 | Settings/UpdatesHealthScreen | flow | simple-setup-screens.yaml |
 | Household/CheckinScreen | flow | checkin.yaml |
 | Phonebook/PhonebookListScreen, PhonebookEditScreen | flow | phonebook.yaml |
+| Phonebook/PhonebookImportScreen (Import from your contacts) | flow | phonebook-import.yaml (permission granted, empty address book); picking and saving: Jest |
 | CallContext/CallContextListScreen, CallContextEditScreen | flow | call-context.yaml |
 | Store/StoreBrowseScreen | not tested | packages (user, 2026-10-17) |
 | Store/StoreDetailScreen | not tested | packages (user, 2026-10-17) |

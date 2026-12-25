@@ -36,6 +36,7 @@
     "expo-camera": "~17.0.0",
     "expo-clipboard": "~8.0.8",
     "expo-constants": "~18.0.14",
+    "expo-contacts": "~15.0.11",
     "expo-dev-client": "~6.0.21",
     "expo-device": "~8.0.10",
     "expo-file-system": "~19.0.24",

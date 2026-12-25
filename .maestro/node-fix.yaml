@@ -2,7 +2,7 @@ appId: com.jarvis.nodemobile
 name: Nodes, Help me fix it for an offline speaker
 # Household › Nodes › Help me fix it (src/screens/Nodes/NodeFixScreen.tsx, jarvis-server
 # SIMPLE-SETUP N8): the seed leaves dev-living-room offline, so its row and its screen offer
-# Help me fix it; the screen asks about the light and gives the next step for each answer.
+# Help me fix it; the screen names it by its room ("living_room" reads "living room"), asks about the light and gives the next step for each answer.
 # The report is not sent here: the server takes one per member, device and hour, so a rerun
 # within the hour would get the 429 (the Jest flow nodeFixFlow covers 200, 409 and 429).
 tags:
@@ -30,7 +30,7 @@ env:
 - tapOn:
     id: "node-fix-${LIVING_NODE_ID}"
 - extendedWaitUntil:
-    visible: ".* is offline"
+    visible: "The living room speaker is offline"
     timeout: 15000
 - assertVisible: "Your Jarvis computer is on and working"
 - assertVisible: "Is the speaker's light on?"
@@ -57,5 +57,5 @@ env:
 - tapOn:
     id: "node-fix-open"
 - extendedWaitUntil:
-    visible: ".* is offline"
+    visible: "The living room speaker is offline"
     timeout: 15000
