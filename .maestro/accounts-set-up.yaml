@@ -1,0 +1,75 @@
+appId: com.jarvis.nodemobile
+name: Accounts, an admin sets up a sign-in that isn't set up
+# Accounts (src/screens/Settings/AccountsScreen.tsx), as the seeded superuser (an admin): the
+# Microsoft row isn't set up on the sandbox, so it has Set up instead of Sign in. Set up shows
+# the three steps (where to make the app, the redirect URL with Copy, Client ID and secret);
+# Save writes accounts.microsoft.client_secret then .client_id and the row turns to Sign in.
+# subflows/reset-account-app.js clears the app before and after, so the sandbox stays not set up.
+tags:
+  - settings
+  - household
+  - e2e
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+  PROVIDER: "microsoft"
+---
+- launchApp:
+    clearState: true
+- runScript: subflows/reset-account-app.js
+- runFlow: subflows/login.yaml
+- runFlow:
+    file: subflows/open-household-section.yaml
+    env:
+      ENTRY: "household-tile-accounts"
+      WAIT_ID: "account-microsoft"
+- assertVisible:
+    id: "account-microsoft-set-up"
+- assertNotVisible:
+    id: "account-microsoft-sign-in"
+- assertVisible:
+    text: "Not set up yet"
+- takeScreenshot: accounts-set-up-row
+- tapOn:
+    id: "account-microsoft-set-up"
+- extendedWaitUntil:
+    visible:
+      text: "Set up Microsoft sign-in"
+    timeout: 10000
+- assertVisible:
+    text: ".*Microsoft Entra app registrations.*"
+- assertVisible:
+    id: "account-setup-redirect"
+- tapOn:
+    id: "account-setup-copy"
+- assertVisible:
+    text: "Copied"
+- takeScreenshot: accounts-set-up-dialog
+- scrollUntilVisible:
+    element:
+      id: "account-setup-id"
+    direction: DOWN
+- tapOn:
+    id: "account-setup-id"
+- inputText: "e2e-client-id"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "account-setup-secret"
+    direction: DOWN
+- tapOn:
+    id: "account-setup-secret"
+- inputText: "e2e-client-secret"
+- hideKeyboard
+- tapOn:
+    id: "account-setup-save"
+- extendedWaitUntil:
+    visible:
+      id: "account-microsoft-sign-in"
+    timeout: 15000
+- assertNotVisible:
+    id: "account-microsoft-set-up"
+- assertNotVisible:
+    text: "Set up Microsoft sign-in"
+- takeScreenshot: accounts-set-up-done
+- runScript: subflows/reset-account-app.js

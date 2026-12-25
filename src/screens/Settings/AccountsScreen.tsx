@@ -1,10 +1,11 @@
 import { useNavigation } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Appbar, Avatar, Button, Card, Dialog, HelperText, Portal, Text, useTheme } from 'react-native-paper';
+import { Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Appbar, Avatar, Button, Card, Dialog, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
 
-import { listAccounts, setAccountHome, signOutAccount, type Account } from '../../api/accountsApi';
+import { listAccounts, setAccountApp, setAccountHome, signOutAccount, type Account } from '../../api/accountsApi';
 import { settingErrorMessage } from '../../api/householdSettingsApi';
 import { useAuth } from '../../auth/AuthContext';
 import ScreenAdvanced from '../../components/ScreenAdvanced';
@@ -13,12 +14,12 @@ import { useAccountSignIn } from '../../hooks/useAccountSignIn';
 
 const PROVIDER_ICON: Record<string, string> = { google: 'google', microsoft: 'microsoft', spotify: 'spotify' };
 
-const status = (a: Account): string => {
+const status = (a: Account, isAdmin: boolean): string => {
   if (a.signed_in) {
     const who = a.email ? `Signed in as ${a.email}` : 'Signed in';
     return a.home ? `${who} · the home's account` : who;
   }
-  if (!a.ready) return "Not set up on this server yet";
+  if (!a.ready) return isAdmin ? 'Not set up yet' : `Ask an admin to set up ${a.label} sign-in`;
   return a.home_set ? "Not signed in · speakers use the home's account for you" : 'Not signed in';
 };
 
@@ -42,6 +43,7 @@ const AccountsScreen = () => {
   const [ownBusy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [signingOut, setSigningOut] = useState<Account | null>(null);
+  const [settingUp, setSettingUp] = useState<Account | null>(null);
   const reload = () => qc.invalidateQueries({ queryKey: key });
   const { signIn, signingIn, linkDialog } = useAccountSignIn(hh, setError, reload);
 
@@ -104,7 +106,7 @@ const AccountsScreen = () => {
           <Card key={a.provider} mode="outlined" style={styles.card} testID={`account-${a.provider}`}>
             <Card.Title
               title={a.label}
-              subtitle={status(a)}
+              subtitle={status(a, isAdmin)}
               subtitleNumberOfLines={2}
               left={(props) => <Avatar.Icon {...props} icon={PROVIDER_ICON[a.provider] ?? 'account-key-outline'} />}
             />
@@ -125,7 +127,13 @@ const AccountsScreen = () => {
                   Sign out
                 </Button>
               )}
-              {(!a.signed_in || a.needs_more) && (
+              {isAdmin && !a.ready && !a.signed_in && (
+                <Button mode="contained" icon="cog-outline" onPress={() => setSettingUp(a)} disabled={busy !== null}
+                  testID={`account-${a.provider}-set-up`}>
+                  Set up
+                </Button>
+              )}
+              {(a.signed_in ? a.needs_more : a.ready) && (
                 <Button mode="contained" icon="login" onPress={() => void signIn(a)} loading={busy === a.provider}
                   disabled={busy !== null || !a.ready} testID={`account-${a.provider}-sign-in`}>
                   {a.signed_in ? 'Sign in again' : 'Sign in'}
@@ -180,8 +188,103 @@ const AccountsScreen = () => {
           </Dialog.Actions>
         </Dialog>
         {linkDialog}
+        {settingUp && (
+          <SetUpDialog account={settingUp} hh={hh} onClose={() => setSettingUp(null)}
+            onSaved={() => { setSettingUp(null); void reload(); }} />
+        )}
       </Portal>
     </View>
+  );
+};
+
+/** Where each provider's app is made, and what to do there (SIMPLE-SETUP: plain steps, as on the web). */
+const SETUP: Record<string, { console: string; where: string; make: string }> = {
+  google: {
+    console: 'https://console.cloud.google.com/apis/credentials',
+    where: 'Google Cloud credentials',
+    make: 'Create an OAuth client ID of type "Web application".',
+  },
+  microsoft: {
+    console: 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
+    where: 'Microsoft Entra app registrations',
+    make: 'Register a new app for personal and work accounts, then add a client secret under "Certificates & secrets".',
+  },
+  spotify: {
+    console: 'https://developer.spotify.com/dashboard',
+    where: 'the Spotify developer dashboard',
+    make: 'Create an app that uses the Web API. Then add each person\'s Spotify email under "User Management", up to 25.',
+  },
+};
+
+/** An admin sets up a sign-in that isn't ready: the household's own app, in three steps. */
+const SetUpDialog = ({ account: a, hh, onClose, onSaved }: {
+  account: Account; hh: string; onClose: () => void; onSaved: () => void;
+}) => {
+  const theme = useTheme();
+  const [id, setId] = useState('');
+  const [secret, setSecret] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
+  const how = SETUP[a.provider];
+  // Servers before jarvis-server #190 don't send `public`; Spotify is the one without a secret.
+  const isPublic = a.public ?? a.provider === 'spotify';
+  const valid = id.trim() !== '' && (isPublic || secret.trim() !== '');
+
+  const save = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      // The secret first: the client ID is what makes the sign-in ready.
+      if (!isPublic) await setAccountApp(hh, a.provider, 'client_secret', secret.trim());
+      await setAccountApp(hh, a.provider, 'client_id', id.trim());
+      onSaved();
+    } catch (err) {
+      setError(settingErrorMessage(err, `Couldn't set up ${a.label} sign-in.`));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog visible onDismiss={() => !saving && onClose()} testID="account-setup">
+      <Dialog.Title>Set up {a.label} sign-in</Dialog.Title>
+      <Dialog.ScrollArea style={styles.dialogArea}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.setup}>
+          <Text variant="bodyMedium" style={styles.step}>
+            Your home signs in with its own {a.label} app. It takes a few minutes, once.
+          </Text>
+          <Text variant="bodyMedium" style={styles.step}>
+            1. Open{' '}
+            <Text style={{ color: theme.colors.primary, textDecorationLine: 'underline' }} testID="account-setup-console"
+              onPress={() => void Linking.openURL(how?.console ?? '')}>
+              {how?.where ?? a.label}
+            </Text>
+            . {how?.make}
+          </Text>
+          <Text variant="bodyMedium">2. Add this redirect URL to it:</Text>
+          <Text variant="bodySmall" selectable testID="account-setup-redirect">{a.callback_url}</Text>
+          <Button compact icon={copied ? 'check' : 'content-copy'} style={{ alignSelf: 'flex-start' }} testID="account-setup-copy"
+            onPress={() => void Clipboard.setStringAsync(a.callback_url).then(() => setCopied(true), () => {})}>
+            {copied ? 'Copied' : 'Copy'}
+          </Button>
+          <Text variant="bodyMedium">
+            3. {isPublic ? 'Paste its client ID here.' : 'Paste its client ID and client secret here.'}
+          </Text>
+          <TextInput mode="outlined" label="Client ID" value={id} onChangeText={setId} autoCapitalize="none"
+            autoCorrect={false} style={styles.input} testID="account-setup-id" />
+          {!isPublic && (
+            <TextInput mode="outlined" label="Client secret" value={secret} onChangeText={setSecret} secureTextEntry
+              autoCapitalize="none" autoCorrect={false} style={styles.input} testID="account-setup-secret" />
+          )}
+          {!!error && <HelperText type="error" visible testID="account-setup-error">{error}</HelperText>}
+        </ScrollView>
+      </Dialog.ScrollArea>
+      <Dialog.Actions>
+        <Button onPress={onClose} disabled={saving}>Cancel</Button>
+        <Button onPress={() => void save()} loading={saving} disabled={!valid || saving} testID="account-setup-save">Save</Button>
+      </Dialog.Actions>
+    </Dialog>
   );
 };
 
@@ -194,6 +297,10 @@ const styles = StyleSheet.create({
   loading: { marginTop: 32 },
   empty: { alignItems: 'center', gap: 8, marginTop: 32 },
   gap: { gap: 2 },
+  dialogArea: { paddingHorizontal: 24, maxHeight: 460 },
+  setup: { paddingVertical: 12 },
+  step: { marginBottom: 8 },
+  input: { marginTop: 8 },
 });
 
 export default AccountsScreen;

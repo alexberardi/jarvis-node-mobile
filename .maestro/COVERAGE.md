@@ -49,6 +49,7 @@ reason is in its `properties.skip_reason`).
 | Settings/YourHomeScreen: the house rules list (components/HouseRules) | flow | household-house-rules.yaml (add, edit, remove), household-member-view.yaml (read only) |
 | Settings/YourHomeScreen: name, place, voice, house rules, Notifications | flow | simple-setup-screens.yaml, household-edit.yaml, household-member-view.yaml, household-watches-errands.yaml |
 | Settings/AccountsScreen: list | flow | simple-setup-screens.yaml |
+| Settings/AccountsScreen: Set up a sign-in that isn't set up (admin) | flow | accounts-set-up.yaml (the member's "Ask an admin" row: Jest AccountsScreen.test.tsx) |
 | Settings/AccountsScreen: a real Google or Microsoft sign-in | not tested | needs the user's own account (real_account) |
 | Connect/ConnectScreens: ConnectPick, ConnectAccount (Google), ConnectApple, ConnectOther (lookup, Advanced) | flow | connect-inbox.yaml, household-checklist.yaml |
 | Connect/ConnectScreens: a real sign-in, a real app password and saving to the add-ons | not tested | needs the user's own account (real_account); saving: Jest flow connectFlow |

@@ -30,6 +30,8 @@ export interface Account {
   home_set?: boolean;
   /** Scopes the installed add-ons ask of this provider; empty when none needs it (no Email or Calendar add-on). */
   package_scopes?: string[];
+  /** The provider's app has no client secret (Spotify, PKCE). */
+  public?: boolean;
 }
 
 const ccUrl = (): string => {
@@ -110,3 +112,20 @@ export interface MailSettings {
 export const lookupMailSettings = async (hh: string, address: string): Promise<MailSettings> =>
   (await apiClient.get<MailSettings>(`${ccUrl()}/api/v0/mobile/household/${encodeURIComponent(hh)}/mail-settings`, { params: { address } }))
     .data;
+
+/**
+ * Saves one half of the household's own sign-in app (accounts.<p>.client_id or .client_secret,
+ * admin only) through the household settings API. Save the secret first: the client ID is what
+ * makes the sign-in ready.
+ */
+export const setAccountApp = async (
+  hh: string,
+  provider: string,
+  field: 'client_id' | 'client_secret',
+  value: string,
+): Promise<void> => {
+  await apiClient.put(
+    `${ccUrl()}/api/v0/mobile/household/${encodeURIComponent(hh)}/settings/accounts.${encodeURIComponent(provider)}.${field}`,
+    { value },
+  );
+};
