@@ -1,36 +1,17 @@
 import { useNavigation } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import * as WebBrowser from 'expo-web-browser';
 import React, { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Avatar, Button, Card, Dialog, HelperText, Portal, Text, useTheme } from 'react-native-paper';
 
-import {
-  cancelAccount,
-  confirmAccount,
-  getPendingAccount,
-  listAccounts,
-  setAccountHome,
-  signOutAccount,
-  startAccountSignIn,
-  type Account,
-  type PendingAccount,
-} from '../../api/accountsApi';
+import { listAccounts, setAccountHome, signOutAccount, type Account } from '../../api/accountsApi';
 import { settingErrorMessage } from '../../api/householdSettingsApi';
 import { useAuth } from '../../auth/AuthContext';
 import ScreenAdvanced from '../../components/ScreenAdvanced';
 import StatusTag from '../../components/StatusTag';
+import { useAccountSignIn } from '../../hooks/useAccountSignIn';
 
 const PROVIDER_ICON: Record<string, string> = { google: 'google', microsoft: 'microsoft', spotify: 'spotify' };
-
-/** The confirm id jarvisd's callback puts on jarvis://auth-complete; null when the sign-in failed. */
-const confirmId = (url: string): string | null => {
-  const m = /[?&]confirm=([^&#]+)/.exec(url);
-  return m ? decodeURIComponent(m[1]) : null;
-};
-
-/** A finished sign-in waiting for this member to link it, with the household it was started in. */
-type Pending = PendingAccount & { hh: string; confirm: string };
 
 const status = (a: Account): string => {
   if (a.signed_in) {
@@ -58,58 +39,11 @@ const AccountsScreen = () => {
   const isAdmin = state.households.find((h) => h.id === hh)?.role === 'admin';
   const key = ['accounts', hh];
   const q = useQuery({ queryKey: key, queryFn: () => listAccounts(hh), enabled: !!hh });
-  const [busy, setBusy] = useState<string | null>(null);
+  const [ownBusy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [signingOut, setSigningOut] = useState<Account | null>(null);
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [linking, setLinking] = useState(false);
   const reload = () => qc.invalidateQueries({ queryKey: key });
-
-  const signIn = async (a: Account) => {
-    setBusy(a.provider);
-    setError('');
-    let res: WebBrowser.WebBrowserAuthSessionResult;
-    try {
-      const url = await startAccountSignIn(hh, a.provider);
-      res = await WebBrowser.openAuthSessionAsync(url, 'jarvis://auth-complete');
-    } catch (err) {
-      setError(settingErrorMessage(err, `Couldn't start the ${a.label} sign-in.`));
-      setBusy(null);
-      await reload();
-      return;
-    }
-    // cancel/dismiss: the member closed the browser, nothing to say.
-    if (res.type === 'success') {
-      const confirm = confirmId(res.url);
-      if (!confirm) {
-        setError(`The ${a.label} sign-in didn't finish. Try again.`);
-      } else {
-        try {
-          setPending({ ...(await getPendingAccount(hh, confirm)), hh, confirm });
-        } catch (err) {
-          setError(settingErrorMessage(err, `Couldn't finish the ${a.label} sign-in.`));
-        }
-      }
-    }
-    setBusy(null);
-    await reload();
-  };
-
-  const link = async (yes: boolean) => {
-    const p = pending;
-    if (!p || linking) return;
-    setLinking(true);
-    setError('');
-    try {
-      await (yes ? confirmAccount(p.hh, p.confirm) : cancelAccount(p.hh, p.confirm));
-    } catch (err) {
-      setError(settingErrorMessage(err, yes ? "Couldn't link the sign-in." : "Couldn't cancel the sign-in."));
-    } finally {
-      setLinking(false);
-      setPending(null);
-      await reload();
-    }
-  };
+  const { signIn, signingIn, linkDialog } = useAccountSignIn(hh, setError, reload);
 
   const signOut = async () => {
     const a = signingOut;
@@ -140,6 +74,7 @@ const AccountsScreen = () => {
     }
   };
 
+  const busy = ownBusy ?? signingIn;
   const items = q.data ?? [];
   const spotify = items.find((a) => a.provider === 'spotify');
   return (
@@ -244,20 +179,7 @@ const AccountsScreen = () => {
             <Button textColor={theme.colors.error} onPress={() => void signOut()} testID="account-sign-out-confirm">Sign out</Button>
           </Dialog.Actions>
         </Dialog>
-        <Dialog visible={!!pending} onDismiss={() => void link(false)} dismissable={!linking} testID="account-link-dialog">
-          <Dialog.Title>
-            Link {pending?.email || `this ${pending?.label} account`} to {pending?.user} in {pending?.household}?
-          </Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodyMedium">Only link it if you just signed in yourself. Add-ons then use this sign-in for you.</Text>
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => void link(false)} disabled={linking} testID="account-link-cancel">Cancel</Button>
-            <Button mode="contained" onPress={() => void link(true)} loading={linking} disabled={linking} testID="account-link-confirm">
-              Link
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
+        {linkDialog}
       </Portal>
     </View>
   );

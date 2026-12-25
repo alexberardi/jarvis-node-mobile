@@ -157,7 +157,7 @@ describe('HouseholdHomeScreen', () => {
       fireEvent.press(utils.getByTestId('checklist-cta-family'));
       expect(mockNavigate).toHaveBeenLastCalledWith('People');
       fireEvent.press(utils.getByTestId('checklist-cta-inbox'));
-      expect(mockNavigate).toHaveBeenLastCalledWith('Accounts');
+      expect(mockNavigate).toHaveBeenLastCalledWith('ConnectPick');
       fireEvent.press(utils.getByTestId('checklist-cta-speaker'));
       expect(mockNavigate).toHaveBeenLastCalledWith('Main', { screen: 'DevicesTab', params: { screen: 'AddDevice' } });
       fireEvent.press(utils.getByTestId('checklist-cta-computer'));

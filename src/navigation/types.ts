@@ -256,6 +256,11 @@ export type RootStackParamList = {
   YourHome: undefined;
   UpdatesHealth: undefined;
   Accounts: undefined;
+  /** Connect your inbox and calendar (Connect 1–4): pick, then Google/Microsoft, Apple or another inbox. */
+  ConnectPick: undefined;
+  ConnectAccount: { provider: 'google' | 'microsoft' };
+  ConnectApple: undefined;
+  ConnectOther: undefined;
   Errands: undefined;
   /** The alarms on every speaker (PhoneAlarm). */
   Alarms: undefined;

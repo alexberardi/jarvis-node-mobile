@@ -50,6 +50,8 @@ reason is in its `properties.skip_reason`).
 | Settings/YourHomeScreen: name, place, voice, house rules, Notifications | flow | simple-setup-screens.yaml, household-edit.yaml, household-member-view.yaml, household-watches-errands.yaml |
 | Settings/AccountsScreen: list | flow | simple-setup-screens.yaml |
 | Settings/AccountsScreen: a real Google or Microsoft sign-in | not tested | needs the user's own account (real_account) |
+| Connect/ConnectScreens: ConnectPick, ConnectAccount (Google), ConnectApple, ConnectOther (lookup, Advanced) | flow | connect-inbox.yaml, household-checklist.yaml |
+| Connect/ConnectScreens: a real sign-in, a real app password and saving to the add-ons | not tested | needs the user's own account (real_account); saving: Jest flow connectFlow |
 | Settings/UpdatesHealthScreen | flow | simple-setup-screens.yaml |
 | Household/CheckinScreen | flow | checkin.yaml |
 | Phonebook/PhonebookListScreen, PhonebookEditScreen | flow | phonebook.yaml |
