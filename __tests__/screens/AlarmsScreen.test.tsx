@@ -187,3 +187,10 @@ describe('formatting', () => {
     expect(daysText('sat,sun')).toBe('Weekends');
   });
 });
+
+it('does not claim there are no alarms when no speaker answered', async () => {
+  mockListNodes.mockResolvedValue([nodes[2]]);
+  const s = renderScreen();
+  expect(await s.findByText("Couldn't reach Garage. Its alarms aren't shown.")).toBeTruthy();
+  expect(s.queryByText('No alarms yet.')).toBeNull();
+});

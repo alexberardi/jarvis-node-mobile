@@ -230,10 +230,10 @@ const AlarmsScreen = () => {
       </Text>
     );
   } else if (rows.length === 0) {
-    body = (
-      <Text variant="bodyMedium" style={[styles.note, { color: theme.colors.onSurfaceVariant }]}>
-        {canSet.length === 0 && failed.length === 0 ? 'None of your speakers can set alarms yet.' : 'No alarms yet.'}
-      </Text>
+    // With every speaker unreachable, their lines below say it all: "No alarms yet" would be a guess.
+    const none = canSet.length > 0 ? 'No alarms yet.' : failed.length === 0 ? 'None of your speakers can set alarms yet.' : null;
+    body = none && (
+      <Text variant="bodyMedium" style={[styles.note, { color: theme.colors.onSurfaceVariant }]}>{none}</Text>
     );
   } else {
     body = (
