@@ -15,6 +15,7 @@ import SmartHomeSetupNavigator from './SmartHomeSetupNavigator';
 import NowPlayingScreen from '../screens/NowPlaying/NowPlayingScreen';
 import TasksScreen from '../screens/Tasks/TasksScreen';
 import ErrandsScreen from '../screens/Errands/ErrandsScreen';
+import AlarmsScreen from '../screens/Alarms/AlarmsScreen';
 import HouseholdEditScreen from '../screens/Settings/HouseholdEditScreen';
 import SettingsScreen from '../screens/Settings/SettingsScreen';
 import VoiceProfileScreen from '../screens/Settings/VoiceProfileScreen';
@@ -89,6 +90,7 @@ const RootNavigator = () => {
       />
       <Stack.Screen name="Tasks" component={TasksScreen} />
       <Stack.Screen name="Errands" component={ErrandsScreen} />
+      <Stack.Screen name="Alarms" component={AlarmsScreen} />
     </Stack.Navigator>
   );
 };

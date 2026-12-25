@@ -1,0 +1,37 @@
+appId: com.jarvis.nodemobile
+name: Alarms, opened from Home
+# Alarms (src/screens/Alarms/AlarmsScreen.tsx, the chat header's alarm icon; the PhoneAlarm
+# mockup): one list of the alarms on every speaker, read from each speaker's alarm command data.
+# The sandbox's seeded node is not running, so it does not answer: the screen says it couldn't
+# reach it and still shows the rest (the empty list, + New and "Or just say it"). The rows, the
+# switch, edit, delete and + New's speaker pick are covered by __tests__/screens/AlarmsScreen.test.tsx.
+tags:
+  - home
+  - alarms
+  - e2e
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- extendedWaitUntil:
+    visible:
+      text: "Message Jarvis.*"
+    timeout: 120000
+- tapOn:
+    id: "alarms-button"
+- extendedWaitUntil:
+    visible:
+      id: "alarms-screen"
+    timeout: 20000
+- assertVisible: "Alarms"
+- assertVisible:
+    id: "alarms-new"
+- assertVisible:
+    text: "Or just say it:.*Wake me up at 6:30 on weekdays.*"
+- extendedWaitUntil:
+    visible:
+      text: "(Couldn't reach .*|No alarms yet\\.|None of your speakers can set alarms yet\\.)"
+    timeout: 60000
+- assertNotVisible:
+    text: ".*briefing.*"
+- takeScreenshot: alarms

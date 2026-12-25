@@ -100,6 +100,8 @@ export type CommandDataStackParamList = {
     nodeId: string;
     commandName: string;
     recordKey?: string;
+    /** The header, in the board's words ("New alarm"); default "Add Record" / "Edit Record". */
+    title?: string;
   };
 };
 
@@ -222,4 +224,6 @@ export type RootStackParamList = {
   NowPlaying: undefined;
   Tasks: undefined;
   Errands: undefined;
+  /** The alarms on every speaker (PhoneAlarm). */
+  Alarms: undefined;
 };
