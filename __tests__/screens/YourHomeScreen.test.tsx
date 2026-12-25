@@ -127,3 +127,18 @@ it('a member reads it all but has no Save buttons', async () => {
   expect(s.queryByTestId('household-save-persona')).toBeNull();
   expect(s.queryByTestId('house-rules-save')).toBeNull();
 });
+
+it('Advanced shows an admin the camera server card, and a member only the note', async () => {
+  const s = renderScreen();
+  await s.findByTestId('switch-goals.enabled');
+  fireEvent.press(s.getByTestId('advanced-home-toggle'));
+  expect(await s.findByTestId('turn-card')).toBeTruthy();
+  s.unmount();
+
+  mockRole = 'member';
+  const m = renderScreen();
+  await m.findByTestId('switch-goals.enabled');
+  fireEvent.press(m.getByTestId('advanced-home-toggle'));
+  expect(await m.findByText(/A household admin sets it here/)).toBeTruthy();
+  expect(m.queryByTestId('turn-card')).toBeNull();
+});
