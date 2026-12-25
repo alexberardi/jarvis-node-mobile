@@ -62,6 +62,17 @@ env:
       id: "your-home-notifications"
     direction: DOWN
 - takeScreenshot: simple-your-home-notifications
+- scrollUntilVisible:
+    element:
+      id: "advanced-home-toggle"
+    direction: DOWN
+- tapOn:
+    id: "advanced-home-toggle"
+- scrollUntilVisible:
+    element:
+      id: "advanced-home-body"
+    direction: DOWN
+- takeScreenshot: simple-your-home-advanced
 - back
 
 # Accounts
@@ -78,6 +89,17 @@ env:
 - assertVisible:
     id: "account-microsoft"
 - takeScreenshot: simple-accounts
+- scrollUntilVisible:
+    element:
+      id: "advanced-accounts-toggle"
+    direction: DOWN
+- tapOn:
+    id: "advanced-accounts-toggle"
+- scrollUntilVisible:
+    element:
+      id: "advanced-accounts-body"
+    direction: DOWN
+- takeScreenshot: simple-accounts-advanced
 - back
 
 # Use Jarvis in other apps
@@ -92,6 +114,17 @@ env:
       id: "connectors-add"
     timeout: 15000
 - takeScreenshot: simple-other-apps
+- scrollUntilVisible:
+    element:
+      id: "advanced-other-apps-toggle"
+    direction: DOWN
+- tapOn:
+    id: "advanced-other-apps-toggle"
+- scrollUntilVisible:
+    element:
+      id: "advanced-other-apps-body"
+    direction: DOWN
+- takeScreenshot: simple-other-apps-advanced
 - back
 
 # Updates and health (the seeded user is the superuser)
@@ -110,3 +143,14 @@ env:
       text: "Checking Jarvis.*"
     timeout: 20000
 - takeScreenshot: simple-updates-health
+- scrollUntilVisible:
+    element:
+      id: "advanced-updates-toggle"
+    direction: DOWN
+- tapOn:
+    id: "advanced-updates-toggle"
+- scrollUntilVisible:
+    element:
+      id: "advanced-updates-body"
+    direction: DOWN
+- takeScreenshot: simple-updates-health-advanced
