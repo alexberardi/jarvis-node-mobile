@@ -57,24 +57,28 @@ env:
 - assertVisible:
     text: "Every day.*"
 
+# The seed has scheduled errands too, so Edit and Stop are picked by the task's name.
 # Edit: back on the chat with the task named in the composer.
 - tapOn:
-    id: "task-edit-sch_.*"
+    text: "Edit: ${TASK_GOAL}"
 - assertVisible:
     id: "chat-input"
 - assertVisible:
     text: "Change my scheduled errand \"${TASK_GOAL}\".*id sch_.*"
 
-# Stop: confirm, and the list is empty.
+# Stop: confirm, and it leaves the list (the seed has scheduled errands of its own, so the
+# list itself does not empty).
 - tapOn:
     id: "tasks-button"
 - tapOn:
-    id: "task-stop-sch_.*"
+    text: "Stop: ${TASK_GOAL}"
 - assertVisible:
     text: "Cancel this scheduled errand?"
 - tapOn:
     text: "Cancel it"
 - extendedWaitUntil:
-    visible:
-      text: "Nothing on the go"
+    notVisible:
+      text: "${TASK_GOAL}"
     timeout: 30000
+- assertVisible:
+    id: "task-list"
