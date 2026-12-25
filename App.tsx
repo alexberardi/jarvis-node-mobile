@@ -184,8 +184,9 @@ const AppContent = () => {
                           onReady={() => setNavReady(true)}
                         >
                           <ConnectionBanner />
-                          <BrainBanner />
-                          <RootNavigator />
+                          <BrainBanner>
+                            <RootNavigator />
+                          </BrainBanner>
                           <StatusBar style={isDark ? 'light' : 'dark'} />
                         </NavigationContainer>
                       </HelpProvider>

@@ -12,15 +12,19 @@ import { useQuery } from '@tanstack/react-query';
 import React from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Button, Icon, Text, useTheme } from 'react-native-paper';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { brainPageUrl, getBrainProblem } from '../api/brainApi';
+import { BrainProblem, brainPageUrl, getBrainProblem } from '../api/brainApi';
 import { useAuth } from '../auth/AuthContext';
 
 const POLL_MS = 60_000;
 
-const BrainBanner = () => {
-  const theme = useTheme();
+/**
+ * BrainBanner wraps the navigator (children): while it shows, it takes the status bar's inset
+ * itself and gives the screens below a top inset of 0, so headers that read the insets
+ * (Appbar.Header) don't pad again. The wrapper is always there, so the navigator never remounts.
+ */
+const BrainBanner = ({ children }: { children?: React.ReactNode }) => {
   const insets = useSafeAreaInsets();
   const { state } = useAuth();
   const { data: p } = useQuery({
@@ -30,15 +34,24 @@ const BrainBanner = () => {
     refetchInterval: POLL_MS,
     retry: false,
   });
-  if (!state.isAuthenticated || !p) return null;
+  const shown = state.isAuthenticated && p ? p : null;
+  return (
+    <>
+      {shown && <Banner p={shown} top={insets.top} />}
+      <SafeAreaInsetsContext.Provider value={shown ? { ...insets, top: 0 } : insets}>{children}</SafeAreaInsetsContext.Provider>
+    </>
+  );
+};
 
+const Banner = ({ p, top }: { p: BrainProblem; top: number }) => {
+  const theme = useTheme();
   const credit = p.kind === 'credit' && !!p.billing_url && !!p.company;
   const brainPage = brainPageUrl();
   const open = (url: string) => Linking.openURL(url).catch(() => {});
 
   return (
     // Above the navigator, so it clears the status bar itself.
-    <View style={{ paddingTop: insets.top, backgroundColor: theme.colors.background }}>
+    <View style={{ paddingTop: top, backgroundColor: theme.colors.background }}>
       <View
         testID="brain-banner"
         accessibilityRole="alert"

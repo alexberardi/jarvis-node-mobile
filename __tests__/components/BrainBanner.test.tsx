@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
 import { Linking } from 'react-native';
+import { Text } from 'react-native-paper';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import apiClient from '../../src/api/apiClient';
 import BrainBanner from '../../src/components/BrainBanner';
@@ -92,6 +94,33 @@ describe('BrainBanner (N7, brain down)', () => {
     renderBanner();
     await waitFor(() => expect(get).toHaveBeenCalled());
     expect(screen.queryByTestId('brain-banner')).toBeNull();
+  });
+
+  it('gives the screens below a top inset of 0 only while it shows', async () => {
+    const renderWith = () => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      clients.push(client);
+      return render(
+        <QueryClientProvider client={client}>
+          <PaperWrapper>
+            <BrainBanner>
+              <SafeAreaInsetsContext.Consumer>{(i) => <Text testID="top">{String(i?.top)}</Text>}</SafeAreaInsetsContext.Consumer>
+            </BrainBanner>
+          </PaperWrapper>
+        </QueryClientProvider>,
+      );
+    };
+    get.mockResolvedValue({ data: { brain_problem: credit } });
+    const down = renderWith();
+    await down.findByTestId('brain-banner');
+    expect(down.getByTestId('top')).toHaveTextContent('0');
+    down.unmount();
+
+    get.mockResolvedValue({ data: {} });
+    const up = renderWith();
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    expect(up.queryByTestId('brain-banner')).toBeNull();
+    expect(up.getByTestId('top')).toBeTruthy(); // the screens still render
   });
 
   it('does not ask while signed out, or on a server with no web app', async () => {

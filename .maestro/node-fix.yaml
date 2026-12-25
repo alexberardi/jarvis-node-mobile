@@ -36,9 +36,11 @@ env:
 - assertVisible: "Is the speaker's light on?"
 - assertVisible:
     id: "node-fix-report"
+- takeScreenshot: node-fix-offline
 - tapOn:
     id: "node-fix-light-yes"
 - assertVisible: "Then unplug it for 10 seconds.*"
+- takeScreenshot: node-fix-light-on
 - tapOn:
     id: "node-fix-light-no"
 - assertVisible: "Check that it's plugged in.*"
