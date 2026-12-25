@@ -37,7 +37,7 @@ env:
       text: "Set up Microsoft sign-in"
     timeout: 10000
 - assertVisible:
-    id: "account-setup-console"
+    text: ".*Microsoft Entra app registrations.*"
 - assertVisible:
     id: "account-setup-redirect"
 - tapOn:
