@@ -161,5 +161,7 @@ env:
     id: "smart-home-connect-ha"
 - tapOn:
     id: "settings-close"
-- assertVisible:
-    id: "household-tile-jarvis"
+- scrollUntilVisible:
+    element:
+      id: "household-tile-jarvis"
+    direction: UP
