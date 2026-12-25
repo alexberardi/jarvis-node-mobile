@@ -70,3 +70,77 @@ export const validateContactDraft = (draft: {
   if (!draft.number.trim()) errors.number = 'Phone number is required';
   return errors;
 };
+
+/**
+ * Digits to compare two numbers by, whatever their formatting: '+1 (555)
+ * 123-4567', '555.123.4567' and the server's '+15551234567' all match. A NANP
+ * number's leading country code is dropped, as the address book often omits it.
+ */
+const numberKey = (raw: string): string => {
+  const digits = (raw ?? '').replace(/\D/g, '');
+  return digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : digits;
+};
+
+/** True when two numbers dial the same line. */
+export const sameNumber = (a: string, b: string): boolean => {
+  const key = numberKey(a);
+  return key.length > 0 && key === numberKey(b);
+};
+
+/** One number from the phone's address book, as a row of the import list. */
+export interface AddressBookRow {
+  key: string;
+  name: string;
+  number: string;
+  /** The number's own label in the address book ('mobile', 'home'), if any. */
+  label: string | null;
+}
+
+/** The fields of an address-book contact the import list reads. */
+export interface AddressBookContact {
+  id?: string;
+  name?: string;
+  firstName?: string;
+  lastName?: string;
+  phoneNumbers?: { number?: string; digits?: string; label?: string }[];
+}
+
+/**
+ * One row per number, so a contact with a mobile and a home number can be
+ * picked by either. Contacts with no number, or no name to save them under,
+ * are left out.
+ */
+export const addressBookRows = (contacts: AddressBookContact[]): AddressBookRow[] => {
+  const rows: AddressBookRow[] = [];
+  contacts.forEach((contact, ci) => {
+    const name = (
+      contact.name ||
+      [contact.firstName, contact.lastName].filter(Boolean).join(' ')
+    ).trim();
+    if (!name) return;
+    (contact.phoneNumbers ?? []).forEach((phone, pi) => {
+      const number = (phone.number || phone.digits || '').trim();
+      if (!number) return;
+      rows.push({
+        key: `${contact.id ?? ci}:${pi}`,
+        name,
+        number,
+        label: phone.label?.trim() || null,
+      });
+    });
+  });
+  return rows;
+};
+
+/**
+ * The name each picked row is saved under. Names must be unique in the
+ * phonebook, so when two numbers of the same person are picked each gets its
+ * label: 'Grandma (mobile)', 'Grandma (home)'.
+ */
+export const importNames = (rows: AddressBookRow[]): string[] => {
+  const counts = new Map<string, number>();
+  rows.forEach((r) => counts.set(r.name, (counts.get(r.name) ?? 0) + 1));
+  return rows.map((r) =>
+    (counts.get(r.name) ?? 0) > 1 && r.label ? `${r.name} (${r.label})` : r.name,
+  );
+};

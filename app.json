@@ -117,7 +117,8 @@
       ],
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.SYSTEM_ALERT_WINDOW"
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.WRITE_CONTACTS"
       ]
     },
     "web": {
@@ -150,6 +151,12 @@
           "savePhotosPermission": "Jarvis saves pictures and videos from your inbox to your photo library when you tap Save.",
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": []
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Jarvis reads the contacts you pick so it can call them for you. Only the ones you choose are saved."
         }
       ],
       "expo-web-browser",

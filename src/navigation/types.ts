@@ -163,6 +163,8 @@ export type PhonebookStackParamList = {
   PhonebookList: undefined;
   /** Omit `contactId` to add a new business. */
   PhonebookEdit: { contactId?: string };
+  /** Pick people from the phone's contacts to save (permission already granted). */
+  PhonebookImport: undefined;
 };
 
 export type CallContextStackParamList = {

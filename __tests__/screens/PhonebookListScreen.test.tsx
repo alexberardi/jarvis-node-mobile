@@ -147,4 +147,54 @@ describe('PhonebookListScreen', () => {
     fireEvent.press(getByTestId('phone-contact-card-c1'));
     expect(mockNavigate).toHaveBeenCalledWith('PhonebookEdit', { contactId: 'c1' });
   });
+
+  describe('Import from your contacts', () => {
+    const Contacts = require('expo-contacts');
+    const { Alert, Linking } = require('react-native');
+    const { fireEvent } = require('@testing-library/react-native');
+
+    it('never asks for the contacts permission until Import is tapped', async () => {
+      mockList.mockResolvedValueOnce([contact()]);
+      const { getByTestId } = render(<PhonebookListScreen />, { wrapper });
+      await waitFor(() => expect(getByTestId('phonebook-import')).toBeTruthy());
+      expect(Contacts.requestPermissionsAsync).not.toHaveBeenCalled();
+      expect(Contacts.getContactsAsync).not.toHaveBeenCalled();
+    });
+
+    it('shows Import in the empty phonebook too', async () => {
+      mockList.mockResolvedValueOnce([]);
+      const { getByTestId, getByText } = render(<PhonebookListScreen />, { wrapper });
+      await waitFor(() => expect(getByTestId('phonebook-import')).toBeTruthy());
+      expect(getByText('Import from your contacts')).toBeTruthy();
+    });
+
+    it('asks for the permission on tap and opens the picker when it is given', async () => {
+      mockList.mockResolvedValueOnce([contact()]);
+      const { getByTestId } = render(<PhonebookListScreen />, { wrapper });
+      await waitFor(() => expect(getByTestId('phonebook-import')).toBeTruthy());
+      fireEvent.press(getByTestId('phonebook-import'));
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('PhonebookImport'));
+      expect(Contacts.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+    });
+
+    it('says how to turn the permission on when it is refused, and reads nothing', async () => {
+      Contacts.requestPermissionsAsync.mockResolvedValueOnce({ granted: false, status: 'denied' });
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const openSettings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
+      mockList.mockResolvedValueOnce([]);
+      const { getByTestId } = render(<PhonebookListScreen />, { wrapper });
+      await waitFor(() => expect(getByTestId('phonebook-import')).toBeTruthy());
+      fireEvent.press(getByTestId('phonebook-import'));
+      await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+      const [title, message, buttons] = alertSpy.mock.calls[0] as any[];
+      expect(title).toBe('Jarvis can’t see your contacts');
+      expect(message).toMatch(/Settings/);
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(Contacts.getContactsAsync).not.toHaveBeenCalled();
+      buttons.find((b: any) => b.text === 'Open Settings').onPress();
+      expect(openSettings).toHaveBeenCalled();
+      alertSpy.mockRestore();
+      openSettings.mockRestore();
+    });
+  });
 });
