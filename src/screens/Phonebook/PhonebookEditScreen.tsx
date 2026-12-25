@@ -6,6 +6,7 @@ import {
   Appbar,
   Button,
   HelperText,
+  List,
   Switch,
   Text,
   TextInput,
@@ -25,6 +26,7 @@ import type { PhonebookStackParamList } from '../../navigation/types';
 import { formatPhoneNumber, validateContactDraft } from '../../utils/phoneContacts';
 import { parseServerDate } from '../../utils/serverTime';
 import KeyboardSafeView from '../../components/KeyboardSafeView';
+import { AdvancedSection } from '../../components/AdvancedSection';
 
 type Props = NativeStackScreenProps<PhonebookStackParamList, 'PhonebookEdit'>;
 
@@ -275,19 +277,14 @@ const PhonebookEditScreen = ({ navigation, route }: Props) => {
         )}
 
         {existing && (
-          <View style={styles.metaRow}>
-            <Text variant="bodySmall" style={styles.meta}>
-              Dials as: {formatPhoneNumber(existing.number)}
-            </Text>
-            {!!existing.line_type && (
-              <Text variant="bodySmall" style={styles.meta}>
-                Line type: {existing.line_type}
-              </Text>
-            )}
-            <Text variant="bodySmall" style={styles.meta}>
-              Added: {(parseServerDate(existing.created_at) ?? new Date(existing.created_at)).toLocaleDateString()}
-            </Text>
-          </View>
+          <AdvancedSection testID="phone-contact-advanced" description="How Jarvis dials it">
+            <List.Item title="Dials as" description={formatPhoneNumber(existing.number)} />
+            {!!existing.line_type && <List.Item title="Line type" description={existing.line_type} />}
+            <List.Item
+              title="Added"
+              description={(parseServerDate(existing.created_at) ?? new Date(existing.created_at)).toLocaleDateString()}
+            />
+          </AdvancedSection>
         )}
 
         <Button
@@ -320,8 +317,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     gap: 12,
   },
-  metaRow: { marginTop: 24, gap: 4 },
-  meta: { opacity: 0.6 },
   saveButton: { marginTop: 24, alignSelf: 'flex-start' },
 });
 

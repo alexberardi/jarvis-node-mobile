@@ -261,7 +261,7 @@ function HlsView({ householdId, deviceId }: { householdId: string; deviceId: str
       {phase === 'starting_stream' && (
         <View style={styles.centered}>
           <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant }}>
-            Starting stream...
+            Connecting to the camera…
           </Text>
         </View>
       )}
@@ -301,7 +301,7 @@ function HlsView({ householdId, deviceId }: { householdId: string; deviceId: str
             {error}
           </Text>
           <Button mode="contained" onPress={handleRetry}>
-            Retry
+            Try again
           </Button>
         </View>
       )}

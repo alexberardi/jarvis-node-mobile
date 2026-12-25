@@ -170,6 +170,17 @@ describe('PhonebookEditScreen', () => {
       });
     });
 
+    it('keeps how Jarvis dials it under Advanced until it is pressed', async () => {
+      mockList.mockResolvedValueOnce([contact({ line_type: 'landline' })]);
+      const { getByTestId, getByText, queryByText } = renderExisting();
+      await waitFor(() => expect(getByTestId('phone-contact-advanced')).toBeTruthy());
+      expect(queryByText('Line type')).toBeNull();
+      expect(queryByText('Dials as')).toBeNull();
+      fireEvent.press(getByTestId('phone-contact-advanced'));
+      expect(getByText('Dials as')).toBeTruthy();
+      expect(getByText('landline')).toBeTruthy();
+    });
+
     it('reflects an already-blocked contact', async () => {
       mockList.mockResolvedValueOnce([contact({ do_not_call: true })]);
       const { getByTestId } = renderExisting();
