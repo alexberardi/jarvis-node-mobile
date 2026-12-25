@@ -1,11 +1,14 @@
 import { useNavigation } from '@react-navigation/native';
-import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Keyboard, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Appbar, Button, Card, List, Text, useTheme } from 'react-native-paper';
 
 import { addonSearch, kindIcons, kindNames } from '../services/deviceSetup';
 import type { LANKind } from '../types/SmartHome';
 import KeyboardSafeView from './KeyboardSafeView';
+
+/** Room left under a field the keyboard would have covered. */
+const FIELD_GAP = 16;
 
 /** One step of setting something up: a title, a sentence saying what it is for, and its main button. */
 export const SetupScreen = ({ title, step, intro, footer, children, testID }: {
@@ -19,13 +22,32 @@ export const SetupScreen = ({ title, step, intro, footer, children, testID }: {
 }) => {
   const navigation = useNavigation();
   const theme = useTheme();
+  const scroll = useRef<ScrollView>(null);
+  const offset = useRef(0);
+
+  // iOS leaves the scroll where it was when the keyboard takes its bottom part; Android moves the field up itself.
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const shown = Keyboard.addListener('keyboardDidShow', () => {
+      const area = scroll.current?.getNativeScrollRef();
+      TextInput.State.currentlyFocusedInput()?.measureInWindow((_x, y, _w, height) => {
+        area?.measureInWindow((_ax, top, _aw, visible) => {
+          const hidden = y + height + FIELD_GAP - (top + visible);
+          if (hidden > 0) scroll.current?.scrollTo({ y: offset.current + hidden });
+        });
+      });
+    });
+    return () => shown.remove();
+  }, []);
+
   return (
-    <KeyboardSafeView style={{ backgroundColor: theme.colors.background }}>
+    <KeyboardSafeView iosBehavior="padding" style={{ backgroundColor: theme.colors.background }}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} testID="setup-back" />
         <Appbar.Content title={step ?? ''} titleStyle={styles.step} />
       </Appbar.Header>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID={testID}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" testID={testID}
+        scrollEventThrottle={16} onScroll={(e) => { offset.current = e.nativeEvent.contentOffset.y; }}>
         <Text variant="headlineSmall" style={styles.title} accessibilityRole="header">{title}</Text>
         {intro && <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>{intro}</Text>}
         {children}

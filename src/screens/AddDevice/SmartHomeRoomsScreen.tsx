@@ -89,7 +89,7 @@ const SmartHomeRoomsScreen = ({ navigation, route }: Props) => {
             </Card>
           ))}
           {loose.length > 0 && (
-            <Card mode="contained" testID="room-none">
+            <Card mode="outlined" testID="room-none">
               <Card.Content>
                 <Text variant="titleMedium">{loose.length} without a room</Text>
                 <Text variant="bodySmall" style={muted}>Jarvis can still control them by name.</Text>
