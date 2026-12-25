@@ -94,7 +94,13 @@ const PhonebookListScreen = () => {
   // The contacts permission is asked here, on the tap, never on mount: someone
   // who never imports is never asked.
   const handleImport = useCallback(async () => {
-    const { granted } = await Contacts.requestPermissionsAsync();
+    let granted: boolean;
+    try {
+      ({ granted } = await Contacts.requestPermissionsAsync());
+    } catch {
+      Alert.alert('Error', 'Could not open your contacts');
+      return;
+    }
     if (!granted) {
       Alert.alert(
         'Jarvis can’t see your contacts',

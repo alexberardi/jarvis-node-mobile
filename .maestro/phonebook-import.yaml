@@ -38,14 +38,6 @@ env:
     direction: DOWN
 - tapOn:
     id: "phonebook-import"
-# The system dialog only shows if the launch grant did not stick.
-- runFlow:
-    when:
-      visible:
-        id: "com.android.permissioncontroller:id/permission_allow_button"
-    commands:
-      - tapOn:
-          id: "com.android.permissioncontroller:id/permission_allow_button"
 - extendedWaitUntil:
     visible:
       id: "import-save"

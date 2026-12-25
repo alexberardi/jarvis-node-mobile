@@ -196,5 +196,17 @@ describe('PhonebookListScreen', () => {
       alertSpy.mockRestore();
       openSettings.mockRestore();
     });
+
+    it('shows an error when the permission request itself fails', async () => {
+      Contacts.requestPermissionsAsync.mockRejectedValueOnce(new Error('boom'));
+      const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      mockList.mockResolvedValueOnce([]);
+      const { getByTestId } = render(<PhonebookListScreen />, { wrapper });
+      await waitFor(() => expect(getByTestId('phonebook-import')).toBeTruthy());
+      fireEvent.press(getByTestId('phonebook-import'));
+      await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Error', 'Could not open your contacts'));
+      expect(mockNavigate).not.toHaveBeenCalled();
+      alertSpy.mockRestore();
+    });
   });
 });
