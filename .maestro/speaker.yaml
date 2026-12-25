@@ -1,0 +1,131 @@
+appId: com.jarvis.nodemobile
+name: Devices, speakers by room and a speaker's page
+# Simple setup 5b (jarvis-server docs/SIMPLE-SETUP.md, mockups PhoneDevices and PhoneSpeaker):
+# the seeded speakers sit in their rooms on the Devices tab (dev-living-room says it is
+# offline), and dev-kitchen's page (src/screens/Devices/SpeakerScreen.tsx) shows how it is
+# doing, the volume, Test sound, its room with Change, and Advanced with its id.
+# Nothing is saved: the Change dialog is cancelled, so the seeded names and rooms stay as the
+# other flows expect. The sandbox's node is not running, so the volume and the test sound
+# need a live speaker; when the speaker still counts as online (verify stamped it just now),
+# Test sound is pressed and must answer with a sentence. SpeakerScreen.test.tsx drives saving.
+tags:
+  - devices
+  - e2e
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+  # scripts/seed-dev.py's fixed node ids: dev-kitchen and dev-living-room.
+  NODE_ID: "5eed0000-0000-4000-8000-00000000a0de"
+  LIVING_NODE_ID: "5eed0000-0000-4000-8000-00000000117e"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- tapOn:
+    id: "tab-devices"
+- extendedWaitUntil:
+    visible:
+      text: "Kitchen Ceiling"
+    timeout: 20000
+
+# Devices by room: the living-room speaker's row says it is offline.
+- scrollUntilVisible:
+    element:
+      id: "speaker-row-${LIVING_NODE_ID}"
+    direction: DOWN
+- assertVisible:
+    text: ".*Jarvis speaker · Offline\\..*"
+- scrollUntilVisible:
+    element:
+      id: "speaker-row-${NODE_ID}"
+    direction: UP
+- assertVisible:
+    text: "KITCHEN"
+- tapOn:
+    id: "speaker-row-${NODE_ID}"
+
+# The speaker's page
+- extendedWaitUntil:
+    visible:
+      id: "speaker-status"
+    timeout: 15000
+- assertVisible:
+    id: "speaker-test-sound"
+- assertVisible:
+    id: "speaker-room"
+    text: "[Kk]itchen"
+- runFlow:
+    when:
+      visible:
+        id: "speaker-status"
+        text: "Working"
+    commands:
+      - tapOn:
+          id: "speaker-test-sound"
+      - extendedWaitUntil:
+          visible:
+            id: "speaker-note"
+          timeout: 15000
+
+# Change: one dialog for the name and the room; cancelled.
+- tapOn:
+    id: "speaker-change"
+- extendedWaitUntil:
+    visible:
+      id: "speaker-change-name"
+    timeout: 10000
+- assertVisible:
+    id: "speaker-change-room-Kitchen"
+- tapOn:
+    id: "speaker-change-cancel"
+- extendedWaitUntil:
+    notVisible:
+      id: "speaker-change-name"
+    timeout: 10000
+
+# Advanced: the id and the way to its full settings, folded until opened.
+- assertNotVisible:
+    id: "speaker-settings"
+- scrollUntilVisible:
+    element:
+      id: "advanced-speaker-toggle"
+    direction: DOWN
+- tapOn:
+    id: "advanced-speaker-toggle"
+- scrollUntilVisible:
+    element:
+      id: "speaker-settings"
+    direction: DOWN
+- assertVisible:
+    text: "Speaker id: ${NODE_ID}"
+- back
+- extendedWaitUntil:
+    visible:
+      id: "speaker-row-${NODE_ID}"
+    timeout: 10000
+
+# Its full settings (wake word, microphone, key, remove) open on the Household tab.
+- tapOn:
+    id: "speaker-row-${NODE_ID}"
+- scrollUntilVisible:
+    element:
+      id: "advanced-speaker-toggle"
+    direction: DOWN
+- tapOn:
+    id: "advanced-speaker-toggle"
+- scrollUntilVisible:
+    element:
+      id: "speaker-settings"
+    direction: DOWN
+- tapOn:
+    id: "speaker-settings"
+- extendedWaitUntil:
+    visible:
+      id: "node-card-packages"
+    timeout: 15000
+- tapOn:
+    id: "tab-devices"
+- extendedWaitUntil:
+    visible:
+      id: "speaker-status"
+    timeout: 10000

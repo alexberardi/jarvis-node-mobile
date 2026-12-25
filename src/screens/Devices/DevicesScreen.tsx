@@ -22,11 +22,13 @@ import {
   pollDeviceList,
   requestDeviceList,
 } from '../../api/smartHomeApi';
+import { listNodes, type NodeInfo } from '../../api/nodeApi';
 import { useAuth } from '../../auth/AuthContext';
 import type { DeviceListItem, ExternalDeviceItem, Room } from '../../types/SmartHome';
 import type { DevicesStackParamList } from '../../navigation/types';
 import { pageTitleStyle } from '../../theme';
 import DeviceRow from '../../components/DeviceRow';
+import { NO_ROOM, speakerRoom, speakerStatus, speakersOf, speakerTitle } from '../../utils/speakers';
 
 type Nav = NativeStackNavigationProp<DevicesStackParamList>;
 
@@ -51,12 +53,44 @@ interface DeviceGroup {
   title: string;
   key: string;
   devices: DeviceListItem[];
+  speakers: NodeInfo[];
 }
 
 interface ExternalDeviceGroup {
   title: string;
   key: string;
   devices: ExternalDeviceItem[];
+  speakers: NodeInfo[];
+}
+
+const NO_ROOM_KEY = '__unassigned';
+
+/**
+ * Puts the household's Jarvis speakers into the room groups (simple setup 5b, PhoneDevices):
+ * a speaker joins the group whose room has its room's name, a room only a speaker names gets
+ * its own group, and one with no room joins "No room yet", which stays last.
+ */
+export function placeSpeakers<G extends { title: string; key: string; speakers: NodeInfo[] }>(
+  groups: G[],
+  speakers: NodeInfo[],
+  keyForRoom: (room: string) => string | undefined,
+  empty: (title: string, key: string) => G,
+): G[] {
+  const out = [...groups];
+  for (const n of speakers) {
+    const room = speakerRoom(n);
+    const key = room ? (keyForRoom(room) ?? `speaker-room:${room.toLowerCase()}`) : NO_ROOM_KEY;
+    let g = out.find((x) => x.key === key);
+    if (!g) {
+      g = empty(room ?? NO_ROOM, key);
+      out.push(g);
+    }
+    g.speakers.push(n);
+  }
+  return [
+    ...out.filter((g) => g.key !== NO_ROOM_KEY).sort((a, b) => a.title.localeCompare(b.title)),
+    ...out.filter((g) => g.key === NO_ROOM_KEY),
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -169,12 +203,22 @@ const DevicesScreen = () => {
     staleTime: 30_000,
   });
 
+  // The household's Jarvis speakers, in their rooms beside the devices.
+  const { data: nodes } = useQuery({
+    queryKey: ['nodes', householdId],
+    queryFn: () => listNodes(householdId!),
+    enabled: !!householdId,
+    staleTime: 30_000,
+  });
+  const speakers = speakersOf(nodes);
+
   // Refresh the config when the screen is focused (Settings may have changed it), and the DB
   // devices (only when not external)
   useFocusEffect(
     useCallback(() => {
       if (householdId) {
         queryClient.invalidateQueries({ queryKey: ['smartHomeConfig', householdId] });
+        queryClient.invalidateQueries({ queryKey: ['nodes', householdId] });
       }
       if (householdId && !useExternal) {
         queryClient.invalidateQueries({ queryKey: ['devices', householdId] });
@@ -197,7 +241,7 @@ const DevicesScreen = () => {
   const roomMap = new Map<string, Room>();
   rooms?.forEach((r) => roomMap.set(r.id, r));
 
-  const dbGroups: DeviceGroup[] = [];
+  let dbGroups: DeviceGroup[] = [];
   if (!useExternal && devices) {
     const byRoom = new Map<string | null, DeviceListItem[]>();
     for (const d of devices) {
@@ -214,35 +258,63 @@ const DevicesScreen = () => {
     });
     for (const key of sortedKeys) {
       dbGroups.push({
-        title: key ? (roomMap.get(key)?.name ?? 'Unknown Room') : 'Unassigned',
-        key: key ?? '__unassigned',
+        title: key ? (roomMap.get(key)?.name ?? 'Unknown Room') : NO_ROOM,
+        key: key ?? NO_ROOM_KEY,
         devices: byRoom.get(key)!,
+        speakers: [],
       });
     }
+  }
+  if (!useExternal) {
+    dbGroups = placeSpeakers(
+      dbGroups,
+      speakers,
+      (room) => rooms?.find((r) => r.name.trim().toLowerCase() === room.toLowerCase())?.id,
+      (title, key) => ({ title, key, devices: [], speakers: [] }),
+    );
   }
 
   // External devices grouped by area
-  const extGroups: ExternalDeviceGroup[] = [];
-  if (useExternal && externalDevices.length > 0) {
+  let extGroups: ExternalDeviceGroup[] = [];
+  if (useExternal) {
     const byArea = new Map<string, ExternalDeviceItem[]>();
     for (const d of externalDevices) {
-      const area = d.area || 'Unassigned';
+      const area = d.area || NO_ROOM;
       if (!byArea.has(area)) byArea.set(area, []);
       byArea.get(area)!.push(d);
     }
-    const sortedAreas = [...byArea.keys()].sort((a, b) => {
-      if (a === 'Unassigned') return 1;
-      if (b === 'Unassigned') return -1;
-      return a.localeCompare(b);
-    });
-    for (const area of sortedAreas) {
+    for (const area of byArea.keys()) {
       extGroups.push({
         title: area,
-        key: area,
+        key: area === NO_ROOM ? NO_ROOM_KEY : area,
         devices: byArea.get(area)!,
+        speakers: [],
       });
     }
+    extGroups = placeSpeakers(
+      extGroups,
+      speakers,
+      (room) => [...byArea.keys()].find((a) => a !== NO_ROOM && a.toLowerCase() === room.toLowerCase()),
+      (title, key) => ({ title, key, devices: [], speakers: [] }),
+    );
   }
+
+  // A Jarvis speaker's row: its status as a sentence when it is offline; it opens its page.
+  const speakerRows = (list: NodeInfo[]) =>
+    list.map((n) => (
+      <React.Fragment key={`speaker-${n.node_id}`}>
+        <List.Item
+          testID={`speaker-row-${n.node_id}`}
+          title={speakerTitle(n)}
+          description={n.online ? 'Jarvis speaker' : `Jarvis speaker · ${speakerStatus(n)}`}
+          descriptionStyle={n.online ? undefined : { color: theme.colors.error }}
+          left={(props) => <List.Icon {...props} icon="speaker" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+          onPress={() => navigation.navigate('Speaker', { nodeId: n.node_id })}
+        />
+        <Divider />
+      </React.Fragment>
+    ));
 
   if (!householdId) {
     return (
@@ -274,9 +346,9 @@ const DevicesScreen = () => {
       refetchDevices();
     }
   }, [smartHomeConfig, refetchConfig, useExternal, primaryNodeId, refetchExternal, refetchDevices]);
-  const isEmpty = useExternal
-    ? externalDevices.length === 0 && !externalLoading
-    : !devices || devices.length === 0;
+  const isEmpty =
+    speakers.length === 0 &&
+    (useExternal ? externalDevices.length === 0 && !externalLoading : !devices || devices.length === 0);
   // The empty and error states can be pulled too (with no list there was nothing to pull).
   const pullable = (children: React.ReactNode, testID: string) => (
     <ScrollView
@@ -355,6 +427,7 @@ const DevicesScreen = () => {
           renderItem={({ item: group }) => (
             <List.Section>
               <List.Subheader>{group.title.toUpperCase()}</List.Subheader>
+              {speakerRows(group.speakers)}
               {group.devices.map((device) => {
                 const icon = DOMAIN_ICONS[device.domain] || 'devices';
                 const subtitle = [
@@ -412,6 +485,7 @@ const DevicesScreen = () => {
           renderItem={({ item: group }) => (
             <List.Section>
               <List.Subheader>{group.title.toUpperCase()}</List.Subheader>
+              {speakerRows(group.speakers)}
               {group.devices.map((device) => (
                 <React.Fragment key={device.id}>
                   <DeviceRow

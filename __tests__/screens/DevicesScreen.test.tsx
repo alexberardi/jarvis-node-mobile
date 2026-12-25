@@ -37,12 +37,14 @@ let mockRoomsQuery: Record<string, unknown> = {
 };
 
 let mockConfigQuery: Record<string, unknown> = { data: null, isLoading: false, isError: false, error: null };
+let mockNodesQuery: Record<string, unknown> = { data: undefined, isLoading: false, isError: false, error: null };
 
 jest.mock('@tanstack/react-query', () => ({
   useQuery: (opts: { queryKey: string[] }) => {
     if (opts.queryKey[0] === 'devices') return mockDevicesQuery;
     if (opts.queryKey[0] === 'rooms') return mockRoomsQuery;
     if (opts.queryKey[0] === 'smartHomeConfig') return mockConfigQuery;
+    if (opts.queryKey[0] === 'nodes') return mockNodesQuery;
     return { data: undefined, isLoading: false, isError: false, error: null };
   },
   useQueryClient: () => ({
@@ -54,6 +56,34 @@ jest.mock('../../src/api/smartHomeApi', () => ({
   listDevices: jest.fn(),
   listRooms: jest.fn(),
 }));
+
+jest.mock('../../src/api/nodeApi', () => ({
+  listNodes: jest.fn(),
+}));
+
+const speaker = (over: Record<string, unknown> = {}) => ({
+  node_id: 'node-1',
+  room: 'Kitchen',
+  name: 'Kitchen speaker',
+  online: true,
+  last_seen: null,
+  household_id: 'hh-1',
+  node_kind: null,
+  install_mode: null,
+  ...over,
+});
+
+const kitchen = {
+  id: 'room-k', household_id: 'hh-1', name: 'Kitchen', normalized_name: 'kitchen', icon: null,
+  ha_area_id: null, parent_room_id: null, device_count: 1, node_count: 1, created_at: '', updated_at: '',
+};
+const plug = {
+  id: 'dev-1', household_id: 'hh-1', room_id: 'room-k', entity_id: 'switch.coffee',
+  name: 'Coffee plug', domain: 'switch', device_class: null, manufacturer: null,
+  model: null, source: 'direct', protocol: null, local_ip: null, mac_address: null,
+  cloud_id: null, ha_device_id: null, is_controllable: true, is_active: true,
+  room_name: 'Kitchen', supported_actions: null, created_at: '', updated_at: '',
+};
 
 let mockAuthState: Record<string, unknown> = {
   activeHouseholdId: 'hh-1',
@@ -75,6 +105,7 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 describe('DevicesScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockNodesQuery = { data: undefined, isLoading: false, isError: false, error: null };
     mockAuthState = {
       activeHouseholdId: 'hh-1',
       households: [{ id: 'hh-1', name: 'Test Home', role: 'admin' }],
@@ -255,7 +286,7 @@ describe('DevicesScreen', () => {
 
     // Room group header
     expect(getByText('LIVING ROOM')).toBeTruthy();
-    expect(getByText('UNASSIGNED')).toBeTruthy();
+    expect(getByText('NO ROOM YET')).toBeTruthy();
 
     // Device names
     expect(getByText('Ceiling Light')).toBeTruthy();
@@ -281,6 +312,85 @@ describe('DevicesScreen', () => {
     fireEvent.press(getByTestId('device-row-dev-1'));
 
     expect(mockNavigate).toHaveBeenCalledWith('DeviceEdit', { deviceId: 'dev-1', householdId: 'hh-1' });
+  });
+
+  // Simple setup 5b (PhoneDevices): the household's Jarvis speakers sit in their rooms.
+  describe('Jarvis speakers', () => {
+    it('shows a speaker under the room with its name, beside that room\'s devices', () => {
+      mockRoomsQuery = { data: [kitchen], isLoading: false };
+      mockDevicesQuery = { data: [plug], isLoading: false, refetch: jest.fn() };
+      mockNodesQuery = { data: [speaker({ room: 'kitchen' })], isLoading: false };
+
+      const { getByText, getAllByText, getByTestId } = render(<DevicesScreen />, { wrapper });
+
+      expect(getAllByText('KITCHEN')).toHaveLength(1);
+      expect(getByText('Kitchen speaker')).toBeTruthy();
+      expect(getByText('Jarvis speaker')).toBeTruthy();
+      expect(getByText('Coffee plug')).toBeTruthy();
+      expect(getByTestId('speaker-row-node-1')).toBeTruthy();
+    });
+
+    it('puts a speaker with no room under "No room yet", last', () => {
+      mockRoomsQuery = { data: [kitchen], isLoading: false };
+      mockDevicesQuery = { data: [plug], isLoading: false, refetch: jest.fn() };
+      mockNodesQuery = { data: [speaker({ room: null, name: null })], isLoading: false };
+
+      const { getByText, getAllByText } = render(<DevicesScreen />, { wrapper });
+
+      expect(getByText('NO ROOM YET')).toBeTruthy();
+      expect(getByText('Unnamed speaker')).toBeTruthy();
+      expect(getAllByText(/^(KITCHEN|NO ROOM YET)$/).map((t) => t.props.children)).toEqual(['KITCHEN', 'NO ROOM YET']);
+    });
+
+    it('gives a room only a speaker names its own group, and lists speakers with no devices yet', () => {
+      mockDevicesQuery = { data: [], isLoading: false, refetch: jest.fn() };
+      mockNodesQuery = { data: [speaker({ room: 'Bedroom', name: null })], isLoading: false };
+
+      const { getByText, queryByTestId } = render(<DevicesScreen />, { wrapper });
+
+      expect(queryByTestId('devices-empty')).toBeNull();
+      expect(getByText('BEDROOM')).toBeTruthy();
+      expect(getByText('Bedroom speaker')).toBeTruthy();
+    });
+
+    it('says when a speaker is offline', () => {
+      mockDevicesQuery = { data: [], isLoading: false, refetch: jest.fn() };
+      mockNodesQuery = { data: [speaker({ online: false })], isLoading: false };
+
+      const { getByText } = render(<DevicesScreen />, { wrapper });
+
+      expect(getByText(/Jarvis speaker · Offline\./)).toBeTruthy();
+    });
+
+    it('leaves out the desktop agents on computers', () => {
+      mockDevicesQuery = { data: [], isLoading: false, refetch: jest.fn() };
+      mockNodesQuery = { data: [speaker({ node_id: 'pc', node_kind: 'desktop', room: 'desktop', name: 'Laptop' })], isLoading: false };
+
+      const { queryByText, getByTestId } = render(<DevicesScreen />, { wrapper });
+
+      expect(queryByText('Laptop')).toBeNull();
+      expect(getByTestId('devices-empty')).toBeTruthy();
+    });
+
+    it('opens the speaker\'s page when tapped', () => {
+      mockDevicesQuery = { data: [], isLoading: false, refetch: jest.fn() };
+      mockNodesQuery = { data: [speaker()], isLoading: false };
+
+      const { getByTestId } = render(<DevicesScreen />, { wrapper });
+      fireEvent.press(getByTestId('speaker-row-node-1'));
+
+      expect(mockNavigate).toHaveBeenCalledWith('Speaker', { nodeId: 'node-1' });
+    });
+
+    it('shows speakers in their area when the devices come from the home\'s device manager', () => {
+      mockConfigQuery = { data: { use_external_devices: true, primary_node_id: null }, isLoading: false, isError: false, error: null };
+      mockNodesQuery = { data: [speaker()], isLoading: false };
+
+      const { getByText } = render(<DevicesScreen />, { wrapper });
+
+      expect(getByText('KITCHEN')).toBeTruthy();
+      expect(getByText('Kitchen speaker')).toBeTruthy();
+    });
   });
 
   it('opens Rooms from the devices-rooms-button', () => {
