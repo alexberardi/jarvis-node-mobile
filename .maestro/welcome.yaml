@@ -39,7 +39,7 @@ tags:
 - evalScript: ${output.server = maestro.copiedText}
 
 # A sign-in link with a code the server doesn't know
-- openLink: "jarvis://signin?server=${output.server}&code=E2E-UNKNOWN-CODE"
+- openLink: "jarvis://signin?server=${output.server}&code=E2E-UNKNOWN-CODE-0000000000"
 - extendedWaitUntil:
     visible:
       id: "qr-signin-problem"

@@ -7,8 +7,8 @@ import { Appbar, Button, Text, useTheme } from 'react-native-paper';
 import { useAuth } from '../../auth/AuthContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { AuthStackParamList } from '../../navigation/types';
+import { fetchServiceUrls } from '../../services/configDiscoveryService';
 import {
-  markSigninPointed,
   parseSigninUrl,
   peekPendingSignin,
   sameServer,
@@ -18,7 +18,7 @@ import {
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'QrSignIn'>;
 
-type Problem = 'expired' | 'unreachable' | 'failed' | 'noServer';
+type Problem = 'expired' | 'unreachable' | 'failed' | 'noServer' | 'signedIn';
 
 export const PROBLEMS: Record<Problem, string> = {
   expired: 'This code has expired. Show a new one on your computer and scan again.',
@@ -26,6 +26,7 @@ export const PROBLEMS: Record<Problem, string> = {
     "This phone can't reach your Jarvis. Make sure it's on the same Wi-Fi as your computer, then scan again.",
   failed: "Jarvis couldn't sign you in. Show a new code on your computer and scan again.",
   noServer: 'Open Jarvis on your home Wi-Fi and scan again, or enter your server under Advanced.',
+  signedIn: 'This phone is already signed in to Jarvis. Sign out first to sign in as someone else.',
 };
 
 const NOT_A_CODE = "That isn't a Jarvis sign-in code. Scan the one Jarvis shows on your computer.";
@@ -33,12 +34,16 @@ const NOT_A_CODE = "That isn't a Jarvis sign-in code. Scan the one Jarvis shows 
 /**
  * QR sign-in (SIMPLE-SETUP N2): scans the code the web app shows, or redeems a link the
  * phone's camera opened (App.tsx). A link with no server signs in on the server the app
- * already knows. Pointing the app at the link's server remounts the
- * whole app; the link waits in utils/signinLink and the Welcome screen brings it back here.
+ * already knows. A link naming another server is redeemed there first; only once that signed
+ * in does the app point itself at the server (which remounts it, signed in). A failed code
+ * leaves the phone on its old server. A phone holding a session refuses links.
  */
 const QrSignInScreen = ({ navigation }: Props) => {
   const theme = useTheme();
-  const { loginWithCode } = useAuth();
+  const {
+    loginWithCode,
+    state: { hasStoredSession },
+  } = useAuth();
   const { config, manualUrl, fallbackMessage, setManualUrl } = useConfig();
   const [permission, requestPermission] = useCameraPermissions();
 
@@ -48,39 +53,36 @@ const QrSignInScreen = ({ navigation }: Props) => {
   const running = useRef(false);
 
   const redeem = useCallback(async () => {
-    const link = peekPendingSignin();
+    const link = takePendingSignin();
     if (!link) {
       setWorking(false);
       return;
     }
+    const fail = (p: Problem) => {
+      setProblem(p);
+      setWorking(false);
+    };
+    if (hasStoredSession) return fail('signedIn');
     const current = manualUrl ?? config.configServiceUrl;
-    // A link with no server (behind a tunnel or proxy) signs in on the server the app knows.
-    if (!link.server && !current) {
-      takePendingSignin();
-      setProblem('noServer');
-      setWorking(false);
-      return;
-    }
-    if (link.server && !sameServer(link.server, current) && !link.pointed) {
-      markSigninPointed();
-      await setManualUrl(link.server);
-      return;
-    }
-    takePendingSignin();
-    if ((link.server && !sameServer(link.server, current)) || fallbackMessage || !config.authBaseUrl) {
-      setProblem('unreachable');
-      setWorking(false);
-      return;
-    }
     try {
-      // On success the app swaps to the signed-in screens; this one goes away.
-      await loginWithCode(link.code);
+      if (!link.server || sameServer(link.server, current)) {
+        // A link with no server (behind a tunnel or proxy) signs in on the server the app knows.
+        if (!current) return fail('noServer');
+        if (fallbackMessage || !config.authBaseUrl) return fail('unreachable');
+        // On success the app swaps to the signed-in screens; this one goes away.
+        await loginWithCode(link.code);
+        return;
+      }
+      const target = await fetchServiceUrls(link.server);
+      if (!target) return fail('unreachable');
+      await loginWithCode(link.code, { configServiceUrl: link.server, authBaseUrl: target.authBaseUrl });
     } catch (err: unknown) {
       const response = (err as { response?: { status?: number } })?.response;
-      setProblem(!response ? 'unreachable' : response.status === 401 ? 'expired' : 'failed');
-      setWorking(false);
+      return fail(!response ? 'unreachable' : response.status === 401 ? 'expired' : 'failed');
     }
-  }, [config.authBaseUrl, config.configServiceUrl, fallbackMessage, loginWithCode, manualUrl, setManualUrl]);
+    // Signed in on the link's server: point the app there. It remounts and restores the session.
+    await setManualUrl(link.server);
+  }, [config.authBaseUrl, config.configServiceUrl, fallbackMessage, hasStoredSession, loginWithCode, manualUrl, setManualUrl]);
 
   useEffect(() => {
     if (!working || running.current) return;

@@ -135,7 +135,7 @@ describe('LandingScreen', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Register');
   });
 
-  it('carries on with a sign-in link that is waiting (after the app pointed itself at its server)', () => {
+  it('carries on with a sign-in link that is waiting', () => {
     setPendingSignin({ server: SERVER, code: 'abc' });
     render(<LandingScreen navigation={mockNavigation} route={{} as any} />, { wrapper });
 

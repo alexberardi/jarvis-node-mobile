@@ -30,10 +30,10 @@ jest.mock('../../src/services/tokenStorage', () => ({
   biometricCapable: jest.fn(() => false),
 }));
 
-// AuthProvider reads useConfig() (rediscover, used only on logout); stub it so
+// AuthProvider reads useConfig() (rediscover on logout, the server a session belongs to); stub it so
 // the test doesn't need the real ConfigProvider / config discovery.
 jest.mock('../../src/contexts/ConfigContext', () => ({
-  useConfig: () => ({ rediscover: jest.fn() }),
+  useConfig: () => ({ rediscover: jest.fn(), config: { configServiceUrl: 'http://localhost:7700' } }),
 }));
 
 const HOUSEHOLDS = [

@@ -39,8 +39,7 @@ const LandingScreen = ({ navigation }: Props) => {
     if (signOutNotice) navigation.navigate('Login');
   }, [signOutNotice, navigation]);
 
-  // A sign-in link is on its way (pointing the app at its server remounted everything):
-  // carry on with it.
+  // A sign-in link the camera opened while this screen wasn't up yet: carry on with it.
   useEffect(() => {
     if (peekPendingSignin()) navigation.navigate('QrSignIn');
   }, [navigation]);

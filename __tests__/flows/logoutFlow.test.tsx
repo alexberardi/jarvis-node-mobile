@@ -36,7 +36,7 @@ jest.mock('../../src/services/tokenStorage', () => ({
 }));
 
 jest.mock('../../src/contexts/ConfigContext', () => ({
-  useConfig: () => ({ rediscover: jest.fn().mockResolvedValue(undefined) }),
+  useConfig: () => ({ rediscover: jest.fn().mockResolvedValue(undefined), config: { configServiceUrl: 'http://localhost:7700' } }),
 }));
 
 // K2 in-memory userId reset is part of the wipe; mock the leaf.

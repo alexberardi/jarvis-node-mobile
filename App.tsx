@@ -124,17 +124,18 @@ const PresenceManager: React.FC<{ children: React.ReactNode }> = ({ children }) 
  */
 const DeepLinkManager: React.FC<{ navReady: boolean }> = ({ navReady }) => {
   const {
-    state: { isAuthenticated, isLoading },
+    state: { isAuthenticated, isLoading, hasStoredSession },
   } = useAuth();
 
   // Ref so the URL event callback (registered once) always sees current state.
   const canRouteRef = useRef(false);
   canRouteRef.current = navReady && isAuthenticated && !isLoading;
-  const authRef = useRef({ isLoading, isAuthenticated, navReady });
-  authRef.current = { isLoading, isAuthenticated, navReady };
+  const authRef = useRef({ isLoading, isAuthenticated, hasStoredSession, navReady });
+  authRef.current = { isLoading, isAuthenticated, hasStoredSession, navReady };
 
   // A QR sign-in link (jarvis://signin, SIMPLE-SETUP N2) the phone's camera opened: the
-  // QrSignIn screen redeems it. Signed in already: say so rather than switch accounts.
+  // QrSignIn screen redeems it. Signed in already, or a session still in the keychain (a
+  // cancelled biometric unlock): say so rather than switch accounts or servers.
   const routeSignin = useCallback(() => {
     const action = signinLinkAction(authRef.current);
     if (action === 'signed-in') {
@@ -186,7 +187,7 @@ const DeepLinkManager: React.FC<{ navReady: boolean }> = ({ navReady }) => {
   useEffect(() => {
     focusChat();
     routeSignin();
-  }, [navReady, isAuthenticated, isLoading, focusChat, routeSignin]);
+  }, [navReady, isAuthenticated, isLoading, hasStoredSession, focusChat, routeSignin]);
 
   return null;
 };

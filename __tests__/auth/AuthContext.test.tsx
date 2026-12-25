@@ -71,6 +71,8 @@ const setSecureTokens = (
   );
 };
 
+const SESSION_SERVER = '@jarvis/session_server';
+
 describe('AuthContext', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -322,6 +324,103 @@ describe('AuthContext', () => {
 
       expect(result.current.state.isAuthenticated).toBe(false);
       expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+    });
+
+    it('with another server: redeems there and only stores the session, issued by that server', async () => {
+      (authApi.post as jest.Mock).mockResolvedValue({
+        data: {
+          access_token: 'far-access',
+          refresh_token: 'far-refresh',
+          token_type: 'bearer',
+          user: { id: 4, email: 'far@example.com' },
+        },
+      });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      await act(async () => {
+        await result.current.loginWithCode('code', {
+          configServiceUrl: 'http://far:7700',
+          authBaseUrl: 'http://far:7701',
+        });
+      });
+
+      expect(authApi.post).toHaveBeenCalledWith('http://far:7701/auth/signin-codes/redeem', { code: 'code' });
+      expect(SecureStore.setItemAsync).toHaveBeenCalledWith('jarvis_refresh_token', 'far-refresh', expect.any(Object));
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(SESSION_SERVER, 'http://far:7700');
+      // Not signed in on the current server: the caller points the app there and the remount restores it.
+      expect(result.current.state.isAuthenticated).toBe(false);
+      expect(result.current.state.hasStoredSession).toBe(true);
+    });
+  });
+
+  describe('the stored session is bound to its server', () => {
+    it('login records the server that issued the session', async () => {
+      (authApi.post as jest.Mock).mockResolvedValue({
+        data: { access_token: 'a', refresh_token: 'r', token_type: 'bearer', user: { id: 1, email: 'u@e.com' } },
+      });
+      (authApi.get as jest.Mock).mockResolvedValue({ data: [] });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+      await act(async () => {
+        await result.current.login('u@e.com', 'pw');
+      });
+
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(SESSION_SERVER, 'http://localhost:7700');
+      expect(result.current.state.hasStoredSession).toBe(true);
+    });
+
+    it('restores a session issued by the server the app is pointed at', async () => {
+      setSecureTokens('a1', 'r1');
+      (AsyncStorage.getItem as jest.Mock).mockImplementation((key: string) =>
+        Promise.resolve(key === SESSION_SERVER ? 'http://LOCALHOST:7700/' : null),
+      );
+      (AsyncStorage.multiGet as jest.Mock).mockResolvedValue([
+        ['@jarvis/user', JSON.stringify({ id: 1, email: 'u@e.com' })],
+        ['@jarvis/active_household_id', null],
+      ]);
+      (authApi.get as jest.Mock).mockResolvedValue({ data: [] });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      expect(result.current.state.isAuthenticated).toBe(true);
+    });
+
+    it('leaves a session another server issued unread: never restored, never sent', async () => {
+      setSecureTokens('a1', 'r1');
+      (AsyncStorage.getItem as jest.Mock).mockImplementation((key: string) =>
+        Promise.resolve(key === SESSION_SERVER ? 'http://evil.example:7700' : null),
+      );
+      (AsyncStorage.multiGet as jest.Mock).mockResolvedValue([
+        ['@jarvis/user', JSON.stringify({ id: 1, email: 'u@e.com' })],
+        ['@jarvis/active_household_id', null],
+      ]);
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      expect(result.current.state.isAuthenticated).toBe(false);
+      expect(result.current.state.hasStoredSession).toBe(true);
+      expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+      expect(authApi.post).not.toHaveBeenCalled();
+
+      let ok: boolean | undefined;
+      await act(async () => {
+        ok = await result.current.unlockWithBiometrics();
+      });
+      expect(ok).toBe(false);
+      expect(result.current.state.isAuthenticated).toBe(false);
+      expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+    });
+
+    it('a signed-out phone with an empty keychain has no stored session', async () => {
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      expect(result.current.state.hasStoredSession).toBe(false);
     });
   });
 
@@ -729,6 +828,8 @@ describe('AuthContext', () => {
       expect(result.current.state.isAuthenticated).toBe(false);
       expect(result.current.state.biometricEnabled).toBe(true);
       expect(SecureStore.deleteItemAsync).not.toHaveBeenCalledWith('jarvis_refresh_token');
+      // The locked session still counts: a QR sign-in link must not move this phone.
+      expect(result.current.state.hasStoredSession).toBe(true);
     });
 
     it('preserves biometricEnabled when bootstrap throws unexpectedly (Unlock button survives)', async () => {

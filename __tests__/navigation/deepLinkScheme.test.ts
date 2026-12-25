@@ -87,9 +87,9 @@ describe('Google OAuth redirect scheme registration', () => {
 // which only reaches the app if both platforms route jarvis://signin to it.
 describe('QR sign-in link registration', () => {
   it('is the link signinLink.ts parses', () => {
-    expect(parseSigninUrl('jarvis://signin?server=http://h:7700&code=c')).toEqual({
+    expect(parseSigninUrl('jarvis://signin?server=http://h:7700&code=Q2hvb3NlIGEgY29kZSBsaWtlIHRoaXMgb25lXzEyMzQ')).toEqual({
       server: 'http://h:7700',
-      code: 'c',
+      code: 'Q2hvb3NlIGEgY29kZSBsaWtlIHRoaXMgb25lXzEyMzQ',
     });
   });
 

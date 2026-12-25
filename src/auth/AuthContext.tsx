@@ -43,6 +43,9 @@ export interface AuthState {
   accessToken: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
+  /** Tokens are in the keychain, signed in or not (a cancelled biometric unlock, or a
+   *  session issued by another server). A QR sign-in link is refused while true. */
+  hasStoredSession: boolean;
   isLoading: boolean;
   households: Household[];
   activeHouseholdId: string | null;
@@ -83,6 +86,7 @@ import {
   ACTIVE_HOUSEHOLD_KEY,
   MUST_CHANGE_PASSWORD_KEY,
   BG_PRESENCE_ENABLED_KEY,
+  SESSION_SERVER_KEY,
 } from '../config/storageKeys';
 import {
   getTokens,
@@ -94,12 +98,14 @@ import {
   readTokenForBg,
   decodeJwtExpSeconds,
 } from '../services/tokenStorage';
+import { sameServer } from '../utils/signinLink';
 
 const initialState: AuthState = {
   user: null,
   accessToken: null,
   refreshToken: null,
   isAuthenticated: false,
+  hasStoredSession: false,
   isLoading: true,
   households: [],
   activeHouseholdId: null,
@@ -121,8 +127,9 @@ type AuthContextValue = {
   state: AuthState;
   login: (email: string, password: string, opts?: { enableBiometric?: boolean }) => Promise<void>;
   /** Sign in with a one-use code from a QR sign-in link (SIMPLE-SETUP N2). Rejects with the
-   *  server's error (401 for an expired or used code). */
-  loginWithCode: (code: string) => Promise<void>;
+   *  server's error (401 for an expired or used code). With `server`, redeems on that server
+   *  and only stores the session (issued by it) for the caller to point the app there. */
+  loginWithCode: (code: string, server?: { configServiceUrl: string; authBaseUrl: string }) => Promise<void>;
   register: (email: string, password: string, username?: string, inviteCode?: string) => Promise<void>;
   /** Change the account password. `currentPassword` may be omitted right after
    *  a temp-password login (the login form's password is held in memory); after
@@ -170,7 +177,11 @@ const parseUser = (value: string | null): AuthUser | null => {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AuthState>(initialState);
   const queryClient = useQueryClient();
-  const { rediscover } = useConfig();
+  const { rediscover, config } = useConfig();
+  // The server the app is pointed at now: a stored session is used only on the server that
+  // issued it (SESSION_SERVER_KEY).
+  const serverRef = React.useRef(config.configServiceUrl);
+  serverRef.current = config.configServiceUrl;
 
   // Ref to always have current tokens for the API client interceptor
   const stateRef = React.useRef(state);
@@ -198,6 +209,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         accessToken,
         refreshToken,
         isAuthenticated: true,
+        hasStoredSession: true,
         mustChangePassword,
         signOutNotice: null,
         sessionEpoch: prev.sessionEpoch + 1,
@@ -209,6 +221,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       await Promise.all([
         setTokens(accessToken, refreshToken),
         AsyncStorage.setItem(USER_KEY, JSON.stringify(user)),
+        serverRef.current
+          ? AsyncStorage.setItem(SESSION_SERVER_KEY, serverRef.current)
+          : AsyncStorage.removeItem(SESSION_SERVER_KEY),
       ]);
     },
     [],
@@ -263,17 +278,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // QR sign-in: the server answers the redeem as it does /auth/login. No password was typed,
   // so a must-change gate asks for the current one.
+  //
+  // With `server` (a link naming a server the app isn't pointed at), the code is redeemed on
+  // that server and the session only stored, issued by it: the caller points the app there
+  // next, and the remount restores the session. Nothing here touches the current server.
   const loginWithCode = useCallback(
-    async (code: string) => {
-      const res = await authApi.post<AuthResponse>('/auth/signin-codes/redeem', { code });
+    async (code: string, server?: { configServiceUrl: string; authBaseUrl: string }) => {
+      const res = server
+        ? await authApi.post<AuthResponse>(`${server.authBaseUrl}/auth/signin-codes/redeem`, { code })
+        : await authApi.post<AuthResponse>('/auth/signin-codes/redeem', { code });
       const mustChange = !!res.data.must_change_password;
       tempPasswordRef.current = null;
-      await persistAuth({
-        accessToken: res.data.access_token,
-        refreshToken: res.data.refresh_token,
-        user: res.data.user,
-        mustChangePassword: mustChange,
-      });
+      if (server) {
+        await Promise.all([
+          setTokens(res.data.access_token, res.data.refresh_token),
+          AsyncStorage.setItem(USER_KEY, JSON.stringify(res.data.user)),
+          AsyncStorage.setItem(SESSION_SERVER_KEY, server.configServiceUrl),
+        ]);
+        setState((prev) => ({ ...prev, hasStoredSession: true }));
+      } else {
+        await persistAuth({
+          accessToken: res.data.access_token,
+          refreshToken: res.data.refresh_token,
+          user: res.data.user,
+          mustChangePassword: mustChange,
+        });
+      }
       if (mustChange) {
         await AsyncStorage.setItem(MUST_CHANGE_PASSWORD_KEY, 'true');
       } else {
@@ -459,8 +489,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [setActiveHousehold],
   );
 
+  // Whether the stored session was issued by the server the app is pointed at now. A
+  // session stored before the server was recorded fits whatever server is set.
+  const sessionFitsServer = useCallback(async (): Promise<boolean> => {
+    const issuedBy = await AsyncStorage.getItem(SESSION_SERVER_KEY);
+    return !issuedBy || sameServer(issuedBy, serverRef.current);
+  }, []);
+
   const unlockWithBiometrics = useCallback(async (): Promise<boolean> => {
     try {
+      if (!(await sessionFitsServer())) return false;
       // Reading the gated refresh token triggers the OS biometric prompt.
       const { accessToken, refreshToken } = await getTokens();
       const stored = await AsyncStorage.multiGet([
@@ -479,6 +517,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           accessToken,
           refreshToken,
           isAuthenticated: true,
+          hasStoredSession: true,
           isLoading: false,
           households: [],
           activeHouseholdId,
@@ -494,7 +533,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.debug('[AuthContext] Biometric unlock failed:', error instanceof Error ? error.message : error);
       return false;
     }
-  }, []);
+  }, [sessionFitsServer]);
 
   const setBiometricEnabled = useCallback(async (enabled: boolean): Promise<void> => {
     await setBiometricLoginEnabled(enabled);
@@ -534,11 +573,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // retry button (isBiometricLoginEnabled has its own internal catch → false).
     const biometricEnabled = await isBiometricLoginEnabled();
     try {
+      // A session another server issued stays in the keychain unread (no prompt, never
+      // sent): the app is pointed elsewhere now. Signing in again replaces it.
+      if (!(await sessionFitsServer())) {
+        setState({
+          ...initialState,
+          isLoading: false,
+          hasStoredSession: true,
+          biometricEnabled,
+        });
+        return;
+      }
       // Tokens come from the keychain (migrating any legacy AsyncStorage copy);
       // the user blob and active household id stay in AsyncStorage. When
       // biometric login is on, getTokens() prompts here — a cancel returns a
       // null refresh token (session locked, tokens left intact).
-      const { accessToken, refreshToken } = await getTokens();
+      const { accessToken, refreshToken, biometricCancelled } = await getTokens();
       const stored = await AsyncStorage.multiGet([
         USER_KEY,
         ACTIVE_HOUSEHOLD_KEY,
@@ -555,6 +605,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           accessToken,
           refreshToken,
           isAuthenticated: true,
+          hasStoredSession: true,
           isLoading: false,
           households: [],
           activeHouseholdId,
@@ -570,6 +621,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setState({
           ...initialState,
           isLoading: false,
+          hasStoredSession: !!(accessToken || refreshToken || biometricCancelled),
           biometricEnabled,
         });
       }
@@ -582,7 +634,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         biometricEnabled,
       });
     }
-  }, []);
+  }, [sessionFitsServer]);
 
   useEffect(() => {
     bootstrapAuth();
