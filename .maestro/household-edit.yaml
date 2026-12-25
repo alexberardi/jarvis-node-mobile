@@ -54,7 +54,7 @@ env:
 - back
 - scrollUntilVisible:
     element:
-      id: "household-home-row-automations"
+      id: "household-home-row-home"
     direction: DOWN
 - runFlow:
     file: subflows/open-household-section.yaml
