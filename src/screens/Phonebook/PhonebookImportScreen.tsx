@@ -172,6 +172,13 @@ const PhonebookImportScreen = ({ navigation }: Props) => {
   } else {
     body = (
       <>
+        <Text
+          testID="import-shared-note"
+          variant="bodyMedium"
+          style={[styles.note, { color: theme.colors.onSurfaceVariant }]}
+        >
+          Contacts you add are shared with everyone in your household.
+        </Text>
         <Searchbar
           testID="import-search"
           placeholder="Search your contacts"
@@ -216,6 +223,7 @@ const PhonebookImportScreen = ({ navigation }: Props) => {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
+  note: { marginHorizontal: 16, marginTop: 8 },
   search: { marginHorizontal: 16, marginVertical: 8 },
   addedRow: { opacity: 0.6 },
   actions: { padding: 16 },
