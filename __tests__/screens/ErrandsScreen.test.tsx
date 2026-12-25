@@ -12,7 +12,9 @@ const mockGoBack = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: mockGoBack }),
 }));
-jest.mock('../../src/auth/AuthContext', () => ({ useAuth: () => ({ state: { activeHouseholdId: 'hh1' } }) }));
+jest.mock('../../src/auth/AuthContext', () => ({
+  useAuth: () => ({ state: { activeHouseholdId: 'hh1', households: [{ id: 'hh1', name: 'Home' }] } }),
+}));
 
 const mockList = jest.fn();
 const mockStop = jest.fn();
@@ -144,4 +146,21 @@ it('says so when there are none, and the box drafts an errand in chat', async ()
   fireEvent.changeText(s.getByTestId('errands-say-it-input'), 'rain boots in size 11');
   fireEvent.press(s.getByTestId('errands-say-it-go'));
   expect(consumeChatDraft()).toBe('Errand: rain boots in size 11');
+});
+
+it("gives admins the errand settings under Advanced, folded, and members none", async () => {
+  mockList.mockResolvedValue({ can_see_household: false, tasks: [] });
+  const member = renderScreen();
+  await member.findByText('No errands right now');
+  expect(member.queryByTestId('errands-advanced')).toBeNull();
+  member.unmount();
+
+  mockList.mockResolvedValue({ can_see_household: true, tasks: [] });
+  const s = renderScreen();
+  await s.findByTestId('errands-advanced');
+  expect(s.getByText(/Browser, computer and errand settings/)).toBeTruthy();
+  expect(s.queryByTestId('errands-settings')).toBeNull();
+  fireEvent.press(s.getByTestId('errands-advanced'));
+  fireEvent.press(s.getByTestId('errands-settings'));
+  expect(mockNavigate).toHaveBeenCalledWith('HouseholdEdit', { householdId: 'hh1', householdName: 'Home', section: 'jarvis' });
 });

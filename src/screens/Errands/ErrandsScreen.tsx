@@ -7,7 +7,7 @@ import { ActivityIndicator, Appbar, Button, Chip, SegmentedButtons, Surface, Tex
 
 import { ERRAND_KINDS, listTasks, stopTask, Task, TaskScope } from '../../api/tasksApi';
 import { useAuth } from '../../auth/AuthContext';
-import { SayItBox } from '../../components/SayIt';
+import { Advanced, SayItBox } from '../../components/SayIt';
 import { setPendingIntent } from '../../navigation/deepLinks';
 import { pageTitleStyle } from '../../theme';
 import { parseServerDate } from '../../utils/serverTime';
@@ -31,7 +31,9 @@ const ErrandsScreen = () => {
   const theme = useTheme();
   const navigation = useNavigation<any>();
   const qc = useQueryClient();
-  const hh = useAuth().state.activeHouseholdId;
+  const { state } = useAuth();
+  const hh = state.activeHouseholdId;
+  const home = state.households.find((h) => h.id === hh);
   const [scope, setScope] = useState<TaskScope>('mine');
   const household = scope === 'household';
 
@@ -220,6 +222,15 @@ const ErrandsScreen = () => {
           />
         )}
         {body}
+        {/* The errand settings (errand autonomy) are the admins'; the web gives its superuser the same fold. */}
+        {q.data?.can_see_household && home && (
+          <Advanced testID="errands-advanced" summary="Browser, computer and errand settings" style={styles.box}>
+            <Button mode="text" compact icon="cog-outline" style={styles.settings} testID="errands-settings"
+              onPress={() => navigation.navigate('HouseholdEdit', { householdId: home.id, householdName: home.name, section: 'jarvis' })}>
+              Errand settings
+            </Button>
+          </Advanced>
+        )}
       </ScrollView>
     </View>
   );
@@ -230,6 +241,7 @@ const styles = StyleSheet.create({
   list: { paddingBottom: 48 },
   intro: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
   box: { marginHorizontal: 16 },
+  settings: { alignSelf: 'flex-start' },
   scope: { marginHorizontal: 16, marginBottom: 4 },
   center: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 48 },
   section: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 4 },
