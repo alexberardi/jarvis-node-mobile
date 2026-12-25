@@ -61,19 +61,21 @@ env:
 # A rule Jarvis can't read isn't saved
 - tapOn:
     id: "house-rule-add"
-- scrollUntilVisible:
-    element:
-      id: "house-rule-text"
-    direction: DOWN
-- tapOn:
-    id: "house-rule-text"
-- inputText: ${BAD_RULE}
-- hideKeyboard
+# The form above the middle, so the keyboard leaves the field and its hint in view
 - scrollUntilVisible:
     element:
       id: "house-rule-save"
     direction: DOWN
     centerElement: true
+- tapOn:
+    id: "house-rule-text"
+- inputText: ${BAD_RULE}
+- tapOn: "Jarvis reads it when you save.*" # puts the keyboard away; hideKeyboard scrolls on iOS
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
+      id: "house-rule-save"
+    direction: DOWN
 - takeScreenshot: house-rules-add
 - tapOn:
     id: "house-rule-save"
@@ -92,12 +94,12 @@ env:
     env:
       FIELD_ID: "house-rule-text"
 - inputText: ${RULE}
-- hideKeyboard
+- tapOn: "Jarvis reads it when you save.*" # puts the keyboard away; hideKeyboard scrolls on iOS
+- waitForAnimationToEnd
 - scrollUntilVisible:
     element:
       id: "house-rule-save"
     direction: DOWN
-    centerElement: true
 - tapOn:
     id: "house-rule-save"
 - extendedWaitUntil:

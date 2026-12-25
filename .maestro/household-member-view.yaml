@@ -46,7 +46,13 @@ env:
     file: subflows/open-household-section.yaml
     env:
       ENTRY: "household-tile-your-home"
-      WAIT_ID: "household-persona-input"
+      WAIT_ID: "household-name-input"
+# On an iPhone the voice card starts below the fold.
+- scrollUntilVisible:
+    element:
+      id: "household-persona-input"
+    direction: DOWN
+    centerElement: true
 - assertNotVisible:
     id: "household-save-persona"
 # The house rules, read only
@@ -109,7 +115,13 @@ env:
     file: subflows/open-household-section.yaml
     env:
       ENTRY: "household-tile-your-home"
-      WAIT_ID: "household-persona-input"
+      WAIT_ID: "household-name-input"
+# On an iPhone the voice card starts below the fold.
+- scrollUntilVisible:
+    element:
+      id: "household-persona-input"
+    direction: DOWN
+    centerElement: true
 - assertNotVisible:
     id: "household-save-persona"
 - scrollUntilVisible:

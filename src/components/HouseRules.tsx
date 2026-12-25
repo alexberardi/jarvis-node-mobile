@@ -98,7 +98,7 @@ const HouseRules = ({ hh, canEdit, onToast }: { hh: string; canEdit: boolean; on
           )}
           <Text variant="bodySmall" style={muted}>{r.reading}</Text>
           {canEdit && (
-            <View style={styles.actions}>
+            <View style={[styles.actions, styles.outdent]}>
               <Button testID={`house-rule-edit-${r.id}`} compact disabled={busy} onPress={() => open(r)}
                 accessibilityLabel={`Edit “${r.text}”`}>
                 Edit
@@ -218,6 +218,8 @@ const checkedAs = ({ limit, person_id }: HouseRule) =>
 const styles = StyleSheet.create({
   gap: { gap: 12 },
   actions: { flexDirection: 'row', gap: 8 },
+  // A text button's label starts 8 in from its edge; this lines it up with the rule.
+  outdent: { marginLeft: -8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   start: { alignSelf: 'flex-start' },
 });
