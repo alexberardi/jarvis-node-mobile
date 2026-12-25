@@ -62,6 +62,7 @@ reason is in its `properties.skip_reason`).
 | Home/HomeScreen: chat tool calls (control_device, set_timer, shopping_list add) | flow | home-chat-tools.yaml (the sandbox's node is not running, so the reply is the scripted "node is offline" one: the call reached node dispatch) |
 | Devices/DevicesScreen, Routines list, Pantry tab (they open and show seeded data) | flow | nav-tabs.yaml |
 | Devices/DevicesScreen: open a device, the Rooms button | flow | devices.yaml |
+| Devices/DevicesScreen: Jarvis speakers by room (offline sentence); Devices/SpeakerScreen: status, Test sound, room and Change dialog, Advanced → full settings | flow | speaker.yaml (nothing saved; the volume and the test sound need a live speaker, SpeakerScreen.test.tsx drives them) |
 | AddDevice/AddDeviceScreen: the choices, Add it by hand; SmartHomeScreen, CameraAddScreen, SpeakerFoundScreen open | flow | add-device.yaml (nothing is added: that needs a live node or speaker; addDeviceFlow.test.tsx drives it) |
 | AddDevice/SpeakerRoomScreen, SmartHomeRoomsScreen | not tested | need a live speaker or node; addDeviceFlow.test.tsx covers them |
 | AddDevice/AddDeviceScreen: Advanced, Scan with a node | flow | devices.yaml (the scan ends: results, an error with Retry, or "No node is online"; importing needs a device to discover, no item filed yet) |
