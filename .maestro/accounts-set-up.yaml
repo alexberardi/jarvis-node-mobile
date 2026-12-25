@@ -45,9 +45,18 @@ env:
 - assertVisible:
     text: "Copied"
 - takeScreenshot: accounts-set-up-dialog
+- scrollUntilVisible:
+    element:
+      id: "account-setup-id"
+    direction: DOWN
 - tapOn:
     id: "account-setup-id"
 - inputText: "e2e-client-id"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "account-setup-secret"
+    direction: DOWN
 - tapOn:
     id: "account-setup-secret"
 - inputText: "e2e-client-secret"

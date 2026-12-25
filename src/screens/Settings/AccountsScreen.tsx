@@ -249,7 +249,7 @@ const SetUpDialog = ({ account: a, hh, onClose, onSaved }: {
   return (
     <Dialog visible onDismiss={() => !saving && onClose()} testID="account-setup">
       <Dialog.Title>Set up {a.label} sign-in</Dialog.Title>
-      <Dialog.ScrollArea>
+      <Dialog.ScrollArea style={styles.dialogArea}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.setup}>
           <Text variant="bodyMedium" style={styles.step}>
             Your home signs in with its own {a.label} app. It takes a few minutes, once.
@@ -297,6 +297,7 @@ const styles = StyleSheet.create({
   loading: { marginTop: 32 },
   empty: { alignItems: 'center', gap: 8, marginTop: 32 },
   gap: { gap: 2 },
+  dialogArea: { paddingHorizontal: 24, maxHeight: 460 },
   setup: { paddingVertical: 12 },
   step: { marginBottom: 8 },
   input: { marginTop: 8 },
