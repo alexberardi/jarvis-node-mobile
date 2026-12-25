@@ -1,5 +1,7 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
 
+import type { LANDevice } from '../types/SmartHome';
+
 export type ProvisioningStackParamList = {
   ScanForNodes: undefined;
   NodeInfo: undefined;
@@ -62,6 +64,19 @@ export type NodesStackParamList = {
 
 export type DevicesStackParamList = {
   DevicesList: undefined;
+  /** "Add to your home"; byHand opens it with the address form showing. */
+  AddDevice: { byHand?: boolean } | undefined;
+  SpeakerFound: { address: string; port?: number };
+  SpeakerRoom: { nodeId: string };
+  /** What was found (or typed) that controls lights, plugs and TVs. */
+  SmartHome: { found: LANDevice[] };
+  SmartHomeRooms: { entityIds: string[]; fromHA: boolean };
+  /** No camera: its address is typed there. */
+  CameraAdd: { camera: LANDevice } | undefined;
+  // The Household tab's own screens, here too so Back returns to "Add to your home".
+  AddNode: undefined;
+  AddComputer: undefined;
+  IntegrationAuth: NodesStackParamList['IntegrationAuth'];
   DeviceEdit: { deviceId: string; householdId: string };
   ExternalDeviceDetail: { device: string; householdId: string };
   RoomManagement: undefined;
@@ -176,7 +191,8 @@ export type CallContextStackParamList = {
 };
 
 export type StoreStackParamList = {
-  StoreBrowse: undefined;
+  /** q: start with this search. */
+  StoreBrowse: { q?: string } | undefined;
   StoreDetail: { commandName: string };
   TestInstall: undefined;
   InstallProgress: {

@@ -1,10 +1,9 @@
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, fireEvent } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 
 import DevicesScreen from '../../src/screens/Devices/DevicesScreen';
 import { lightTheme } from '../../src/theme';
-import { listNodes } from '../../src/api/nodeApi';
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -54,10 +53,6 @@ jest.mock('@tanstack/react-query', () => ({
 jest.mock('../../src/api/smartHomeApi', () => ({
   listDevices: jest.fn(),
   listRooms: jest.fn(),
-}));
-
-jest.mock('../../src/api/nodeApi', () => ({
-  listNodes: jest.fn(),
 }));
 
 let mockAuthState: Record<string, unknown> = {
@@ -325,9 +320,7 @@ describe('DevicesScreen', () => {
     expect(getByLabelText).toBeDefined();
   });
 
-  describe('Add device scan', () => {
-    const node = (node_id: string, room: string, online: boolean) => ({ node_id, room, online });
-
+  describe('Add device', () => {
     beforeEach(() => {
       mockDevicesQuery = { data: [], isLoading: false, refetch: jest.fn() };
       mockConfigQuery = {
@@ -336,43 +329,11 @@ describe('DevicesScreen', () => {
       };
     });
 
-    it('scans with the primary node when it is online', async () => {
-      (listNodes as jest.Mock).mockResolvedValue([
-        node('zero', 'Kitchen', true),
-        node('pi4', 'Office', true),
-      ]);
+    // Which node scans, and what it says when none can, is AddDevice's (flows/addDeviceFlow.test.tsx).
+    it('opens "Add to your home"', () => {
       const { getByLabelText } = render(<DevicesScreen />, { wrapper });
       fireEvent.press(getByLabelText('Add device'));
-
-      await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('DeviceDiscovery', { nodeId: 'zero' }),
-      );
-    });
-
-    it('skips an offline primary node and says which node scans', async () => {
-      (listNodes as jest.Mock).mockResolvedValue([
-        node('zero', 'Kitchen', false),
-        node('pi4', 'Office', true),
-      ]);
-      const { getByLabelText, findByText } = render(<DevicesScreen />, { wrapper });
-      fireEvent.press(getByLabelText('Add device'));
-
-      await waitFor(() =>
-        expect(mockNavigate).toHaveBeenCalledWith('DeviceDiscovery', { nodeId: 'pi4' }),
-      );
-      expect(await findByText('Kitchen is offline, scanning with Office')).toBeTruthy();
-    });
-
-    it('says so and does not open the scan when no node is online', async () => {
-      (listNodes as jest.Mock).mockResolvedValue([
-        node('zero', 'Kitchen', false),
-        node('pi4', 'Office', false),
-      ]);
-      const { getByLabelText, findByText } = render(<DevicesScreen />, { wrapper });
-      fireEvent.press(getByLabelText('Add device'));
-
-      expect(await findByText('No node is online to scan for devices')).toBeTruthy();
-      expect(mockNavigate).not.toHaveBeenCalledWith('DeviceDiscovery', expect.anything());
+      expect(mockNavigate).toHaveBeenCalledWith('AddDevice');
     });
 
     it('refreshes the device list when the tab is focused again', () => {
