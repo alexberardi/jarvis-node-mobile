@@ -161,7 +161,7 @@
       [
         "expo-contacts",
         {
-          "contactsPermission": "Jarvis reads the contacts you pick so it can call them for you. Only the ones you choose are saved."
+          "contactsPermission": "Jarvis shows your contacts so you can pick who it may call for you. Only the people you choose are saved to your household's phonebook."
         }
       ],
       "expo-web-browser",
