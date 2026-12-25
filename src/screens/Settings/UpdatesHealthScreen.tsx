@@ -42,7 +42,7 @@ const UpdatesHealthScreen = () => {
   } else if (q.data) {
     icon = 'alert-outline';
     tone = theme.colors.error;
-    title = `${down.length} of ${q.data.totalCount} parts aren't answering`;
+    title = `${down.length} of ${q.data.totalCount} parts ${down.length === 1 ? "isn't" : "aren't"} answering`;
     detail = 'Open Jarvis on your computer to see why and fix it. The names are under Advanced.';
   }
 

@@ -50,7 +50,7 @@ it('says how many parts are down, with their names under a folded Advanced', asy
     healthyCount: 1,
   });
   const s = renderScreen();
-  expect(await s.findByText("1 of 2 parts aren't answering")).toBeTruthy();
+  expect(await s.findByText("1 of 2 parts isn't answering")).toBeTruthy();
   expect(s.queryByText('jarvis-tts')).toBeNull();
   fireEvent.press(s.getByTestId('advanced-updates-toggle'));
   expect(await s.findByText('jarvis-tts')).toBeTruthy();
