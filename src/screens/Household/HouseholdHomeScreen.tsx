@@ -82,7 +82,7 @@ const HouseholdHomeScreen = () => {
     { key: 'skills', icon: 'star-four-points-outline', title: 'Skills', subtitle: 'Things you’ve taught Jarvis', onPress: () => navigation.navigate('Skills') },
     { key: 'checkin', icon: 'clock-check-outline', title: 'Check-in', subtitle: 'Hourly read, morning brief', onPress: () => navigation.navigate('Checkin') },
     { key: 'privacy', icon: 'shield-lock-outline', title: 'Privacy', subtitle: 'What Jarvis remembers and shares', onPress: () => navigation.navigate('Privacy') },
-    { key: 'members', icon: 'account-group-outline', title: 'Members', subtitle: memberCount != null ? `${memberCount} in this home` : 'Roles and invites', onPress: () => openSection('members') },
+    { key: 'members', icon: 'account-group-outline', title: 'People', subtitle: memberCount != null ? `${memberCount} in this home` : 'Roles and invites', onPress: () => navigation.navigate('People') },
     // The person who set up Jarvis only, as on the web.
     ...(state.user?.is_superuser
       ? [{ key: 'updates', icon: 'update', title: 'Updates and health', subtitle: 'Is Jarvis working', onPress: () => navigation.navigate('UpdatesHealth') }]

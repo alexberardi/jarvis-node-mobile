@@ -2,7 +2,7 @@ appId: com.jarvis.nodemobile
 name: Household settings, rename and back
 # The Household tab's screens as the household admin (the seeded superuser): Your home
 # (src/screens/Settings/YourHomeScreen.tsx) with its house rules, Privacy
-# (Settings/PrivacyScreen.tsx) and the members section (Settings/HouseholdEditScreen.tsx)
+# (Settings/PrivacyScreen.tsx) and People (Household/PeopleScreen.tsx)
 # render, and a rename on Your home saves, shows in the Household tab's title, and is undone. The screen keeps the name it was opened with
 # as "saved", so the rename back needs the screen reopened.
 #
