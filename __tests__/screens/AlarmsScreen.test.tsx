@@ -58,7 +58,7 @@ const setup = () => {
   mockListRecords.mockImplementation(async (id: string) => ({
     records:
       id === 'n1'
-        ? [alarm('a1', { time: '08:00', days: 'sat' }), alarm('a2', { time: '06:30', days: 'weekdays' })]
+        ? [alarm('a1', { time: '08:00', days: 'sat', then_briefing: true }), alarm('a2', { time: '06:30', days: 'weekdays' })]
         : [alarm('b1', { time: '07:15', days: '', label: 'Gym', enabled: false })],
     truncated: false,
     count: 1,
@@ -89,13 +89,14 @@ it('lists every speaker’s alarms in one list, sorted by time, with the speaker
   expect(within(s.getByTestId('alarm-n1-a2')).getByText('6:30')).toBeTruthy();
   expect(within(s.getByTestId('alarm-n1-a2')).getByText('Weekdays · Bedroom speaker')).toBeTruthy();
   expect(within(s.getByTestId('alarm-n2-b1')).getByText('Gym · Once · Kitchen speaker')).toBeTruthy();
-  expect(within(s.getByTestId('alarm-n1-a1')).getByText('Saturday · Bedroom speaker')).toBeTruthy();
+  expect(within(s.getByTestId('alarm-n1-a1')).getByText('Saturday · Bedroom speaker · then the morning briefing')).toBeTruthy();
   // Only speakers with the alarm command are asked for records.
   expect(mockListRecords).toHaveBeenCalledWith('n1', 'alarm');
   expect(mockListRecords).toHaveBeenCalledWith('n2', 'alarm');
   expect(mockListRecords).not.toHaveBeenCalledWith('n4', 'alarm');
-  // No 'then the morning briefing' option (that is #144).
-  expect(s.queryByText(/briefing/i)).toBeNull();
+  // Only the alarm with then_briefing says so; records without the key keep their old text.
+  expect(s.getAllByText(/briefing/i)).toHaveLength(1);
+  expect(s.getByLabelText('8:00, Saturday · Bedroom speaker · then the morning briefing. Edit')).toBeTruthy();
   expect(s.getByTestId('alarms-say-it')).toBeTruthy();
 });
 
