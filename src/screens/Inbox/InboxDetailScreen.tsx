@@ -10,6 +10,7 @@ import {
   Divider,
   Icon,
   Text,
+  List,
   TextInput,
   useTheme,
 } from 'react-native-paper';
@@ -22,6 +23,7 @@ import {
 } from '../../api/commandCenterApi';
 import { useAuth } from '../../auth/AuthContext';
 import ActionButtons from '../../components/ActionButtons';
+import { AdvancedSection } from '../../components/AdvancedSection';
 import EditableDateTimeField from '../../components/EditableDateTimeField';
 import InboxAudioPlayer from '../../components/InboxAudioPlayer';
 import InboxAttachments from '../../components/inbox/InboxAttachments';
@@ -331,7 +333,7 @@ const InboxDetailScreen = () => {
         variant="labelSmall"
         style={{ color: theme.colors.onSurfaceVariant, marginBottom: 16 }}
       >
-        {formatDate(item.created_at)} | {item.source_service}
+        {formatDate(item.created_at)}
       </Text>
 
       <Divider style={{ marginBottom: 16 }} />
@@ -569,18 +571,17 @@ const InboxDetailScreen = () => {
         </>
       )}
 
-      {item.metadata?.elapsed_seconds != null && (
-        <Text
-          variant="labelSmall"
-          style={{
-            color: theme.colors.onSurfaceVariant,
-            marginTop: 16,
-            textAlign: 'right',
-          }}
-        >
-          Researched in {item.metadata.elapsed_seconds}s | {item.metadata.pages_scraped}/{item.metadata.pages_attempted} pages
-        </Text>
-      )}
+      <View style={{ marginTop: 16 }}>
+        <AdvancedSection testID="inbox-advanced" description="Where it came from">
+          <List.Item testID="inbox-source-service" title="Sent by" description={item.source_service} />
+          {item.metadata?.elapsed_seconds != null && (
+            <List.Item
+              title="Research"
+              description={`${item.metadata.elapsed_seconds}s, ${item.metadata.pages_scraped}/${item.metadata.pages_attempted} pages`}
+            />
+          )}
+        </AdvancedSection>
+      </View>
 
       </ScrollView>
     </KeyboardSafeView>

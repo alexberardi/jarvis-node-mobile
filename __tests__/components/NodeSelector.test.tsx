@@ -193,7 +193,7 @@ describe('NodeSelector', () => {
       pendingCtx!.markPending('node-new', 'hh-1');
     });
 
-    expect(await findByText('Setting up new node…')).toBeTruthy();
+    expect(await findByText('Setting up your new device…')).toBeTruthy();
   });
 
   it('ignores a pending node that belongs to a different household', async () => {
@@ -212,7 +212,7 @@ describe('NodeSelector', () => {
     await act(async () => {});
 
     // Marker is for another household → no "setting up" indicator, no polling.
-    expect(queryByText('Setting up new node…')).toBeNull();
+    expect(queryByText('Setting up your new device…')).toBeNull();
   });
 
   it('polls and auto-selects a pending node once it comes online, then stops', async () => {
@@ -255,7 +255,7 @@ describe('NodeSelector', () => {
 
       expect(onSelectNode).toHaveBeenCalledWith('node-new');
       expect(onPendingNodeReady).toHaveBeenCalledTimes(1);
-      expect(queryByText('Setting up new node…')).toBeNull();
+      expect(queryByText('Setting up your new device…')).toBeNull();
 
       // Polling has stopped — further ticks fire no more requests/announcements.
       const callsAfter = mockedGetConfig.mock.calls.length;

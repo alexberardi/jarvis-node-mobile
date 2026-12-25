@@ -1,6 +1,6 @@
 appId: com.jarvis.nodemobile
 ---
-# Test: After node selection, warmup completes and shows tool count
+# Test: After node selection, warmup completes and shows "What I can do"
 - launchApp
 - waitForAnimationToEnd
 - tapOn:
@@ -22,9 +22,9 @@ appId: com.jarvis.nodemobile
       text: ".*office.*|.*kitchen.*|.*bedroom.*"
     timeout: 15000
 
-# Wait for warmup to complete — "N tools loaded" appears after warming up
+# Wait for warmup to complete — "What I can do" appears after warming up
 - extendedWaitUntil:
     visible:
-      text: ".*tools loaded.*"
+      text: "What I can do"
     timeout: 30000
 - takeScreenshot: home-warmup-complete

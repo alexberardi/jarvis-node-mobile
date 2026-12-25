@@ -77,6 +77,7 @@ describe('PhonebookListScreen', () => {
       expect(getByText("Tony's Pizzeria")).toBeTruthy();
     });
     expect(mockList).toHaveBeenCalledWith('household-1');
+    expect(getByText('Places Jarvis can call for you, so “call the pizza place” just works.')).toBeTruthy();
   });
 
   it('shows the number formatted for reading, not raw E.164', async () => {
