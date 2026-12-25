@@ -255,3 +255,33 @@ describe('discoverConfigService — Pantry stores (several pantries)', () => {
     expect(result.config).not.toHaveProperty('pantries');
   });
 });
+
+describe('discoverConfigService — the web app (jarvis-admin)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    global.fetch = mockFetch as unknown as typeof global.fetch;
+    mockedSC.loadManualConfigUrl.mockResolvedValue('http://10.0.0.5:7700');
+  });
+
+  const services = [
+    { name: 'jarvis-auth', url: 'http://localhost:7701', host: 'localhost', port: 7701 },
+    { name: 'jarvis-command-center', url: 'http://localhost:7703', host: 'localhost', port: 7703 },
+  ];
+
+  it('reads the web app URL, with the same localhost rewrite', async () => {
+    mockFetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        services: [...services, { name: 'jarvis-admin', url: 'http://localhost:7710/', host: 'localhost', port: 7710 }],
+      }),
+    });
+    const result = await discoverConfigService();
+    expect(result.config.adminUrl).toBe('http://10.0.0.5:7710');
+  });
+
+  it('leaves adminUrl unset for a server that lists no web app', async () => {
+    mockFetch.mockResolvedValue({ ok: true, json: async () => ({ services }) });
+    const result = await discoverConfigService();
+    expect(result.config).not.toHaveProperty('adminUrl');
+  });
+});

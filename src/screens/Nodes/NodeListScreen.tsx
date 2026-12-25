@@ -85,6 +85,18 @@ const NodeListScreen = () => {
         >
           {isDesktopAgent(item) ? 'Jarvis Automation agent' : `Mode: ${item.voice_mode}`}
         </Text>
+        {!item.online && !isDesktopAgent(item) && (
+          <Button
+            testID={`node-fix-${item.node_id}`}
+            mode="text"
+            compact
+            icon="wrench-outline"
+            style={styles.fix}
+            onPress={() => navigation.navigate('NodeFix', { nodeId: item.node_id })}
+          >
+            Help me fix it
+          </Button>
+        )}
       </Card.Content>
     </Card>
   );
@@ -170,6 +182,7 @@ const NodeListScreen = () => {
 const styles = StyleSheet.create({
   container: { flex: 1, paddingTop: 64 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  fix: { alignSelf: 'flex-start', marginTop: 4, marginLeft: -8 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
