@@ -1,6 +1,9 @@
 import type { PhoneContact } from '../../src/api/phoneContactsApi';
 import {
+  addressBookRows,
   formatPhoneNumber,
+  importNames,
+  sameNumber,
   sortContacts,
   sourceIcon,
   sourceLabel,
@@ -86,5 +89,52 @@ describe('validateContactDraft', () => {
     // Server owns E.164 / emergency / premium-rate rules; duplicating them
     // here would drift. Anything non-empty passes the client check.
     expect(validateContactDraft({ name: 'X', number: '911' })).toEqual({});
+  });
+});
+
+describe('sameNumber', () => {
+  it('matches the same line however it is written', () => {
+    expect(sameNumber('+15551234567', '(555) 123-4567')).toBe(true);
+    expect(sameNumber('+1 555 123 4567', '555.123.4567')).toBe(true);
+  });
+
+  it('tells different lines apart, and never matches an empty number', () => {
+    expect(sameNumber('+15551234567', '+15551234568')).toBe(false);
+    expect(sameNumber('', '')).toBe(false);
+  });
+});
+
+describe('addressBookRows', () => {
+  it('gives one row per number and skips contacts with no number or name', () => {
+    const rows = addressBookRows([
+      {
+        id: 'a',
+        name: 'Grandma',
+        phoneNumbers: [
+          { number: '555-111-2222', label: 'mobile' },
+          { number: '555-333-4444', label: 'home' },
+        ],
+      },
+      { id: 'b', name: 'No Number' },
+      { id: 'c', firstName: 'Dr.', lastName: 'Patel', phoneNumbers: [{ digits: '5559990000' }] },
+      { id: 'd', phoneNumbers: [{ number: '555-000-0000' }] },
+    ]);
+    expect(rows).toEqual([
+      { key: 'a:0', name: 'Grandma', number: '555-111-2222', label: 'mobile' },
+      { key: 'a:1', name: 'Grandma', number: '555-333-4444', label: 'home' },
+      { key: 'c:0', name: 'Dr. Patel', number: '5559990000', label: null },
+    ]);
+  });
+});
+
+describe('importNames', () => {
+  it('adds the label only when two numbers of one person are picked', () => {
+    expect(
+      importNames([
+        { key: 'a:0', name: 'Grandma', number: '1', label: 'mobile' },
+        { key: 'a:1', name: 'Grandma', number: '2', label: 'home' },
+        { key: 'c:0', name: 'Dr. Patel', number: '3', label: 'work' },
+      ]),
+    ).toEqual(['Grandma (mobile)', 'Grandma (home)', 'Dr. Patel']);
   });
 });

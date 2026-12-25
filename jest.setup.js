@@ -74,6 +74,15 @@ jest.mock('expo-media-library', () => ({
   saveToLibraryAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
+// The phonebook's "Import from your contacts". Permission is granted and the
+// address book is empty; tests override per case.
+jest.mock('expo-contacts', () => ({
+  requestPermissionsAsync: jest.fn().mockResolvedValue({ granted: true, status: 'granted' }),
+  getContactsAsync: jest.fn().mockResolvedValue({ data: [], hasNextPage: false, hasPreviousPage: false }),
+  Fields: { Name: 'name', FirstName: 'firstName', LastName: 'lastName', PhoneNumbers: 'phoneNumbers' },
+  SortTypes: { FirstName: 'firstName', LastName: 'lastName', UserDefault: 'userDefault', None: 'none' },
+}));
+
 jest.mock('expo-sharing', () => ({
   isAvailableAsync: jest.fn().mockResolvedValue(true),
   shareAsync: jest.fn().mockResolvedValue(undefined),
