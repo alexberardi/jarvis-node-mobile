@@ -73,6 +73,14 @@ describe('Help me fix it — flow integration (NodeFixScreen)', () => {
     expect(screen.queryByText('Send a report to whoever set up Jarvis')).toBeNull();
   });
 
+  it('names the speaker by a readable room, not its slug', async () => {
+    (getNode as jest.Mock).mockResolvedValue({ ...OFFLINE, room: 'living_room' });
+    renderFix();
+
+    expect(await screen.findByText('The living room speaker is offline')).toBeTruthy();
+    expect(screen.queryAllByText(/living_room/)).toHaveLength(0);
+  });
+
   it('"No, it’s dark" says to check the outlet and reports light off', async () => {
     (sendProblemReport as jest.Mock).mockResolvedValue(['Sam']);
     renderFix();
