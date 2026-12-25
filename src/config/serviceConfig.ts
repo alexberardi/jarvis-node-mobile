@@ -15,6 +15,12 @@ export interface ServiceConfig {
    * an older server or a config cached before it was read: the app then uses `pantryUrl` alone.
    */
   pantries?: PantryStore[];
+  /**
+   * The web app (`jarvis-admin` in `/services`, jarvisd): the brain-down banner reads its
+   * `/api/setup/state` and links to its Brain page. Absent on an older server or a config cached
+   * before it was read.
+   */
+  adminUrl?: string;
 }
 
 /** One Pantry store: the server makes the id; the app shows the name and talks to the URL. */

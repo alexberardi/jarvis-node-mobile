@@ -38,10 +38,10 @@ beforeEach(() => {
   mocked.listMCPTokens.mockResolvedValue([tok(), tok({ id: 'mt_2', name: 'Cursor', expires_at: '2027-03-01T00:00:00Z', last_used_at: '2026-12-20T10:00:00Z' })]);
 });
 
-it('shows the address and the tokens with their use and expiry', async () => {
+it('shows the tokens with their use and expiry; the address is under the screen\'s Advanced', async () => {
   const s = renderScreen();
   await s.findByText('Cursor');
-  expect(s.getByTestId('tokens-address').props.children).toBe('http://10.0.0.5:7700/cc/api/v0/mcp');
+  expect(s.queryByTestId('tokens-address')).toBeNull();
   expect(s.getByText(/Never used · Never expires/)).toBeTruthy();
   expect(s.getByText(/Last used .* · Expires/)).toBeTruthy();
 });
@@ -57,6 +57,8 @@ it('makes a token with an expiry and shows it once', async () => {
   await waitFor(() => expect(mocked.createMCPToken).toHaveBeenCalledWith('hh', 'Laptop', 90));
   expect(await s.findByText('Laptop is ready')).toBeTruthy();
   expect(s.getByTestId('token-value').props.children).toBe('jat_secret');
+  // The address goes with it: the assistant needs both.
+  expect(s.getByTestId('token-created-address').props.children).toBe('http://10.0.0.5:7700/cc/api/v0/mcp');
 });
 
 it('revokes a token after confirming', async () => {

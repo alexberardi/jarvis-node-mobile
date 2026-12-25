@@ -609,6 +609,12 @@ describe('HomeScreen', () => {
       expect(mockNavigate).toHaveBeenCalledWith('Errands');
     });
 
+    it('opens Alarms', () => {
+      const s = render(<HomeScreen />, { wrapper });
+      fireEvent.press(s.getByTestId('alarms-button'));
+      expect(mockNavigate).toHaveBeenCalledWith('Alarms');
+    });
+
     it("puts Tasks' Edit message in the composer", async () => {
       openChatWithDraft('Change my watch "Kettle" (id wt_1): ');
       const s = render(<HomeScreen />, { wrapper });

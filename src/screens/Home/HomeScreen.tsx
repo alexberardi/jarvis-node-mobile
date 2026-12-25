@@ -675,6 +675,14 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
             accessibilityLabel="Errands"
             testID="errands-button"
           />
+          <IconButton
+            icon="alarm"
+            size={22}
+            onPress={() => navigation.navigate('Alarms')}
+            iconColor={theme.colors.onSurface}
+            accessibilityLabel="Alarms"
+            testID="alarms-button"
+          />
           <View>
             <IconButton
               icon="bell-outline"

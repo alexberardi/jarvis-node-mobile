@@ -1,7 +1,8 @@
 appId: com.jarvis.nodemobile
 name: Connectors, list and add
-# Connectors (src/screens/Household/ConnectorsScreen.tsx) from Household › Connectors, as the
-# seeded superuser: the screen opens with its list (or its empty state); adding a server at an
+# Connectors (src/screens/Household/ConnectorsScreen.tsx, the first part of Use Jarvis in
+# other apps, OtherAppsScreen.tsx) from Household › Use Jarvis in other apps, as the seeded
+# superuser: the screen opens with its list (or its empty state); adding a server at an
 # address nothing answers shows the server's refusal in the dialog and saves nothing.
 tags:
   - connectors
@@ -16,10 +17,10 @@ env:
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-tile-connectors"
+      ENTRY: "household-tile-other-apps"
       WAIT_ID: "connectors-add"
 - assertVisible:
-    text: "Other apps' tools that Jarvis can use for you.*"
+    text: "Tools from apps you add.*"
 - takeScreenshot: connectors-list
 - tapOn:
     id: "connectors-add"

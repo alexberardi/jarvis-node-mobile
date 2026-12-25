@@ -163,5 +163,5 @@ env:
     id: "settings-close"
 - scrollUntilVisible:
     element:
-      id: "household-tile-jarvis"
+      id: "household-tile-your-home"
     direction: UP

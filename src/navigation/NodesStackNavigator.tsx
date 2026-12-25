@@ -7,8 +7,7 @@ import AddComputerScreen from '../screens/Nodes/AddComputerScreen';
 import FastPathInspectScreen from '../screens/Nodes/FastPathInspectScreen';
 import CredentialDetailScreen from '../screens/Household/CredentialDetailScreen';
 import CheckinScreen from '../screens/Household/CheckinScreen';
-import ConnectorsScreen from '../screens/Household/ConnectorsScreen';
-import AccessTokensScreen from '../screens/Household/AccessTokensScreen';
+import OtherAppsScreen from '../screens/Household/OtherAppsScreen';
 import PeopleScreen from '../screens/Household/PeopleScreen';
 import SkillsScreen from '../screens/Household/SkillsScreen';
 import CredentialsScreen from '../screens/Household/CredentialsScreen';
@@ -16,6 +15,7 @@ import FacialRecognitionScreen from '../screens/Household/FacialRecognitionScree
 import HouseholdHomeScreen from '../screens/Household/HouseholdHomeScreen';
 import ImportKeyScreen from '../screens/ImportKey/ImportKeyScreen';
 import NodeDetailScreen from '../screens/Nodes/NodeDetailScreen';
+import NodeFixScreen from '../screens/Nodes/NodeFixScreen';
 import NodeForgeTestScreen from '../screens/Nodes/NodeForgeTestScreen';
 import NodeListScreen from '../screens/Nodes/NodeListScreen';
 import NodeSettingsScreen from '../screens/Nodes/NodeSettingsScreen';
@@ -40,8 +40,10 @@ const NodesStackNavigator = () => {
       <Stack.Screen name="NodeList" component={NodeListScreen} />
       <Stack.Screen name="Credentials" component={CredentialsScreen} />
       <Stack.Screen name="CredentialDetail" component={CredentialDetailScreen} />
-      <Stack.Screen name="Connectors" component={ConnectorsScreen} />
-      <Stack.Screen name="AccessTokens" component={AccessTokensScreen} />
+      {/* Use Jarvis in other apps; Connectors and AccessTokens are its older names. */}
+      <Stack.Screen name="OtherApps" component={OtherAppsScreen} />
+      <Stack.Screen name="Connectors" component={OtherAppsScreen} />
+      <Stack.Screen name="AccessTokens" component={OtherAppsScreen} />
       <Stack.Screen name="People" component={PeopleScreen} />
       <Stack.Screen name="Skills" component={SkillsScreen} />
       <Stack.Screen name="Checkin" component={CheckinScreen} />
@@ -49,6 +51,7 @@ const NodesStackNavigator = () => {
       <Stack.Screen name="AddNode" component={ProvisioningNavigator} />
       <Stack.Screen name="AddComputer" component={AddComputerScreen} />
       <Stack.Screen name="NodeDetail" component={NodeDetailScreen} />
+      <Stack.Screen name="NodeFix" component={NodeFixScreen} />
       <Stack.Screen name="NodeSettings" component={NodeSettingsScreen} />
       <Stack.Screen name="NodeHardware" component={NodeHardwareScreen} />
       <Stack.Screen name="NodePackages" component={NodePackagesScreen} />

@@ -68,7 +68,7 @@ const HouseholdHomeScreen = () => {
   };
 
   const tiles: Tile[] = [
-    { key: 'jarvis', icon: 'robot-happy-outline', title: 'Jarvis', subtitle: 'Personality, capabilities', onPress: () => openSection('jarvis') },
+    { key: 'your-home', icon: 'home-heart', title: 'Your home', subtitle: 'Name, voice, house rules', onPress: () => navigation.navigate('YourHome') },
     {
       key: 'nodes',
       icon: 'access-point',
@@ -77,16 +77,19 @@ const HouseholdHomeScreen = () => {
       onPress: () => navigation.navigate('NodeList'),
     },
     { key: 'credentials', icon: 'key-chain-variant', title: 'Credentials', subtitle: 'Sign-ins and API keys', onPress: () => navigation.navigate('Credentials') },
-    { key: 'connectors', icon: 'power-plug-outline', title: 'Connectors', subtitle: "Other apps' tools, yours only", onPress: () => navigation.navigate('Connectors') },
-    { key: 'access-tokens', icon: 'key-outline', title: 'Access tokens', subtitle: 'Use Jarvis from other assistants', onPress: () => navigation.navigate('AccessTokens') },
+    { key: 'accounts', icon: 'account-key-outline', title: 'Accounts', subtitle: 'Google, Microsoft and Spotify sign-ins', onPress: () => navigation.navigate('Accounts') },
+    { key: 'other-apps', icon: 'power-plug-outline', title: 'Use Jarvis in other apps', subtitle: 'Connectors, access tokens', onPress: () => navigation.navigate('OtherApps') },
     { key: 'skills', icon: 'star-four-points-outline', title: 'Skills', subtitle: 'Things you’ve taught Jarvis', onPress: () => navigation.navigate('Skills') },
     { key: 'checkin', icon: 'clock-check-outline', title: 'Check-in', subtitle: 'Hourly read, morning brief', onPress: () => navigation.navigate('Checkin') },
-    { key: 'knowledge', icon: 'book-open-variant', title: 'Knowledge', subtitle: 'Memories', onPress: () => openSection('knowledge') },
+    { key: 'privacy', icon: 'shield-lock-outline', title: 'Privacy', subtitle: 'What Jarvis remembers and shares', onPress: () => navigation.navigate('Privacy') },
     { key: 'members', icon: 'account-group-outline', title: 'People', subtitle: memberCount != null ? `${memberCount} in this home` : 'Roles and invites', onPress: () => navigation.navigate('People') },
+    // The person who set up Jarvis only, as on the web.
+    ...(state.user?.is_superuser
+      ? [{ key: 'updates', icon: 'update', title: 'Updates and health', subtitle: 'Is Jarvis working', onPress: () => navigation.navigate('UpdatesHealth') }]
+      : []),
   ];
 
   const homeRows: { key: string; title: string; description: string; icon: string; onPress: () => void }[] = [
-    { key: 'home', title: 'Name, location & time zone', description: household?.name ?? '', icon: 'home-edit-outline', onPress: () => openSection('home') },
     { key: 'presence', title: 'Presence', description: 'Home/away, on this phone', icon: 'map-marker-radius-outline', onPress: () => openSection('presence') },
     { key: 'smart-home', title: 'Smart home', description: 'Primary node, Home Assistant', icon: 'home-automation', onPress: () => navigation.navigate('Settings', { view: 'smart_home' }) },
     { key: 'faces', title: 'Facial recognition', description: 'Members, guests, people you may know', icon: 'face-recognition', onPress: () => navigation.navigate('FacialRecognition') },

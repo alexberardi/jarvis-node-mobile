@@ -15,7 +15,12 @@ import SmartHomeSetupNavigator from './SmartHomeSetupNavigator';
 import NowPlayingScreen from '../screens/NowPlaying/NowPlayingScreen';
 import TasksScreen from '../screens/Tasks/TasksScreen';
 import ErrandsScreen from '../screens/Errands/ErrandsScreen';
+import AlarmsScreen from '../screens/Alarms/AlarmsScreen';
 import HouseholdEditScreen from '../screens/Settings/HouseholdEditScreen';
+import AccountsScreen from '../screens/Settings/AccountsScreen';
+import PrivacyScreen from '../screens/Settings/PrivacyScreen';
+import UpdatesHealthScreen from '../screens/Settings/UpdatesHealthScreen';
+import YourHomeScreen from '../screens/Settings/YourHomeScreen';
 import SettingsScreen from '../screens/Settings/SettingsScreen';
 import VoiceProfileScreen from '../screens/Settings/VoiceProfileScreen';
 import { RootStackParamList } from './types';
@@ -88,7 +93,12 @@ const RootNavigator = () => {
         options={{ presentation: 'modal' }}
       />
       <Stack.Screen name="Tasks" component={TasksScreen} />
+      <Stack.Screen name="Privacy" component={PrivacyScreen} />
+      <Stack.Screen name="YourHome" component={YourHomeScreen} />
+      <Stack.Screen name="UpdatesHealth" component={UpdatesHealthScreen} />
+      <Stack.Screen name="Accounts" component={AccountsScreen} />
       <Stack.Screen name="Errands" component={ErrandsScreen} />
+      <Stack.Screen name="Alarms" component={AlarmsScreen} />
     </Stack.Navigator>
   );
 };
