@@ -5,13 +5,31 @@ import React, { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Avatar, Button, Card, Dialog, HelperText, Portal, Text, useTheme } from 'react-native-paper';
 
-import { listAccounts, signOutAccount, startAccountSignIn, type Account } from '../../api/accountsApi';
+import {
+  cancelAccount,
+  confirmAccount,
+  getPendingAccount,
+  listAccounts,
+  signOutAccount,
+  startAccountSignIn,
+  type Account,
+  type PendingAccount,
+} from '../../api/accountsApi';
 import { settingErrorMessage } from '../../api/householdSettingsApi';
 import { useAuth } from '../../auth/AuthContext';
 import ScreenAdvanced from '../../components/ScreenAdvanced';
 import StatusTag from '../../components/StatusTag';
 
-const PROVIDER_ICON: Record<string, string> = { google: 'google', microsoft: 'microsoft' };
+const PROVIDER_ICON: Record<string, string> = { google: 'google', microsoft: 'microsoft', spotify: 'spotify' };
+
+/** The confirm id jarvisd's callback puts on jarvis://auth-complete; null when the sign-in failed. */
+const confirmId = (url: string): string | null => {
+  const m = /[?&]confirm=([^&#]+)/.exec(url);
+  return m ? decodeURIComponent(m[1]) : null;
+};
+
+/** A finished sign-in waiting for this member to link it, with the household it was started in. */
+type Pending = PendingAccount & { hh: string; confirm: string };
 
 const status = (a: Account): string => {
   if (a.signed_in) return a.email ? `Signed in as ${a.email}` : 'Signed in';
@@ -21,9 +39,11 @@ const status = (a: Account): string => {
 
 /**
  * AccountsScreen is Accounts (jarvis-server docs/SIMPLE-SETUP.md S6, N1): the caller's own
- * Google and Microsoft sign-ins in this household, shared by every add-on that needs one.
- * Signing in opens the provider in the browser; jarvisd's callback ends on
- * jarvis://auth-complete, which closes it. jarvisd keeps the tokens, never the phone.
+ * sign-ins (Google, Microsoft, Spotify) in this household, shared by every add-on that needs one.
+ * Signing in opens the provider in the browser; jarvisd's callback stores nothing and ends on
+ * jarvis://auth-complete?confirm=<id>, which closes it. The member then links the sign-in here
+ * (asking is the login-CSRF protection, so it is never confirmed unasked). jarvisd keeps the
+ * tokens, never the phone.
  */
 const AccountsScreen = () => {
   const navigation = useNavigation();
@@ -35,18 +55,52 @@ const AccountsScreen = () => {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [signingOut, setSigningOut] = useState<Account | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [linking, setLinking] = useState(false);
   const reload = () => qc.invalidateQueries({ queryKey: key });
 
   const signIn = async (a: Account) => {
     setBusy(a.provider);
     setError('');
+    let res: WebBrowser.WebBrowserAuthSessionResult;
     try {
       const url = await startAccountSignIn(hh, a.provider);
-      await WebBrowser.openAuthSessionAsync(url, 'jarvis://auth-complete');
+      res = await WebBrowser.openAuthSessionAsync(url, 'jarvis://auth-complete');
     } catch (err) {
       setError(settingErrorMessage(err, `Couldn't start the ${a.label} sign-in.`));
-    } finally {
       setBusy(null);
+      await reload();
+      return;
+    }
+    // cancel/dismiss: the member closed the browser, nothing to say.
+    if (res.type === 'success') {
+      const confirm = confirmId(res.url);
+      if (!confirm) {
+        setError(`The ${a.label} sign-in didn't finish. Try again.`);
+      } else {
+        try {
+          setPending({ ...(await getPendingAccount(hh, confirm)), hh, confirm });
+        } catch (err) {
+          setError(settingErrorMessage(err, `Couldn't finish the ${a.label} sign-in.`));
+        }
+      }
+    }
+    setBusy(null);
+    await reload();
+  };
+
+  const link = async (yes: boolean) => {
+    const p = pending;
+    if (!p || linking) return;
+    setLinking(true);
+    setError('');
+    try {
+      await (yes ? confirmAccount(p.hh, p.confirm) : cancelAccount(p.hh, p.confirm));
+    } catch (err) {
+      setError(settingErrorMessage(err, yes ? "Couldn't link the sign-in." : "Couldn't cancel the sign-in."));
+    } finally {
+      setLinking(false);
+      setPending(null);
       await reload();
     }
   };
@@ -80,8 +134,8 @@ const AccountsScreen = () => {
         testID="accounts-screen"
       >
         <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
-          Sign in once with Google or Microsoft, and every add-on that needs it uses that sign-in. Each person signs in
-          for themselves.
+          Sign in once to each account, and every add-on that needs it uses that sign-in. Each person signs in for
+          themselves.
         </Text>
         {!!error && <HelperText type="error" visible testID="accounts-error">{error}</HelperText>}
         {q.isLoading && <ActivityIndicator style={styles.loading} />}
@@ -121,8 +175,9 @@ const AccountsScreen = () => {
         ))}
         <ScreenAdvanced id="accounts">
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-            A household can use its own Google or Microsoft sign-in app instead of Jarvis Automation's. An admin enters
-            its client ID and secret on Jarvis on your computer, and registers this redirect address with it:
+            A household can use its own sign-in app for any of these instead of Jarvis Automation's. An admin enters
+            its client ID (and secret, if it has one) on Jarvis on your computer, and registers this redirect address
+            with it:
           </Text>
           {items.map((a) => (
             <View key={a.provider} style={styles.gap}>
@@ -146,6 +201,20 @@ const AccountsScreen = () => {
           <Dialog.Actions>
             <Button onPress={() => setSigningOut(null)}>Stay signed in</Button>
             <Button textColor={theme.colors.error} onPress={() => void signOut()} testID="account-sign-out-confirm">Sign out</Button>
+          </Dialog.Actions>
+        </Dialog>
+        <Dialog visible={!!pending} onDismiss={() => void link(false)} dismissable={!linking} testID="account-link-dialog">
+          <Dialog.Title>
+            Link {pending?.email || `this ${pending?.label} account`} to {pending?.user} in {pending?.household}?
+          </Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">Only link it if you just signed in yourself. Add-ons then use this sign-in for you.</Text>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => void link(false)} disabled={linking} testID="account-link-cancel">Cancel</Button>
+            <Button mode="contained" onPress={() => void link(true)} loading={linking} disabled={linking} testID="account-link-confirm">
+              Link
+            </Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>

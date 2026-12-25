@@ -1,8 +1,11 @@
 import apiClient from '../../src/api/apiClient';
-import { listAccounts, signOutAccount, startAccountSignIn } from '../../src/api/accountsApi';
+import {
+  cancelAccount, confirmAccount, getPendingAccount, listAccounts, signOutAccount, startAccountSignIn,
+} from '../../src/api/accountsApi';
 
 // Shared sign-ins (jarvis-server N1): `app: true` makes jarvisd's callback end on
-// jarvis://auth-complete, which closes the in-app browser after signing in.
+// jarvis://auth-complete?confirm=<id>, which closes the in-app browser; nothing is stored until
+// the member links the pending sign-in.
 
 jest.mock('../../src/api/apiClient', () => ({
   __esModule: true,
@@ -34,4 +37,17 @@ it('signs out of the provider', async () => {
   (apiClient.delete as jest.Mock).mockResolvedValue({});
   await signOutAccount('hh/1', 'microsoft');
   expect(apiClient.delete).toHaveBeenCalledWith(`${BASE}/microsoft`);
+});
+
+it('loads, confirms and cancels a pending sign-in, the id URL-encoded', async () => {
+  const pending = { provider: 'google', label: 'Google', email: 'sam@example.com', user: 'Sam', household: 'Home' };
+  (apiClient.get as jest.Mock).mockResolvedValue({ data: pending });
+  (apiClient.post as jest.Mock).mockResolvedValue({});
+  (apiClient.delete as jest.Mock).mockResolvedValue({});
+  await expect(getPendingAccount('hh/1', 'a b/c')).resolves.toEqual(pending);
+  expect(apiClient.get).toHaveBeenCalledWith(`${BASE}/pending/a%20b%2Fc`);
+  await confirmAccount('hh/1', 'a b/c');
+  expect(apiClient.post).toHaveBeenCalledWith(`${BASE}/pending/a%20b%2Fc/confirm`);
+  await cancelAccount('hh/1', 'a b/c');
+  expect(apiClient.delete).toHaveBeenCalledWith(`${BASE}/pending/a%20b%2Fc`);
 });

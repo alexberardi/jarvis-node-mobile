@@ -10,13 +10,21 @@ import * as api from '../../src/api/accountsApi';
 
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }) }));
 jest.mock('../../src/auth/AuthContext', () => ({ useAuth: () => ({ state: { activeHouseholdId: 'hh' } }) }));
-jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn(() => Promise.resolve({ type: 'success' })) }));
+jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
 jest.mock('../../src/api/accountsApi', () => ({
   listAccounts: jest.fn(),
   startAccountSignIn: jest.fn(),
   signOutAccount: jest.fn(),
+  getPendingAccount: jest.fn(),
+  confirmAccount: jest.fn(),
+  cancelAccount: jest.fn(),
 }));
 const mocked = api as jest.Mocked<typeof api>;
+const browser = WebBrowser.openAuthSessionAsync as jest.Mock;
+// What jarvisd's callback ends on after a finished sign-in (jarvis-server #989).
+const DONE = 'jarvis://auth-complete?provider=google&confirm=abc';
+const LINK_Q = 'Link sam@gmail.com to Sam in Home?';
+const EXPIRED = { response: { status: 404, data: { detail: 'That sign-in has expired. Start it again from Accounts.' } } };
 
 const acct = (over: Partial<api.Account>): api.Account => ({
   provider: 'google', label: 'Google', ready: true, signed_in: false, email: '', scopes: [], needs_more: false,
@@ -33,6 +41,11 @@ const renderScreen = () => {
     </PaperProvider>,
   );
 };
+const signInGoogle = async () => {
+  const s = renderScreen();
+  fireEvent.press(await s.findByTestId('account-google-sign-in'));
+  return s;
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -42,9 +55,15 @@ beforeEach(() => {
   ]);
   mocked.startAccountSignIn.mockResolvedValue('https://accounts.google.com/o/oauth2/v2/auth?state=x');
   mocked.signOutAccount.mockResolvedValue(undefined);
+  browser.mockResolvedValue({ type: 'success', url: DONE });
+  mocked.getPendingAccount.mockResolvedValue({
+    provider: 'google', label: 'Google', email: 'sam@gmail.com', user: 'Sam', household: 'Home',
+  });
+  mocked.confirmAccount.mockResolvedValue(undefined);
+  mocked.cancelAccount.mockResolvedValue(undefined);
 });
 
-it('lists Google and Microsoft with who is signed in', async () => {
+it('lists the accounts with who is signed in', async () => {
   const s = renderScreen();
   expect(await s.findByText('Signed in as sam@example.com')).toBeTruthy();
   expect(s.getByText('Not signed in')).toBeTruthy();
@@ -53,19 +72,71 @@ it('lists Google and Microsoft with who is signed in', async () => {
 });
 
 it('signs in through the browser and reloads', async () => {
-  const s = renderScreen();
-  fireEvent.press(await s.findByTestId('account-google-sign-in'));
+  await signInGoogle();
   await waitFor(() =>
-    expect(WebBrowser.openAuthSessionAsync).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?state=x', 'jarvis://auth-complete'),
+    expect(browser).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/v2/auth?state=x', 'jarvis://auth-complete'),
   );
   expect(mocked.startAccountSignIn).toHaveBeenCalledWith('hh', 'google');
   await waitFor(() => expect(mocked.listAccounts).toHaveBeenCalledTimes(2));
 });
 
+it('asks before linking the finished sign-in, and Link confirms it and reloads', async () => {
+  const s = await signInGoogle();
+  expect(await s.findByText(LINK_Q)).toBeTruthy();
+  expect(s.getByText(/Only link it if you just signed in yourself/)).toBeTruthy();
+  expect(mocked.getPendingAccount).toHaveBeenCalledWith('hh', 'abc');
+  expect(mocked.confirmAccount).not.toHaveBeenCalled();
+  const loads = mocked.listAccounts.mock.calls.length;
+  fireEvent.press(s.getByTestId('account-link-confirm'));
+  await waitFor(() => expect(mocked.confirmAccount).toHaveBeenCalledWith('hh', 'abc'));
+  await waitFor(() => expect(mocked.listAccounts.mock.calls.length).toBeGreaterThan(loads));
+  await waitFor(() => expect(s.queryByText(LINK_Q)).toBeNull());
+  expect(mocked.cancelAccount).not.toHaveBeenCalled();
+});
+
+it('Cancel drops the pending sign-in without linking it', async () => {
+  const s = await signInGoogle();
+  await s.findByText(LINK_Q);
+  fireEvent.press(s.getByTestId('account-link-cancel'));
+  await waitFor(() => expect(mocked.cancelAccount).toHaveBeenCalledWith('hh', 'abc'));
+  expect(mocked.confirmAccount).not.toHaveBeenCalled();
+});
+
+it('a sign-in that came back without a confirm id says it did not finish', async () => {
+  browser.mockResolvedValue({ type: 'success', url: 'jarvis://auth-complete?provider=google&error=access_denied' });
+  const s = await signInGoogle();
+  expect(await s.findByText("The Google sign-in didn't finish. Try again.")).toBeTruthy();
+  expect(mocked.getPendingAccount).not.toHaveBeenCalled();
+});
+
+it('shows the server detail when the pending sign-in cannot be loaded', async () => {
+  mocked.getPendingAccount.mockRejectedValue(EXPIRED);
+  const s = await signInGoogle();
+  expect(await s.findByText('That sign-in has expired. Start it again from Accounts.')).toBeTruthy();
+  expect(mocked.confirmAccount).not.toHaveBeenCalled();
+});
+
+it('shows the server detail when linking fails', async () => {
+  mocked.confirmAccount.mockRejectedValue(EXPIRED);
+  const s = await signInGoogle();
+  await s.findByText(LINK_Q);
+  fireEvent.press(s.getByTestId('account-link-confirm'));
+  expect(await s.findByText('That sign-in has expired. Start it again from Accounts.')).toBeTruthy();
+});
+
+it('a closed browser stays quiet and touches no pending sign-in', async () => {
+  browser.mockResolvedValue({ type: 'dismiss' });
+  const s = await signInGoogle();
+  await waitFor(() => expect(mocked.listAccounts).toHaveBeenCalledTimes(2));
+  expect(mocked.getPendingAccount).not.toHaveBeenCalled();
+  expect(mocked.confirmAccount).not.toHaveBeenCalled();
+  expect(mocked.cancelAccount).not.toHaveBeenCalled();
+  expect(s.queryByTestId('accounts-error')).toBeNull();
+});
+
 it('shows the server refusal when the provider is not set up', async () => {
   mocked.startAccountSignIn.mockRejectedValue({ response: { status: 409, data: { detail: "Google sign-in isn't set up yet." } } });
-  const s = renderScreen();
-  fireEvent.press(await s.findByTestId('account-google-sign-in'));
+  const s = await signInGoogle();
   expect(await s.findByText("Google sign-in isn't set up yet.")).toBeTruthy();
 });
 

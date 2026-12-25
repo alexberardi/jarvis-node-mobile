@@ -3,7 +3,7 @@ name: Simple setup screens, Privacy, Your home, Accounts, Updates and health
 # The simple setup screens on the Household tab (jarvis-server docs/SIMPLE-SETUP.md), as the
 # seeded superuser: Privacy (src/screens/Settings/PrivacyScreen.tsx) shows what Jarvis
 # remembers and shares with its Advanced folded; Your home (YourHomeScreen.tsx) shows the
-# house rules and Notifications; Accounts (AccountsScreen.tsx) lists Google and Microsoft;
+# house rules and Notifications; Accounts (AccountsScreen.tsx) lists the shared sign-ins;
 # Updates and health (UpdatesHealthScreen.tsx, superusers only) says whether Jarvis works.
 # Read only: nothing is switched or signed in.
 tags:
