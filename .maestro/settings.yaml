@@ -150,6 +150,7 @@ env:
     element:
       id: "household-home-row-smart-home"
     direction: DOWN
+    centerElement: true
 - tapOn:
     id: "household-home-row-smart-home"
 - extendedWaitUntil:
