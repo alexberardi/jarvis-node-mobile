@@ -63,8 +63,8 @@ env:
 - tapOn:
     id: "by-hand-address"
 - inputText: "8.8.8.8"
-- tapOn:
-    id: "by-hand-continue"
+# Android's keyboard covers Continue here; its ✓ key adds the address, as a person would.
+- pressKey: Enter
 - extendedWaitUntil:
     visible:
       text: "Type an address in your home.*"
@@ -74,8 +74,7 @@ env:
     env:
       FIELD_ID: "by-hand-address"
 - inputText: "10.255.255.1"
-- tapOn:
-    id: "by-hand-continue"
+- pressKey: Enter
 - extendedWaitUntil:
     visible:
       id: "smart-home-continue"
