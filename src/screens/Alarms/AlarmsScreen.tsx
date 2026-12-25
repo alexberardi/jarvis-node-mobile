@@ -284,10 +284,10 @@ const AlarmsScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  list: { paddingBottom: 48, gap: 12 },
+  list: { paddingTop: 16, paddingBottom: 48, gap: 12 },
   flex: { flex: 1 },
   spinner: { marginTop: 24 },
-  note: { paddingHorizontal: 16, paddingTop: 16 },
+  note: { paddingHorizontal: 16 },
   failed: { paddingHorizontal: 16 },
   card: { marginHorizontal: 16 },
   cardInner: { paddingHorizontal: 16 },
