@@ -36,7 +36,7 @@ const RecordEditScreen = () => {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
   const theme = useTheme();
-  const { nodeId, commandName, recordKey } = route.params;
+  const { nodeId, commandName, recordKey, title } = route.params;
   const isCreate = recordKey === undefined;
 
   const [schema, setSchema] = useState<CommandSchema | null>(null);
@@ -153,7 +153,7 @@ const RecordEditScreen = () => {
     <KeyboardSafeView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title={isCreate ? 'Add Record' : 'Edit Record'} />
+        <Appbar.Content title={title ?? (isCreate ? 'Add Record' : 'Edit Record')} />
       </Appbar.Header>
       {loading ? (
         <ActivityIndicator style={styles.spinner} />
