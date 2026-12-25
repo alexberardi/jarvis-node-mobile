@@ -7,6 +7,7 @@ import {
   DeviceListPollResponse,
   DeviceScanPollResponse,
   DeviceState,
+  LANDevice,
   ConfigPushRequest,
   RoomUpdateRequest,
 } from '../types/SmartHome';
@@ -98,10 +99,12 @@ export const deleteDevice = async (
 export const importDevices = async (
   householdId: string,
   devices: DeviceImportItem[],
+  /** The node that found them, which then controls them. */
+  nodeId?: string,
 ): Promise<{ created: number; updated: number }> => {
   const res = await apiClient.post<{ created: number; updated: number }>(
     `${getBaseUrl()}/api/v0/households/${householdId}/devices/import`,
-    { devices },
+    nodeId ? { node_id: nodeId, devices } : { devices },
     { timeout: 30000 },
   );
   return res.data;
@@ -182,6 +185,21 @@ export const pollDeviceScan = async (
 ): Promise<DeviceScanPollResponse> => {
   const res = await apiClient.get<DeviceScanPollResponse>(
     `${getBaseUrl()}/api/v0/nodes/${nodeId}/device-scan/${requestId}`,
+  );
+  return res.data;
+};
+
+// =============================================================================
+// What Jarvis hears on its Wi-Fi ("Add to your home")
+// =============================================================================
+
+/** Takes about 4 s: jarvisd listens for announcements. `error` is set when it couldn't listen. */
+export const listLANDevices = async (
+  householdId: string,
+): Promise<{ devices: LANDevice[]; error?: string }> => {
+  const res = await apiClient.get<{ devices: LANDevice[]; error?: string }>(
+    `${getBaseUrl()}/api/v0/households/${encodeURIComponent(householdId)}/lan-devices`,
+    { timeout: 20000 },
   );
   return res.data;
 };

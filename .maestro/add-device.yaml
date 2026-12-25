@@ -1,0 +1,145 @@
+appId: com.jarvis.nodemobile
+name: Add to your home
+# "Add to your home" (src/screens/AddDevice/) from the Devices tab's + button, as the seeded
+# superuser. What Jarvis finds on the runner's own Wi-Fi is never asserted: the flow uses "Add it
+# by hand" with addresses nothing answers at. It opens the smart home, camera and speaker screens
+# and checks the address shows only under Advanced; it never presses Continue, Add or Connect, so
+# the household is left as it is. Bringing devices in, the rooms and SpeakerRoom need a live node
+# or speaker: __tests__/flows/addDeviceFlow.test.tsx drives those.
+tags:
+  - devices
+  - e2e
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- tapOn:
+    id: "tab-devices"
+- extendedWaitUntil:
+    visible:
+      id: "devices-add-button"
+    timeout: 20000
+- tapOn:
+    id: "devices-add-button"
+- extendedWaitUntil:
+    visible:
+      text: "What would you like to add\\?"
+    timeout: 10000
+- assertVisible:
+    id: "add-speaker"
+- assertVisible:
+    id: "add-computer"
+
+# An old phone or tablet: what to do, in a dialog.
+- tapOn:
+    id: "add-old-phone"
+- extendedWaitUntil:
+    visible:
+      text: "Use an old phone or tablet"
+    timeout: 10000
+- tapOn:
+    text: "Got it"
+
+# The look at the Wi-Fi ends (about 4 s), with or without finds.
+- extendedWaitUntil:
+    notVisible:
+      id: "add-looking"
+    timeout: 30000
+
+# By hand: an address outside the home is refused, one inside opens the smart home screen.
+- scrollUntilVisible:
+    element:
+      id: "add-by-hand"
+    direction: DOWN
+- tapOn:
+    id: "add-by-hand"
+- scrollUntilVisible:
+    element:
+      id: "by-hand-continue"
+    direction: DOWN
+- tapOn:
+    id: "by-hand-address"
+- inputText: "8.8.8.8"
+# Android's keyboard covers Continue here; its ✓ key adds the address, as a person would.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      text: "Type an address in your home.*"
+    timeout: 10000
+- runFlow:
+    file: subflows/clear-field.yaml
+    env:
+      FIELD_ID: "by-hand-address"
+- inputText: "10.255.255.1"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: "smart-home-continue"
+    timeout: 10000
+- assertNotVisible:
+    text: ".*10\\.255\\.255\\.1.*"
+- scrollUntilVisible:
+    element:
+      id: "smart-home-advanced"
+    direction: DOWN
+- tapOn:
+    id: "smart-home-advanced"
+- scrollUntilVisible:
+    element:
+      text: ".*10\\.255\\.255\\.1.*"
+    direction: DOWN
+- tapOn:
+    id: "setup-back"
+
+# The same address as a camera, then as a speaker.
+- extendedWaitUntil:
+    visible:
+      id: "by-hand-camera"
+    timeout: 10000
+- tapOn:
+    id: "by-hand-camera"
+- scrollUntilVisible:
+    element:
+      id: "by-hand-continue"
+    direction: DOWN
+- tapOn:
+    id: "by-hand-continue"
+- extendedWaitUntil:
+    visible:
+      text: "Found a camera"
+    timeout: 10000
+- assertVisible:
+    id: "camera-add-button"
+- tapOn:
+    id: "setup-back"
+- extendedWaitUntil:
+    visible:
+      id: "by-hand-speaker"
+    timeout: 10000
+- tapOn:
+    id: "by-hand-speaker"
+- scrollUntilVisible:
+    element:
+      id: "by-hand-continue"
+    direction: DOWN
+- tapOn:
+    id: "by-hand-continue"
+- extendedWaitUntil:
+    visible:
+      text: "Found a Jarvis speaker"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "speaker-unreachable"
+    timeout: 60000
+- tapOn:
+    id: "setup-back"
+- tapOn:
+    id: "setup-back"
+- extendedWaitUntil:
+    visible:
+      id: "devices-add-button"
+    timeout: 10000
