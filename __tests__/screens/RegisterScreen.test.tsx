@@ -5,6 +5,7 @@ import { PaperProvider } from 'react-native-paper';
 import RegisterScreen from '../../src/screens/Auth/RegisterScreen';
 import { lightTheme } from '../../src/theme';
 import { setPushNotificationsEnabled } from '../../src/services/pushNotificationService';
+import authApi from '../../src/api/authApi';
 
 const mockRegister = jest.fn();
 const mockNavigate = jest.fn();
@@ -14,6 +15,11 @@ jest.mock('../../src/auth/AuthContext', () => ({
   useAuth: () => ({
     register: mockRegister,
   }),
+}));
+
+jest.mock('../../src/api/authApi', () => ({
+  __esModule: true,
+  default: { get: jest.fn(), post: jest.fn(), defaults: { baseURL: '' } },
 }));
 
 jest.mock('../../src/services/pushNotificationService', () => ({
@@ -34,14 +40,47 @@ describe('RegisterScreen', () => {
     jest.clearAllMocks();
   });
 
-  it('should render the Create Account header and button', () => {
-    const { getAllByText } = render(
+  it('should render the Join a home header, its sentence and the Join button', () => {
+    const { getByText } = render(
       <RegisterScreen navigation={mockNavigation} route={{} as any} />,
       { wrapper }
     );
 
-    // "Create Account" appears in both the header and the button
-    expect(getAllByText('Create Account').length).toBeGreaterThanOrEqual(1);
+    expect(getByText('Join a home')).toBeTruthy();
+    expect(getByText(/Enter the invite code someone in your home gave you/)).toBeTruthy();
+    expect(getByText('Join')).toBeTruthy();
+  });
+
+  it('checks a prefilled invite code on arrival and names the home', async () => {
+    (authApi.get as jest.Mock).mockResolvedValue({ data: { valid: true, household_name: 'Avery Household' } });
+
+    const { getByTestId, getByDisplayValue } = render(
+      <RegisterScreen navigation={mockNavigation} route={{ params: { inviteCode: 'ab12cd34' } } as any} />,
+      { wrapper }
+    );
+
+    expect(getByDisplayValue('AB12CD34')).toBeTruthy();
+    await waitFor(() => {
+      expect(getByTestId('register-invite-valid')).toHaveTextContent("You'll join: Avery Household");
+    });
+    expect(authApi.get).toHaveBeenCalledWith('/invites/AB12CD34/validate');
+  });
+
+  it('says plainly when an invite code does not work', async () => {
+    (authApi.get as jest.Mock).mockResolvedValue({ data: { valid: false, household_name: null } });
+
+    const { getByTestId } = render(
+      <RegisterScreen navigation={mockNavigation} route={{} as any} />,
+      { wrapper }
+    );
+
+    fireEvent.changeText(getByTestId('register-invite-input'), 'zzzzzzzz');
+    fireEvent(getByTestId('register-invite-input'), 'blur');
+
+    await waitFor(() => {
+      expect(getByTestId('register-invite-invalid')).toHaveTextContent("This invite code doesn't work. Ask for a new one.");
+    });
+    expect(authApi.get).toHaveBeenCalledWith('/invites/ZZZZZZZZ/validate');
   });
 
   it('should have link to login', () => {
@@ -50,7 +89,7 @@ describe('RegisterScreen', () => {
       { wrapper }
     );
 
-    const loginLink = getByText('Back to Log In');
+    const loginLink = getByText('I already have an account');
     expect(loginLink).toBeTruthy();
 
     fireEvent.press(loginLink);
@@ -74,7 +113,7 @@ describe('RegisterScreen', () => {
     const confirmInputs = getAllByText('Confirm Password');
     fireEvent.changeText(confirmInputs[confirmInputs.length - 1], 'Password1');
 
-    const createButtons = getAllByText('Create Account');
+    const createButtons = getAllByText('Join');
     fireEvent.press(createButtons[createButtons.length - 1]);
 
     await waitFor(() => {
@@ -109,7 +148,7 @@ describe('RegisterScreen', () => {
     const confirmInputs = getAllByText('Confirm Password');
     fireEvent.changeText(confirmInputs[confirmInputs.length - 1], 'Password1');
 
-    const createButtons = getAllByText('Create Account');
+    const createButtons = getAllByText('Join');
     fireEvent.press(createButtons[createButtons.length - 1]);
 
     await waitFor(() => {
@@ -137,7 +176,7 @@ describe('RegisterScreen', () => {
     const confirmInputs = getAllByText('Confirm Password');
     fireEvent.changeText(confirmInputs[confirmInputs.length - 1], 'Password1');
 
-    const createButtons = getAllByText('Create Account');
+    const createButtons = getAllByText('Join');
     fireEvent.press(createButtons[createButtons.length - 1]);
 
     await waitFor(() => {

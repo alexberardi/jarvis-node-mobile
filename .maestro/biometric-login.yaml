@@ -39,7 +39,7 @@ env:
 
 # Landing → Login.
 - tapOn:
-    text: "Log In"
+    id: "landing-login-button"
 - assertVisible:
     id: "email-input"
 

@@ -5,6 +5,7 @@
  */
 import appJson from '../../app.json';
 import { parseQuickOpenUrl } from '../../src/navigation/deepLinks';
+import { parseSigninUrl } from '../../src/utils/signinLink';
 
 const SCHEME = 'com.jarvis.app';
 
@@ -77,6 +78,34 @@ describe('Google OAuth redirect scheme registration', () => {
         (f.category ?? []).includes('DEFAULT') &&
         (f.data ?? []).some((d) => d.scheme === GOOGLE_SCHEME) &&
         (f.data ?? []).every((d) => d.host === undefined),
+    );
+    expect(match).toBeDefined();
+  });
+});
+
+// QR sign-in (SIMPLE-SETUP N2): the phone's camera opens jarvis://signin?server=…&code=…,
+// which only reaches the app if both platforms route jarvis://signin to it.
+describe('QR sign-in link registration', () => {
+  it('is the link signinLink.ts parses', () => {
+    expect(parseSigninUrl('jarvis://signin?server=http://h:7700&code=Q2hvb3NlIGEgY29kZSBsaWtlIHRoaXMgb25lXzEyMzQ')).toEqual({
+      server: 'http://h:7700',
+      code: 'Q2hvb3NlIGEgY29kZSBsaWtlIHRoaXMgb25lXzEyMzQ',
+    });
+  });
+
+  it('is registered on iOS', () => {
+    const types = appJson.expo.ios.infoPlist.CFBundleURLTypes as { CFBundleURLSchemes: string[] }[];
+    expect(types.flatMap((t) => t.CFBundleURLSchemes)).toContain('jarvis');
+  });
+
+  it('is registered on Android as a browsable VIEW intent filter', () => {
+    const filters = ((appJson.expo.android as { intentFilters?: IntentFilter[] }).intentFilters ?? []);
+    const match = filters.find(
+      (f) =>
+        f.action === 'VIEW' &&
+        (f.category ?? []).includes('BROWSABLE') &&
+        (f.category ?? []).includes('DEFAULT') &&
+        (f.data ?? []).some((d) => d.scheme === 'jarvis' && d.host === 'signin'),
     );
     expect(match).toBeDefined();
   });

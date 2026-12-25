@@ -71,6 +71,8 @@ const setSecureTokens = (
   );
 };
 
+const SESSION_SERVER = '@jarvis/session_server';
+
 describe('AuthContext', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -247,6 +249,178 @@ describe('AuthContext', () => {
       ).rejects.toThrow('Invalid credentials');
 
       expect(result.current.state.isAuthenticated).toBe(false);
+    });
+  });
+
+  describe('loginWithCode (QR sign-in)', () => {
+    it('redeems the code and signs in like a password login', async () => {
+      (authApi.post as jest.Mock).mockResolvedValue({
+        data: {
+          access_token: 'code-access-token',
+          refresh_token: 'code-refresh-token',
+          token_type: 'bearer',
+          user: { id: 3, email: 'qr@example.com' },
+        },
+      });
+      (authApi.get as jest.Mock).mockResolvedValue({ data: [] });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      await act(async () => {
+        await result.current.loginWithCode('ABCD1234');
+      });
+
+      expect(authApi.post).toHaveBeenCalledWith('/auth/signin-codes/redeem', { code: 'ABCD1234' });
+      expect(result.current.state.isAuthenticated).toBe(true);
+      expect(result.current.state.user).toEqual({ id: 3, email: 'qr@example.com' });
+      expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+        'jarvis_refresh_token',
+        'code-refresh-token',
+        expect.any(Object),
+      );
+      expect(AsyncStorage.removeItem).toHaveBeenCalledWith('@jarvis/must_change_password');
+    });
+
+    it('lands on the password gate when the account must change its password', async () => {
+      (authApi.post as jest.Mock).mockResolvedValue({
+        data: {
+          access_token: 'a',
+          refresh_token: 'r',
+          token_type: 'bearer',
+          user: { id: 3, email: 'qr@example.com' },
+          must_change_password: true,
+        },
+      });
+      (authApi.get as jest.Mock).mockResolvedValue({ data: [] });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      await act(async () => {
+        await result.current.loginWithCode('c');
+      });
+
+      expect(result.current.state.mustChangePassword).toBe(true);
+      // No password was typed, so the gate asks for the current one.
+      expect(result.current.hasTempPassword()).toBe(false);
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith('@jarvis/must_change_password', 'true');
+    });
+
+    it('stays signed out when the code is expired or used (401)', async () => {
+      const err = Object.assign(new Error('Request failed with status code 401'), {
+        response: { status: 401, data: { detail: 'Invalid or expired sign-in code' } },
+      });
+      (authApi.post as jest.Mock).mockRejectedValue(err);
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      await expect(
+        act(async () => {
+          await result.current.loginWithCode('old');
+        }),
+      ).rejects.toBe(err);
+
+      expect(result.current.state.isAuthenticated).toBe(false);
+      expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+    });
+
+    it('with another server: redeems there and only stores the session, issued by that server', async () => {
+      (authApi.post as jest.Mock).mockResolvedValue({
+        data: {
+          access_token: 'far-access',
+          refresh_token: 'far-refresh',
+          token_type: 'bearer',
+          user: { id: 4, email: 'far@example.com' },
+        },
+      });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      await act(async () => {
+        await result.current.loginWithCode('code', {
+          configServiceUrl: 'http://far:7700',
+          authBaseUrl: 'http://far:7701',
+        });
+      });
+
+      expect(authApi.post).toHaveBeenCalledWith('http://far:7701/auth/signin-codes/redeem', { code: 'code' });
+      expect(SecureStore.setItemAsync).toHaveBeenCalledWith('jarvis_refresh_token', 'far-refresh', expect.any(Object));
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(SESSION_SERVER, 'http://far:7700');
+      // Not signed in on the current server: the caller points the app there and the remount restores it.
+      expect(result.current.state.isAuthenticated).toBe(false);
+      expect(result.current.state.hasStoredSession).toBe(true);
+    });
+  });
+
+  describe('the stored session is bound to its server', () => {
+    it('login records the server that issued the session', async () => {
+      (authApi.post as jest.Mock).mockResolvedValue({
+        data: { access_token: 'a', refresh_token: 'r', token_type: 'bearer', user: { id: 1, email: 'u@e.com' } },
+      });
+      (authApi.get as jest.Mock).mockResolvedValue({ data: [] });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+      await act(async () => {
+        await result.current.login('u@e.com', 'pw');
+      });
+
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(SESSION_SERVER, 'http://localhost:7700');
+      expect(result.current.state.hasStoredSession).toBe(true);
+    });
+
+    it('restores a session issued by the server the app is pointed at', async () => {
+      setSecureTokens('a1', 'r1');
+      (AsyncStorage.getItem as jest.Mock).mockImplementation((key: string) =>
+        Promise.resolve(key === SESSION_SERVER ? 'http://LOCALHOST:7700/' : null),
+      );
+      (AsyncStorage.multiGet as jest.Mock).mockResolvedValue([
+        ['@jarvis/user', JSON.stringify({ id: 1, email: 'u@e.com' })],
+        ['@jarvis/active_household_id', null],
+      ]);
+      (authApi.get as jest.Mock).mockResolvedValue({ data: [] });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      expect(result.current.state.isAuthenticated).toBe(true);
+    });
+
+    it('leaves a session another server issued unread: never restored, never sent', async () => {
+      setSecureTokens('a1', 'r1');
+      (AsyncStorage.getItem as jest.Mock).mockImplementation((key: string) =>
+        Promise.resolve(key === SESSION_SERVER ? 'http://evil.example:7700' : null),
+      );
+      (AsyncStorage.multiGet as jest.Mock).mockResolvedValue([
+        ['@jarvis/user', JSON.stringify({ id: 1, email: 'u@e.com' })],
+        ['@jarvis/active_household_id', null],
+      ]);
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      expect(result.current.state.isAuthenticated).toBe(false);
+      expect(result.current.state.hasStoredSession).toBe(true);
+      expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+      expect(authApi.post).not.toHaveBeenCalled();
+
+      let ok: boolean | undefined;
+      await act(async () => {
+        ok = await result.current.unlockWithBiometrics();
+      });
+      expect(ok).toBe(false);
+      expect(result.current.state.isAuthenticated).toBe(false);
+      expect(SecureStore.getItemAsync).not.toHaveBeenCalled();
+    });
+
+    it('a signed-out phone with an empty keychain has no stored session', async () => {
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.state.isLoading).toBe(false));
+
+      expect(result.current.state.hasStoredSession).toBe(false);
     });
   });
 
@@ -654,6 +828,8 @@ describe('AuthContext', () => {
       expect(result.current.state.isAuthenticated).toBe(false);
       expect(result.current.state.biometricEnabled).toBe(true);
       expect(SecureStore.deleteItemAsync).not.toHaveBeenCalledWith('jarvis_refresh_token');
+      // The locked session still counts: a QR sign-in link must not move this phone.
+      expect(result.current.state.hasStoredSession).toBe(true);
     });
 
     it('preserves biometricEnabled when bootstrap throws unexpectedly (Unlock button survives)', async () => {

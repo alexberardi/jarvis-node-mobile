@@ -1,13 +1,11 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import {
-  Banner,
   Button,
-  Dialog,
   HelperText,
   IconButton,
-  Portal,
+  List,
   Text,
   TextInput,
   useTheme,
@@ -18,9 +16,15 @@ import { useAuth } from '../../auth/AuthContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { AuthStackParamList } from '../../navigation/types';
 import { useThemePreference } from '../../theme/ThemeProvider';
+import { peekPendingSignin } from '../../utils/signinLink';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Landing'>;
 
+/**
+ * PhoneWelcome (SIMPLE-SETUP screen map, Phone 1): scan the code the computer shows, join
+ * with an invite, or sign in with email. The server address is typed only under Advanced
+ * (S2: open when one was set by hand).
+ */
 const LandingScreen = ({ navigation }: Props) => {
   const { isDark, toggleTheme } = useThemePreference();
   const { fallbackMessage, config, manualUrl, setManualUrl } = useConfig();
@@ -35,58 +39,54 @@ const LandingScreen = ({ navigation }: Props) => {
     if (signOutNotice) navigation.navigate('Login');
   }, [signOutNotice, navigation]);
 
-  const [dialogVisible, setDialogVisible] = useState(false);
-  const [urlInput, setUrlInput] = useState('');
-  const [urlMissing, setUrlMissing] = useState(false);
+  // A sign-in link the camera opened while this screen wasn't up yet: carry on with it.
+  useEffect(() => {
+    if (peekPendingSignin()) navigation.navigate('QrSignIn');
+  }, [navigation]);
 
   const displayUrl = manualUrl || config.configServiceUrl || null;
+
+  const [advancedOpen, setAdvancedOpen] = useState(!!manualUrl);
+  const [urlInput, setUrlInput] = useState(displayUrl || '');
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [needsServer, setNeedsServer] = useState(false);
 
   const handleSaveUrl = async () => {
     const trimmed = urlInput.trim().replace(/\/+$/, '');
     if (!trimmed) {
-      Alert.alert('Error', 'Please enter a URL.');
+      setUrlError('Enter the server address.');
       return;
     }
     if (!/^https?:\/\//.test(trimmed)) {
-      Alert.alert('Invalid URL', 'URL must start with http:// or https://');
+      setUrlError('Start the address with http:// or https://.');
       return;
     }
-    setDialogVisible(false);
-    setUrlMissing(false);
+    setUrlError(null);
+    setNeedsServer(false);
     await setManualUrl(trimmed);
   };
 
   const handleClearUrl = async () => {
-    setDialogVisible(false);
     setUrlInput('');
+    setUrlError(null);
     await setManualUrl(null);
   };
 
-  const openDialog = () => {
-    setUrlInput(displayUrl || '');
-    setDialogVisible(true);
-  };
-
-  // Log In and Create Account need a server to talk to.
+  // Email sign-in and invites need a server to talk to; the QR code brings its own.
   const goTo = (screen: 'Login' | 'Register') => {
     if (!displayUrl) {
-      setUrlMissing(true);
+      setNeedsServer(true);
+      setAdvancedOpen(true);
       return;
     }
     navigation.navigate(screen);
   };
 
   return (
-    <View style={styles.container}>
-      {fallbackMessage && (
-        <Banner
-          visible
-          icon="cloud-outline"
-          style={[styles.banner, { marginTop: insets.top }]}
-        >
-          {fallbackMessage}
-        </Banner>
-      )}
+    <ScrollView
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + 48 }]}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={[styles.topBar, { top: insets.top + 8 }]}>
         <IconButton
           icon={isDark ? 'weather-sunny' : 'weather-night'}
@@ -94,101 +94,102 @@ const LandingScreen = ({ navigation }: Props) => {
           accessibilityLabel="Toggle dark mode"
         />
       </View>
+
       <View style={styles.content}>
         <Text variant="displaySmall" style={styles.title}>
           Jarvis
         </Text>
         <Text variant="bodyLarge" style={styles.subtitle}>
-          Your home, your voice, fully private.
+          Connect this phone to your home's Jarvis.
         </Text>
-        {displayUrl ? (
-          <Button
-            testID="server-url-button"
-            mode="text"
-            compact
-            onPress={openDialog}
-            icon="pencil-outline"
-            labelStyle={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}
-            style={styles.serverUrl}
-          >
-            {displayUrl}
-          </Button>
-        ) : (
-          <Button
-            testID="server-url-button"
-            mode="outlined"
-            compact
-            onPress={openDialog}
-            icon="server-network"
-            style={styles.serverUrl}
-          >
-            Set Server URL
-          </Button>
-        )}
-        {urlMissing && !displayUrl && (
-          <HelperText type="error" visible>
-            Enter your server URL first.
+      </View>
+
+      {fallbackMessage && (
+        <HelperText testID="landing-unreachable" type="error" visible style={styles.centered}>
+          This phone can't reach your Jarvis right now. Check that it's on your home Wi-Fi.
+        </HelperText>
+      )}
+
+      <View style={styles.buttons}>
+        <Button
+          testID="landing-scan-button"
+          mode="contained"
+          icon="qrcode-scan"
+          onPress={() => navigation.navigate('QrSignIn')}
+        >
+          Scan the code
+        </Button>
+        <Text variant="bodySmall" style={[styles.centered, { color: theme.colors.onSurfaceVariant }]}>
+          Open Jarvis on your computer: it shows a code to scan.
+        </Text>
+        <Button testID="landing-register-button" mode="outlined" onPress={() => goTo('Register')}>
+          I have an invite
+        </Button>
+        <Button testID="landing-login-button" mode="text" onPress={() => goTo('Login')}>
+          Sign in with email
+        </Button>
+        {needsServer && !displayUrl && (
+          <HelperText testID="landing-needs-server" type="error" visible style={styles.centered}>
+            Scan the code on your computer first, or enter your server under Advanced.
           </HelperText>
         )}
       </View>
 
-      <View style={styles.buttons}>
-        <Button
-          testID="landing-login-button"
-          mode="contained"
-          onPress={() => goTo('Login')}
-          style={styles.button}
-        >
-          Log In
-        </Button>
-        <Button
-          testID="landing-register-button"
-          mode="outlined"
-          onPress={() => goTo('Register')}
-          style={styles.button}
-        >
-          Create Account
-        </Button>
-      </View>
-
-      <Portal>
-        <Dialog visible={dialogVisible} onDismiss={() => setDialogVisible(false)}>
-          <Dialog.Title>Server URL</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodySmall" style={{ marginBottom: 12, color: theme.colors.onSurfaceVariant }}>
-              Enter the URL of your Jarvis server's config service.
-            </Text>
-            <TextInput
-              mode="outlined"
-              label="Config Service URL"
-              value={urlInput}
-              onChangeText={setUrlInput}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              placeholder="http://192.168.1.100:7700"
-            />
-          </Dialog.Content>
-          <Dialog.Actions>
+      <List.Accordion
+        testID="landing-advanced"
+        title="Advanced"
+        expanded={advancedOpen}
+        onPress={() => setAdvancedOpen((open) => !open)}
+        style={styles.advanced}
+      >
+        <View style={styles.advancedBody}>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            The address of your Jarvis server's config service, if you can't scan the code.
+          </Text>
+          <TextInput
+            testID="server-url-input"
+            mode="outlined"
+            label="Server address"
+            value={urlInput}
+            onChangeText={(text) => {
+              setUrlInput(text);
+              setUrlError(null);
+            }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            placeholder="http://192.168.1.100:7700"
+          />
+          {urlError && (
+            <HelperText testID="server-url-error" type="error" visible>
+              {urlError}
+            </HelperText>
+          )}
+          {fallbackMessage && (
+            <HelperText type="error" visible>
+              {fallbackMessage}
+            </HelperText>
+          )}
+          <View style={styles.advancedActions}>
             {manualUrl && (
-              <Button onPress={handleClearUrl} textColor={theme.colors.error}>
+              <Button testID="server-url-clear" onPress={handleClearUrl} textColor={theme.colors.error}>
                 Clear
               </Button>
             )}
-            <Button onPress={() => setDialogVisible(false)}>Cancel</Button>
-            <Button onPress={handleSaveUrl}>Save</Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
-    </View>
+            <Button testID="server-url-save" mode="contained-tonal" onPress={handleSaveUrl}>
+              Save
+            </Button>
+          </View>
+        </View>
+      </List.Accordion>
+    </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     padding: 24,
-    justifyContent: 'space-between',
   },
   topBar: {
     position: 'absolute',
@@ -200,6 +201,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    minHeight: 200,
   },
   title: {
     fontWeight: 'bold',
@@ -210,16 +212,24 @@ const styles = StyleSheet.create({
     opacity: 0.7,
     paddingHorizontal: 32,
   },
-  serverUrl: {
-    marginTop: 12,
+  centered: {
+    textAlign: 'center',
   },
   buttons: {
     gap: 12,
-    marginBottom: 32,
+    marginVertical: 24,
   },
-  button: {},
-  banner: {
-    marginHorizontal: -24,
+  advanced: {
+    backgroundColor: 'transparent',
+  },
+  advancedBody: {
+    gap: 8,
+    paddingBottom: 24,
+  },
+  advancedActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
   },
 });
 

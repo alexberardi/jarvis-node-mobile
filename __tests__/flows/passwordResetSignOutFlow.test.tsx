@@ -42,7 +42,7 @@ jest.mock('../../src/services/tokenStorage', () => ({
 }));
 
 jest.mock('../../src/contexts/ConfigContext', () => ({
-  useConfig: () => ({ rediscover: jest.fn().mockResolvedValue(undefined) }),
+  useConfig: () => ({ rediscover: jest.fn().mockResolvedValue(undefined), config: { configServiceUrl: 'http://localhost:7700' } }),
 }));
 
 jest.mock('../../src/services/k2Service', () => ({ setK2UserId: jest.fn() }));

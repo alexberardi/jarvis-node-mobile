@@ -62,6 +62,13 @@ export const BIOMETRIC_LOGIN_ENABLED_KEY = '@jarvis/biometric_login_enabled';
 export const MUST_CHANGE_PASSWORD_KEY = '@jarvis/must_change_password';
 
 /**
+ * The config service URL the stored session was issued by. The app restores (or
+ * biometric-unlocks) the stored tokens only while it is pointed at that same server, so a
+ * changed server address never receives them. Cleared by clearUserData on logout.
+ */
+export const SESSION_SERVER_KEY = '@jarvis/session_server';
+
+/**
  * On-device home geofence for presence detection. Serialized as
  * `{ latitude, longitude, radiusMeters, enabled }`. The PRECISE coordinate is
  * deliberately stored ONLY here (never sent to the server) — the phone computes

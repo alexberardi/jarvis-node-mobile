@@ -34,7 +34,7 @@ export interface DiscoveryResult {
  * Fetch service URLs from a config service base URL.
  * Replaces localhost/127.0.0.1 in returned URLs with the config service's IP.
  */
-const fetchServiceUrls = async (
+export const fetchServiceUrls = async (
   configBaseUrl: string,
 ): Promise<ServiceConfig | null> => {
   const controller = new AbortController();
