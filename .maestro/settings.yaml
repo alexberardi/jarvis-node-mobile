@@ -151,6 +151,10 @@ env:
     id: "settings-close"
 
 # Smart home (loads from the household's config), with the way into Home Assistant setup
+- scrollUntilVisible:
+    element:
+      id: "household-home-row-smart-home"
+    direction: DOWN
 - tapOn:
     id: "household-home-row-smart-home"
 - extendedWaitUntil:
@@ -161,5 +165,7 @@ env:
     id: "smart-home-connect-ha"
 - tapOn:
     id: "settings-close"
-- assertVisible:
-    id: "household-tile-your-home"
+- scrollUntilVisible:
+    element:
+      id: "household-tile-your-home"
+    direction: UP
