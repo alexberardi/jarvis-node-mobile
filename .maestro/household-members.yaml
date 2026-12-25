@@ -111,7 +111,7 @@ env:
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-home-row-home"
+      ENTRY: "household-tile-your-home"
       WAIT_ID: "household-name-input"
 - assertNotVisible:
     id: "household-save-name"
