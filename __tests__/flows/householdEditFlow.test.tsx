@@ -108,6 +108,19 @@ describe('Household edit — flow integration (rename, settings)', () => {
     post.mockResolvedValue({ data: { ...INVITE, id: 11, code: 'NEW999', default_role: 'power_user' } });
   });
 
+  it('admin rename → PATCH /households/:id then refreshes households', async () => {
+    const utils = renderScreen();
+    await utils.findByTestId('household-save-name'); // Save renders only once isAdmin resolves
+
+    fireEvent.changeText(utils.getByTestId('household-name-input'), 'Beach House');
+    await act(async () => {
+      fireEvent.press(utils.getByTestId('household-save-name'));
+    });
+
+    expect(patch).toHaveBeenCalledWith('/households/hh-1', { name: 'Beach House' }, HEADERS);
+    expect(mockFetchHouseholds).toHaveBeenCalled();
+  });
+
   it('admin toggles web search on → PUT household setting', async () => {
     const setSetting = setHouseholdSetting as jest.Mock;
     const utils = renderScreen();
