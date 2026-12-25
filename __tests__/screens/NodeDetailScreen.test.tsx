@@ -193,6 +193,26 @@ describe('NodeDetailScreen — node kinds', () => {
     expect(queryByTestId('node-card-voice-profile')).toBeNull();
   });
 
+  it('offers Help me fix it for an offline speaker only', async () => {
+    (getNode as jest.Mock).mockResolvedValue({ ...PI, online: false });
+    const { findByTestId } = renderScreen();
+    fireEvent.press(await findByTestId('node-fix-open'));
+    expect(mockNavigate).toHaveBeenCalledWith('NodeFix', { nodeId: 'node-1' });
+  });
+
+  it('has no Help me fix it for an online speaker or an offline computer', async () => {
+    (getNode as jest.Mock).mockResolvedValue(PI);
+    const online = renderScreen();
+    await online.findByTestId('node-card-packages');
+    expect(online.queryByTestId('node-fix-open')).toBeNull();
+    online.unmount();
+
+    (getNode as jest.Mock).mockResolvedValue({ ...DESKTOP, online: false });
+    const desktop = renderScreen();
+    await desktop.findByTestId('node-card-forge-test');
+    expect(desktop.queryByTestId('node-fix-open')).toBeNull();
+  });
+
   it('has no device cards for a docker install', async () => {
     (getNode as jest.Mock).mockResolvedValue({ ...PI, install_mode: 'docker' });
     const { findByTestId, queryByTestId } = renderScreen();

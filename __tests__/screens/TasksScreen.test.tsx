@@ -17,6 +17,7 @@ jest.mock('../../src/auth/AuthContext', () => ({ useAuth: () => ({ state: { acti
 const mockList = jest.fn();
 const mockStop = jest.fn();
 jest.mock('../../src/api/tasksApi', () => ({
+  ERRAND_KINDS: ['errand', 'plan'],
   listTasks: (...a: unknown[]) => mockList(...a),
   stopTask: (...a: unknown[]) => mockStop(...a),
 }));
@@ -52,22 +53,51 @@ beforeEach(() => {
   consumePendingIntent();
 });
 
-it('groups tasks, badges only the waiting one, and hides the scope switch from members', async () => {
+it('groups jobs, badges only the waiting one, and hides the scope switch from members', async () => {
   mockList.mockResolvedValue({
     can_see_household: false,
     tasks: [
-      task({ id: 'p1', kind: 'plan', title: 'Book the dentist', status: 'waiting', detail: 'Waiting for your OK' }),
+      task({ id: 'w1', kind: 'watch', title: 'Kettle price', status: 'waiting', detail: 'Found one, tell me more?' }),
       task({ id: 'sch_1', title: 'Coffee deals', detail: 'Every Monday at 9:00 AM · Next: Mon Dec 14, 9 AM' }),
-      task({ id: 'e1', kind: 'errand', title: 'Order filters', status: 'done', detail: 'Done' }),
+      task({ id: 'sch_0', title: 'Order filters', status: 'done', detail: 'Done' }),
     ],
   });
   const s = renderScreen();
-  await s.findByText('Book the dentist');
+  await s.findByText('Kettle price');
   expect(mockList).toHaveBeenCalledWith('hh1', 'mine');
+  expect(s.getByText('Jobs Jarvis does on its own')).toBeTruthy();
+  expect(s.getByText('Ongoing jobs that Jarvis keeps an eye on for you, and checks in when something needs you.')).toBeTruthy();
   for (const h of ['Now', 'Scheduled', 'Done this week']) expect(s.getByText(h)).toBeTruthy();
   expect(s.getAllByText('Needs you')).toHaveLength(1);
   expect(s.getByText('Every Monday at 9:00 AM · Next: Mon Dec 14, 9 AM')).toBeTruthy();
   expect(s.queryByTestId('tasks-scope-household')).toBeNull();
+});
+
+it('leaves errands and plans to the Errands screen', async () => {
+  mockList.mockResolvedValue({
+    can_see_household: false,
+    tasks: [
+      task({ id: 'p1', kind: 'plan', title: 'Book the dentist', status: 'waiting' }),
+      task({ id: 'e1', kind: 'errand', title: 'Order filters', status: 'active' }),
+      task({ id: 'sch_1', title: 'Coffee deals' }),
+    ],
+  });
+  const s = renderScreen();
+  await s.findByText('Coffee deals');
+  expect(s.queryByText('Book the dentist')).toBeNull();
+  expect(s.queryByText('Order filters')).toBeNull();
+  expect(s.queryByText('Needs you')).toBeNull();
+});
+
+it('the box drafts a new job in chat', async () => {
+  mockList.mockResolvedValue({ can_see_household: false, tasks: [] });
+  const s = renderScreen();
+  await s.findByText('Nothing on the go');
+  expect(s.getByText('Or just say it: “Every Sunday, check the school emails for permission slips”')).toBeTruthy();
+  fireEvent.changeText(s.getByTestId('tasks-say-it-input'), 'the kettle price');
+  fireEvent.press(s.getByTestId('tasks-say-it-go'));
+  expect(consumeChatDraft()).toBe('Keep an eye on this for me: the kettle price');
+  expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'HomeTab', params: { screen: 'HomeRoot' } });
 });
 
 it('lets an admin switch to the household and names each owner', async () => {

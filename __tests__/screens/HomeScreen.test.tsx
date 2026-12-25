@@ -281,12 +281,12 @@ describe('HomeScreen', () => {
     expect(queryByText('0')).toBeNull();
   });
 
-  it('should show "Select a node first" placeholder when no node is selected', () => {
+  it('should show "Pick a device first" placeholder when no node is selected', () => {
     const { getByPlaceholderText } = render(
       <HomeScreen />,
       { wrapper },
     );
-    expect(getByPlaceholderText('Select a node first')).toBeTruthy();
+    expect(getByPlaceholderText('Pick a device first')).toBeTruthy();
   });
 
   it('should show "Message Jarvis..." placeholder when a node is selected and tools are ready', () => {
@@ -314,7 +314,7 @@ describe('HomeScreen', () => {
     expect(getByTestId('chat-input')).toBe(getByPlaceholderText('Message Jarvis...'));
   });
 
-  it('should disable the input and show "Waiting for node…" while the node is still coming online', () => {
+  it('should disable the input and show "Waiting for it to come online…" while the node is still coming online', () => {
     // Tools may even have reported, but the node is not yet a live member of the
     // household (still provisioning / offline / wrong household) — sending would
     // 404, so the composer must stay disabled.
@@ -327,11 +327,11 @@ describe('HomeScreen', () => {
 
     fireEvent.press(getByTestId('node-selector'));
 
-    const input = getByPlaceholderText('Waiting for node…');
+    const input = getByPlaceholderText('Waiting for it to come online…');
     expect(input.props.editable).toBe(false);
   });
 
-  it('should disable the input and show "Loading tools…" while the node has not reported tools', () => {
+  it('should disable the input and show "Getting ready…" while the node has not reported tools', () => {
     setUseChat({ warmupState: 'ready', toolCount: 0, toolsPending: true });
     const { getByTestId, getByPlaceholderText } = render(
       <HomeScreen />,
@@ -340,7 +340,7 @@ describe('HomeScreen', () => {
 
     fireEvent.press(getByTestId('node-selector'));
 
-    const input = getByPlaceholderText('Loading tools…');
+    const input = getByPlaceholderText('Getting ready…');
     expect(input.props.editable).toBe(false);
   });
 
@@ -356,7 +356,7 @@ describe('HomeScreen', () => {
 
   it('should disable text input when no node is selected', () => {
     const { getByPlaceholderText } = render(<HomeScreen />, { wrapper });
-    const input = getByPlaceholderText('Select a node first');
+    const input = getByPlaceholderText('Pick a device first');
     expect(input.props.editable).toBe(false);
   });
 
@@ -601,6 +601,18 @@ describe('HomeScreen', () => {
       const s = render(<HomeScreen />, { wrapper });
       fireEvent.press(s.getByTestId('tasks-button'));
       expect(mockNavigate).toHaveBeenCalledWith('Tasks');
+    });
+
+    it('opens Errands', () => {
+      const s = render(<HomeScreen />, { wrapper });
+      fireEvent.press(s.getByTestId('errands-button'));
+      expect(mockNavigate).toHaveBeenCalledWith('Errands');
+    });
+
+    it('opens Alarms', () => {
+      const s = render(<HomeScreen />, { wrapper });
+      fireEvent.press(s.getByTestId('alarms-button'));
+      expect(mockNavigate).toHaveBeenCalledWith('Alarms');
     });
 
     it("puts Tasks' Edit message in the composer", async () => {

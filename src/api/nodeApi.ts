@@ -206,6 +206,21 @@ export const signOutNode = async (nodeId: string): Promise<void> => {
 };
 
 /** The server's `{detail: "<message>"}` from a failed call, else the error's own message. */
+/**
+ * Help me fix it's last step (jarvis-server SIMPLE-SETUP N8): command-center pushes the node's
+ * household admins (whoever set up Jarvis) and answers their names. lightOn is the "Is the
+ * speaker's light on?" answer, null when not given. 409 when the home has no admin, 429 when this
+ * member already reported it within the hour, 502 when the push failed; each with a plain detail.
+ */
+export const sendProblemReport = async (nodeId: string, lightOn: boolean | null): Promise<string[]> => {
+  const res = await apiClient.post<{ sent_to: string[] }>(
+    `${getCommandCenterUrl()}/api/v0/nodes/${encodeURIComponent(nodeId)}/problem-report`,
+    { light_on: lightOn },
+    { timeout: 15000 },
+  );
+  return res.data.sent_to ?? [];
+};
+
 export const nodeErrorMessage = (err: unknown, fallback: string): string => {
   if (axios.isAxiosError(err)) {
     const d = (err.response?.data as { detail?: unknown } | undefined)?.detail;

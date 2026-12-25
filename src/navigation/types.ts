@@ -19,7 +19,7 @@ export type AuthStackParamList = {
 };
 
 /** One section of the household editor, opened from the Household tab. */
-export type HouseholdSection = 'home' | 'jarvis' | 'knowledge' | 'presence' | 'calls' | 'members';
+export type HouseholdSection = 'home' | 'jarvis' | 'knowledge' | 'presence' | 'calls';
 
 /** A node settings tab; set when a node card opens one tab on its own. */
 export type NodeSettingsTab = 'commands' | 'agents' | 'integrations' | 'stored_data';
@@ -32,15 +32,20 @@ export type NodesStackParamList = {
   AddNode: undefined;
   AddComputer: undefined;
   NodeDetail: { nodeId: string };
+  /** Help me fix it: checks for an offline speaker and a report to whoever set up Jarvis. */
+  NodeFix: { nodeId: string };
   NodeSettings: { nodeId: string; room: string | null; tab?: NodeSettingsTab };
   NodeHardware: { nodeId: string; part: NodeHardwarePart };
   NodePackages: { nodeId: string };
   /** Every credential across the household's nodes, or one node's. */
   Credentials: { nodeId?: string } | undefined;
   CredentialDetail: { id: string; nodeId?: string };
-  /** The member's own MCP servers (connectors). */
+  /** Use Jarvis in other apps: connectors and access tokens. Connectors and AccessTokens open it too. */
+  OtherApps: undefined;
   Connectors: undefined;
   AccessTokens: undefined;
+  /** Who is in the household, their roles (Child, Guest) and invites. */
+  People: undefined;
   /** The member's skills and the household's shared ones. */
   Skills: undefined;
   /** The member's own check-in: sources and hours. */
@@ -103,6 +108,8 @@ export type CommandDataStackParamList = {
     nodeId: string;
     commandName: string;
     recordKey?: string;
+    /** The header, in the board's words ("New alarm"); default "Add Record" / "Edit Record". */
+    title?: string;
   };
 };
 
@@ -224,4 +231,12 @@ export type RootStackParamList = {
   CallContext: NavigatorScreenParams<CallContextStackParamList> | undefined;
   NowPlaying: undefined;
   Tasks: undefined;
+  /** Simple setup's screens (jarvis-server docs/SIMPLE-SETUP.md). */
+  Privacy: undefined;
+  YourHome: undefined;
+  UpdatesHealth: undefined;
+  Accounts: undefined;
+  Errands: undefined;
+  /** The alarms on every speaker (PhoneAlarm). */
+  Alarms: undefined;
 };

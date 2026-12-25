@@ -664,8 +664,24 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
             size={22}
             onPress={() => navigation.navigate('Tasks')}
             iconColor={theme.colors.onSurface}
-            accessibilityLabel="Tasks"
+            accessibilityLabel="Jobs Jarvis does on its own"
             testID="tasks-button"
+          />
+          <IconButton
+            icon="web"
+            size={22}
+            onPress={() => navigation.navigate('Errands')}
+            iconColor={theme.colors.onSurface}
+            accessibilityLabel="Errands"
+            testID="errands-button"
+          />
+          <IconButton
+            icon="alarm"
+            size={22}
+            onPress={() => navigation.navigate('Alarms')}
+            iconColor={theme.colors.onSurface}
+            accessibilityLabel="Alarms"
+            testID="alarms-button"
           />
           <View>
             <IconButton
@@ -701,14 +717,14 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
               {toolsReady ? (
                 <TouchableRipple onPress={() => setShowToolsModal(true)} borderless>
                   <Text variant="labelSmall" style={{ color: theme.colors.primary }}>
-                    {toolCount} tools loaded
+                    What I can do
                   </Text>
                 </TouchableRipple>
               ) : (
                 <View style={styles.warmupLoading}>
                   <ActivityIndicator size={10} color={theme.colors.outline} />
                   <Text variant="labelSmall" style={{ color: theme.colors.outline }}>
-                    {warmupState === 'warming_up' ? 'Warming up...' : 'Loading tools...'}
+                    Getting ready…
                   </Text>
                 </View>
               )}
@@ -768,7 +784,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
               <View style={styles.onboarding}>
                 <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginBottom: 20 }} />
                 <Text variant="headlineSmall" style={{ fontWeight: 'bold', marginBottom: 8 }}>
-                  Setting up your new node
+                  Setting up your new device
                 </Text>
                 <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
                   This usually takes about a minute while it powers on and connects. It’ll appear here automatically — no need to restart.
@@ -780,7 +796,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
                   Welcome to Jarvis
                 </Text>
                 <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center', marginBottom: 20 }}>
-                  Pair a voice node to get started. You can use a Pi Zero or this device as a node.
+                  Add a speaker to get started. This phone can be one too.
                 </Text>
                 <Button
                   mode="contained"
@@ -792,7 +808,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
                     })
                   }
                 >
-                  Add Your First Node
+                  Add a speaker
                 </Button>
               </View>
             )
@@ -867,11 +883,11 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
           mode="outlined"
           placeholder={
             !selectedNodeId
-              ? 'Select a node first'
+              ? 'Pick a device first'
               : !selectedNodeReady
-                ? 'Waiting for node…'
+                ? 'Waiting for it to come online…'
                 : !toolsReady
-                  ? 'Loading tools…'
+                  ? 'Getting ready…'
                   : 'Message Jarvis...'
           }
           value={inputText}
@@ -949,7 +965,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
           contentContainerStyle={[styles.toolsModal, { backgroundColor: theme.colors.surface }]}
         >
           <Text variant="titleMedium" style={{ fontWeight: '600', marginBottom: 12 }}>
-            Enabled Commands ({toolInfos.length})
+            What Jarvis can do ({toolInfos.length})
           </Text>
           <ScrollView style={{ flex: 1 }}>
             {toolInfos.map((tool, i) => (

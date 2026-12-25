@@ -21,6 +21,7 @@ import {
 
 import { deleteSkill, listSkills, reviseSkill, trySkill, updateSkill, type Skill, type SkillChange } from '../../api/skillsApi';
 import { useAuth } from '../../auth/AuthContext';
+import { Advanced, SayItBox } from '../../components/SayIt';
 import StatusTag from '../../components/StatusTag';
 
 const detailOf = (err: unknown, fallback: string): string =>
@@ -28,8 +29,10 @@ const detailOf = (err: unknown, fallback: string): string =>
 
 /**
  * SkillsScreen is the member's skills and the household's shared ones (jarvis-server
- * SKILLS-AND-MCP-SERVER.md S5), with the drafts made in chat waiting for Save. Skills are made in
- * chat ("make a skill for…"); here they are edited, shared, tried and removed.
+ * SKILLS-AND-MCP-SERVER.md S5; docs/SIMPLE-SETUP.md, "Things you've taught Jarvis"), with the
+ * drafts made in chat waiting for Save. The box drafts a new one in chat; here they are edited,
+ * tried and removed, and a skill's instructions, phrases, sharing and "may send" are under its
+ * Advanced fold.
  */
 const SkillsScreen = () => {
   const navigation = useNavigation();
@@ -65,13 +68,20 @@ const SkillsScreen = () => {
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
         <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="Skills" />
+        <Appbar.Content title="Things you’ve taught Jarvis" />
       </Appbar.Header>
-      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} />}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} />}>
         <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
-          Your own ways of getting things done, in plain words. Ask in a way that fits one, or say its name, and Jarvis follows it.
-          To make one, tell Jarvis in chat: “make a skill for…”.
+          Your own way of doing things. Jarvis uses them when they fit.
         </Text>
+        <SayItBox
+          testID="skills-say-it"
+          label="Teach Jarvis something"
+          action="Teach"
+          lead="Make a skill: "
+          hint="Jarvis writes it up and shows you before it starts using it. You can also say “remember how to do that” after any chat."
+          example="Make a skill for my grocery list, sorted by aisle"
+        />
         {q.isLoading && <ActivityIndicator style={styles.loading} />}
         {q.isError && (
           <View style={styles.empty}>
@@ -84,7 +94,7 @@ const SkillsScreen = () => {
             <Icon source="star-four-points-outline" size={32} color={theme.colors.onSurfaceVariant} />
             <Text variant="titleMedium">No skills yet</Text>
             <Text variant="bodyMedium" style={[styles.center, { color: theme.colors.onSurfaceVariant }]}>
-              Tell Jarvis in chat how you like something done, like “make a skill for my morning email: skip newsletters and tell me who needs an answer”.
+              Teach Jarvis something above, or say “make a skill for …” in chat. Jarvis drafts it; you try it and save it.
             </Text>
           </View>
         )}
@@ -156,35 +166,22 @@ const SkillCard = ({ hh, skill: s, onEdit, onRemove, onError, onNote }: {
       <Card.Content style={styles.row}>
         <View style={styles.flex}>
           <Text variant="titleMedium">{s.name}</Text>
-          <View style={styles.tags}>
-            {!s.saved && <StatusTag label="Draft" tone="need" />}
-            {s.mine
-              ? <StatusTag label={s.visibility === 'household' ? 'Shared' : 'Only you'} tone={s.visibility === 'household' ? 'ok' : 'off'} />
-              : <StatusTag label={`Shared by ${s.owner_name ?? 'someone'}`} tone="me" />}
-          </View>
+          {!s.saved ? (
+            <View style={styles.tags}>
+              <StatusTag label="Draft" tone="need" />
+            </View>
+          ) : (
+            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              {s.mine
+                ? s.visibility === 'household' ? 'Yours · shared with the family' : 'Yours'
+                : `Shared with the family by ${s.owner_name || 'someone at home'}`}
+            </Text>
+          )}
         </View>
         {s.can_edit && <IconButton icon="pencil-outline" accessibilityLabel={`Edit ${s.name}`} onPress={onEdit} testID={`skill-${s.id}-edit`} />}
         {s.can_edit && <IconButton icon="delete-outline" accessibilityLabel={`Delete ${s.name}`} onPress={onRemove} testID={`skill-${s.id}-delete`} />}
       </Card.Content>
       <Card.Content style={styles.body}>
-        {!!s.when_to_use && (
-          <View>
-            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>When to use it</Text>
-            <Text variant="bodyMedium">{s.when_to_use}</Text>
-          </View>
-        )}
-        {s.examples.length > 0 && (
-          <View>
-            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>Ask like</Text>
-            <View style={styles.tags}>
-              {s.examples.map((e) => <StatusTag key={e} label={`“${e}”`} tone="off" />)}
-            </View>
-          </View>
-        )}
-        <View>
-          <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>Instructions</Text>
-          <Text variant="bodyMedium" selectable>{s.instructions}</Text>
-        </View>
         {blocked && (
           <View style={[styles.missing, { backgroundColor: theme.colors.tertiaryContainer }]} testID={`skill-${s.id}-missing`}>
             <Text variant="titleSmall" style={{ color: theme.colors.onTertiaryContainer }}>Needs something you haven't connected</Text>
@@ -194,6 +191,47 @@ const SkillCard = ({ hh, skill: s, onEdit, onRemove, onError, onNote }: {
             <Text variant="bodySmall" style={{ color: theme.colors.onTertiaryContainer }}>Add it under Household → Connectors.</Text>
           </View>
         )}
+        <Advanced testID={`skill-${s.id}-advanced`} summary="Instructions text, trigger phrases, sharing, what it may send">
+          {!!s.when_to_use && (
+            <View>
+              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>When to use it</Text>
+              <Text variant="bodyMedium">{s.when_to_use}</Text>
+            </View>
+          )}
+          {s.examples.length > 0 && (
+            <View>
+              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>Ask like</Text>
+              <View style={styles.tags}>
+                {s.examples.map((e) => <StatusTag key={e} label={`“${e}”`} tone="off" />)}
+              </View>
+            </View>
+          )}
+          <View>
+            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>Instructions</Text>
+            <Text variant="bodyMedium" selectable>{s.instructions}</Text>
+          </View>
+          {s.mine && (
+            <View style={styles.switches}>
+              <View style={styles.row}>
+                <Text variant="bodyMedium" style={styles.flex}>May send to others</Text>
+                <Switch
+                  value={s.may_send} disabled={busy !== null} accessibilityLabel="May send to others" testID={`skill-${s.id}-may-send`}
+                  onValueChange={(v) => void change('send', { may_send: v }, "Couldn't change it.")}
+                />
+              </View>
+              {s.saved && (
+                <View style={styles.row}>
+                  <Text variant="bodyMedium" style={styles.flex}>Share with the family</Text>
+                  <Switch
+                    value={s.visibility === 'household'} disabled={busy !== null} accessibilityLabel="Share with the family"
+                    testID={`skill-${s.id}-share`}
+                    onValueChange={(v) => void change('share', { visibility: v ? 'household' : 'private' }, "Couldn't change sharing.")}
+                  />
+                </View>
+              )}
+            </View>
+          )}
+        </Advanced>
       </Card.Content>
       <Card.Actions style={styles.actions}>
         <Button
@@ -209,27 +247,6 @@ const SkillCard = ({ hh, skill: s, onEdit, onRemove, onError, onNote }: {
           </Button>
         )}
       </Card.Actions>
-      {s.mine && (
-        <Card.Content style={styles.switches}>
-          <View style={styles.row}>
-            <Text variant="bodyMedium" style={styles.flex}>May send to others</Text>
-            <Switch
-              value={s.may_send} disabled={busy !== null} accessibilityLabel="May send to others" testID={`skill-${s.id}-may-send`}
-              onValueChange={(v) => void change('send', { may_send: v }, "Couldn't change it.")}
-            />
-          </View>
-          {s.saved && (
-            <View style={styles.row}>
-              <Text variant="bodyMedium" style={styles.flex}>Share with the household</Text>
-              <Switch
-                value={s.visibility === 'household'} disabled={busy !== null} accessibilityLabel="Share with the household"
-                testID={`skill-${s.id}-share`}
-                onValueChange={(v) => void change('share', { visibility: v ? 'household' : 'private' }, "Couldn't change sharing.")}
-              />
-            </View>
-          )}
-        </Card.Content>
-      )}
     </Card>
   );
 };
@@ -320,7 +337,7 @@ const styles = StyleSheet.create({
   body: { gap: 10, marginTop: 4 },
   missing: { borderRadius: 8, padding: 10, gap: 2 },
   actions: { justifyContent: 'flex-start' },
-  switches: { gap: 4, paddingBottom: 8 },
+  switches: { gap: 4 },
   loading: { marginTop: 32 },
   empty: { alignItems: 'center', gap: 8, marginTop: 32, paddingHorizontal: 16 },
   center: { textAlign: 'center' },

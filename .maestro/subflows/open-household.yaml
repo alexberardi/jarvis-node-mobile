@@ -6,5 +6,5 @@ name: open-household
     id: "tab-household"
 - extendedWaitUntil:
     visible:
-      id: "household-tile-jarvis"
+      id: "household-tile-your-home"
     timeout: 15000

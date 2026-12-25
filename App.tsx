@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from './src/auth/AuthContext';
+import BrainBanner from './src/components/BrainBanner';
 import ConnectionBanner from './src/components/ConnectionBanner';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import { HelpProvider } from './src/components/HelpProvider';
@@ -212,7 +213,9 @@ const AppContent = () => {
                           onReady={() => setNavReady(true)}
                         >
                           <ConnectionBanner />
-                          <RootNavigator />
+                          <BrainBanner>
+                            <RootNavigator />
+                          </BrainBanner>
                           <StatusBar style={isDark ? 'light' : 'dark'} />
                         </NavigationContainer>
                       </HelpProvider>

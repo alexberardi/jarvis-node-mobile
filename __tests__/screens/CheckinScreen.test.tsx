@@ -34,6 +34,15 @@ it('labels hours', () => {
   expect([0, 7, 12, 13, 24].map(hourLabel)).toEqual(['midnight', '7 AM', 'noon', '1 PM', 'midnight']);
 });
 
+it('keeps what each source needs under Advanced until it is pressed', async () => {
+  const s = renderScreen();
+  expect(await s.findByText('7 AM')).toBeTruthy();
+  expect(s.getByText('Other apps')).toBeTruthy();
+  expect(s.queryByText(/package/)).toBeNull();
+  fireEvent.press(s.getByTestId('checkin-advanced'));
+  expect(s.getByText('Needs the Email package on one of your nodes.')).toBeTruthy();
+});
+
 it('switches sources on, moves the hours and saves, keeping a source it does not show', async () => {
   const s = renderScreen();
   expect(await s.findByText('7 AM')).toBeTruthy();

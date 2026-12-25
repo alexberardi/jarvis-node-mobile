@@ -2,7 +2,7 @@ appId: com.jarvis.nodemobile
 name: Household as a member and as a power user
 # What the seeded non-admin roles see of the household (read only, nothing changes):
 # - the member (EMAIL_MEMBER, Sam) sees the household and its role in the household list,
-#   and the Household tab's Jarvis section read only (no save);
+#   and the Household tab's Your home screen read only (no save);
 # - the power user (EMAIL_POWER, Robin) opens the Household tab's sections, can manage
 #   invite codes, and has none of the admin controls (save name, role menus, remove
 #   member); the watches and errand-autonomy switches show, disabled.
@@ -45,7 +45,7 @@ env:
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-tile-jarvis"
+      ENTRY: "household-tile-your-home"
       WAIT_ID: "household-persona-input"
 - assertNotVisible:
     id: "household-save-persona"
@@ -61,7 +61,7 @@ env:
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-home-row-home"
+      ENTRY: "household-tile-your-home"
       WAIT_ID: "household-name-input"
 - assertNotVisible:
     id: "household-save-name"
@@ -82,9 +82,7 @@ env:
     childOf:
       id: "member-row-${EMAIL_MEMBER}"
 - assertNotVisible:
-    id: "member-role-chip-.*"
-- assertNotVisible:
-    id: "member-remove-.*"
+    id: "member-edit-.*"
 - scrollUntilVisible:
     element:
       id: "invite-create-open"
@@ -95,20 +93,20 @@ env:
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-tile-jarvis"
+      ENTRY: "household-tile-your-home"
       WAIT_ID: "household-persona-input"
 - assertNotVisible:
     id: "household-save-persona"
 - scrollUntilVisible:
     element:
-      id: "household-watches-toggle"
+      id: "switch-watches.enabled"
     direction: DOWN
     centerElement: true
 - assertVisible:
-    id: "household-watches-toggle"
+    id: "switch-watches.enabled"
     enabled: false
 - assertVisible:
-    id: "household-errands-autonomy-toggle"
+    id: "switch-errands.autonomous_enabled"
     enabled: false
 - assertVisible:
-    id: "household-watches-admin-note"
+    id: "house-rules-admin-note"

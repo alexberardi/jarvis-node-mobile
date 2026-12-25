@@ -1,8 +1,8 @@
 appId: com.jarvis.nodemobile
 name: open-household-section
 # From the main tabs: the Household tab, then one of its tiles or rows (ENTRY, e.g.
-# household-tile-members or household-home-row-home), waiting for WAIT_ID on the
-# section it opens (src/screens/Settings/HouseholdEditScreen.tsx, one section per entry).
+# household-tile-members or household-tile-your-home), waiting for WAIT_ID on the
+# screen it opens (Settings/HouseholdEditScreen.tsx sections, YourHomeScreen.tsx, PrivacyScreen.tsx, Household/PeopleScreen.tsx for the members tile…).
 ---
 - runFlow: open-household.yaml
 - scrollUntilVisible:

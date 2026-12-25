@@ -19,7 +19,7 @@ env:
       ENTRY: "household-tile-checkin"
       WAIT_ID: "checkin-save"
 - assertVisible:
-    text: "Every hour in your hours.*"
+    text: "Jarvis looks over what.s new.*"
 - assertVisible:
     id: "checkin-start_hour"
     text: "7 AM"

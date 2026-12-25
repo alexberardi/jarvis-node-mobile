@@ -6,8 +6,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SkillsScreen from '../../src/screens/Household/SkillsScreen';
 import { lightTheme } from '../../src/theme';
 import * as api from '../../src/api/skillsApi';
+import { consumeChatDraft } from '../../src/navigation/deepLinks';
 
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }) }));
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }) }));
 jest.mock('../../src/auth/AuthContext', () => ({ useAuth: () => ({ state: { activeHouseholdId: 'hh', accessToken: 'tok' } }) }));
 jest.mock('../../src/api/skillsApi', () => ({
   listSkills: jest.fn(),
@@ -49,10 +51,16 @@ beforeEach(() => {
 it('lists skills and drafts; shares, lets it send, tries and saves', async () => {
   const s = renderScreen();
   expect(await s.findByText('Weekly groceries')).toBeTruthy();
-  expect(s.getAllByText('Only you')).toHaveLength(2);
-  expect(s.getByText('Shared by Carl')).toBeTruthy();
+  expect(s.getByText('Yours')).toBeTruthy();
+  expect(s.getByText('Shared with the family by Carl')).toBeTruthy();
   expect(s.getByText('Draft')).toBeTruthy();
+  // The instructions, phrases and switches wait under each skill's Advanced fold.
+  expect(s.queryByText('1. Read the list.\n2. Order it.')).toBeNull();
+  expect(s.queryByTestId('skill-sk_1-share')).toBeNull();
+  fireEvent.press(s.getByTestId('skill-sk_1-advanced'));
+  expect(s.getByText('1. Read the list.\n2. Order it.')).toBeTruthy();
   // Someone else's shared skill can be tried but not changed.
+  fireEvent.press(s.getByTestId('skill-sk_2-advanced'));
   expect(s.queryByTestId('skill-sk_2-edit')).toBeNull();
   expect(s.queryByTestId('skill-sk_2-share')).toBeNull();
   fireEvent(s.getByTestId('skill-sk_1-share'), 'valueChange', true);
@@ -97,4 +105,15 @@ it('deletes after confirming, and shows the empty state', async () => {
   fireEvent.press(s.getByTestId('skills-remove-confirm'));
   await waitFor(() => expect(mocked.deleteSkill).toHaveBeenCalledWith('hh', 'sk_1'));
   expect(await s.findByTestId('skills-empty')).toBeTruthy();
+});
+
+it('is "Things you’ve taught Jarvis", and its box drafts a new skill in chat', async () => {
+  const s = renderScreen();
+  await s.findByText('Weekly groceries');
+  expect(s.getByText('Things you’ve taught Jarvis')).toBeTruthy();
+  expect(s.getByText('Your own way of doing things. Jarvis uses them when they fit.')).toBeTruthy();
+  fireEvent.changeText(s.getByTestId('skills-say-it-input'), 'my grocery list, sorted by aisle');
+  fireEvent.press(s.getByTestId('skills-say-it-go'));
+  expect(consumeChatDraft()).toBe('Make a skill: my grocery list, sorted by aisle');
+  expect(mockNavigate).toHaveBeenCalledWith('Main', { screen: 'HomeTab', params: { screen: 'HomeRoot' } });
 });

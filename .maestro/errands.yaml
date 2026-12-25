@@ -1,0 +1,40 @@
+appId: com.jarvis.nodemobile
+name: Errands, empty state and the box that drafts in chat
+# Errands (src/screens/Errands/ErrandsScreen.tsx, the chat header's globe icon; simple setup 7a,
+# as the web's ErrandsPage): errands in Jarvis's own browser and plans. The seed has none, so
+# the screen shows its empty state; the box drafts "Errand: …" in the chat composer.
+# A running errand needs a real Chromium the sandbox doesn't start, so the rows (owner, Watch,
+# the watching badge, Review) are covered by __tests__/screens/ErrandsScreen.test.tsx.
+tags:
+  - home
+  - errands
+  - e2e
+env:
+  ERRAND: "find rain boots in size 11"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- extendedWaitUntil:
+    visible:
+      text: "Message Jarvis.*"
+    timeout: 120000
+- tapOn:
+    id: "errands-button"
+- extendedWaitUntil:
+    visible:
+      text: "No errands right now"
+    timeout: 20000
+- assertVisible: "Errands"
+- assertVisible:
+    text: "Things Jarvis does on the web for you.*"
+- takeScreenshot: errands-empty
+- tapOn:
+    id: "errands-say-it-input"
+- inputText: "${ERRAND}"
+- tapOn:
+    id: "errands-say-it-go"
+- assertVisible:
+    id: "chat-input"
+- assertVisible:
+    text: "Errand: ${ERRAND}"

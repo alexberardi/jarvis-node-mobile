@@ -3,7 +3,7 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Alert, Linking, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import {
   ActivityIndicator,
   Button,
@@ -55,6 +55,10 @@ import KeyboardSafeView from '../../components/KeyboardSafeView';
 import { NodeKindIcon } from '../../components/NodeKindIcon';
 import { useNodeKinds } from '../../hooks/useNodeKinds';
 import { isDesktopAgent, nodeDisplayName, NodeKindFields, sortPisFirst } from '../../utils/nodeKind';
+import { displayNameOf } from '../../utils/displayName';
+
+/** Where Help's "read the guide" goes. */
+const GUIDE_URL = 'https://docs.jarvisautomation.dev';
 
 const THEME_BUTTONS = [
   { value: 'light', label: 'Light', icon: 'white-balance-sunny', testID: 'theme-light' },
@@ -78,23 +82,86 @@ const primaryNodeKind = (
   ...(node.node_kind !== undefined ? { node_kind: node.node_kind } : {}),
 });
 
-/** One screen, three entries: You (the avatar), the household switcher's join/create, and
- *  Household › Smart home. Each shows only its own cards. */
+/** One screen, three entries: Settings (the avatar; jarvis-server
+ *  docs/simple-setup/mockups/PhoneSettings.dc.html), the household switcher's join/create,
+ *  and Household › Smart home. Each shows only its own cards. */
 type SettingsView = NonNullable<RootStackParamList['Settings']>['view'];
 const VIEW_TITLES: Record<NonNullable<SettingsView>, string> = {
-  you: 'You',
+  you: 'Settings',
   households: 'Households',
   smart_home: 'Smart home',
+};
+
+/** A white rounded card of rows with a line between them (PhoneSettings mockup). */
+const Group = ({ children, testID }: { children: React.ReactNode; testID?: string }) => {
+  const theme = useTheme();
+  const rows = React.Children.toArray(children);
+  return (
+    <View
+      testID={testID}
+      style={[styles.group, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
+    >
+      {rows.map((row, i) => (
+        <React.Fragment key={i}>
+          {i > 0 && <Divider />}
+          {row}
+        </React.Fragment>
+      ))}
+    </View>
+  );
+};
+
+/** One row: a title, an optional line under it, and a control or (when it opens something) a chevron. */
+const Row = ({
+  title,
+  subtitle,
+  right,
+  onPress,
+  expanded,
+  testID,
+}: {
+  title: string;
+  subtitle?: string;
+  right?: React.ReactNode;
+  onPress?: () => void;
+  /** Set on a row that shows or hides what is under it. */
+  expanded?: boolean;
+  testID?: string;
+}) => {
+  const theme = useTheme();
+  const chevron = expanded === undefined ? 'chevron-right' : expanded ? 'chevron-up' : 'chevron-down';
+  const body = (
+    <View style={styles.row}>
+      <View style={{ flex: 1 }}>
+        <Text variant="titleMedium" style={styles.rowTitle}>{title}</Text>
+        {!!subtitle && (
+          <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>{subtitle}</Text>
+        )}
+      </View>
+      {right ?? (onPress && <Icon source={chevron} size={24} color={theme.colors.onSurfaceVariant} />)}
+    </View>
+  );
+  return onPress ? (
+    <TouchableRipple
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+    >
+      {body}
+    </TouchableRipple>
+  ) : (
+    <View testID={testID}>{body}</View>
+  );
 };
 
 const SettingsScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const view = useRoute<RouteProp<RootStackParamList, 'Settings'>>().params?.view ?? 'you';
   const isYou = view === 'you';
-  // You is split in two: account and server settings, and how the app behaves on this phone.
-  const [youTab, setYouTab] = useState<'settings' | 'preferences'>('settings');
-  const isSettings = isYou && youTab === 'settings';
-  const isPrefs = isYou && youTab === 'preferences';
+  // The mockup's short list; everything else of the old page sits under Advanced.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [editingName, setEditingName] = useState(false);
   const theme = useTheme();
   // Android shows this modal full-screen under a transparent (edge-to-edge)
   // status bar, so keep the scroll area below it — otherwise content scrolls
@@ -223,6 +290,9 @@ const SettingsScreen = () => {
   const [hasVoiceProfile, setHasVoiceProfile] = useState<boolean | null>(null);
 
   const householdId = authState.activeHouseholdId;
+  const activeHousehold = authState.households.find((h) => h.id === householdId);
+  // Home and people: only people who can change things get the household's settings.
+  const isAdmin = activeHousehold?.role === 'admin';
   const nodeKinds = useNodeKinds(
     householdId,
     smartHomeConfig?.nodes.map((n) => n.node_id) ?? [],
@@ -375,55 +445,120 @@ const SettingsScreen = () => {
       </View>
 
       {isYou && (
-        <SegmentedButtons
-          value={youTab}
-          onValueChange={(v) => setYouTab(v as 'settings' | 'preferences')}
-          style={styles.card}
-          buttons={[
-            { value: 'settings', label: 'Settings', icon: 'account-cog-outline', testID: 'you-tab-settings' },
-            { value: 'preferences', label: 'Preferences', icon: 'tune-variant', testID: 'you-tab-preferences' },
-          ]}
-        />
-      )}
-
-      {/* Account */}
-      {isSettings && (
-      <Card style={styles.card} testID="settings-section-account">
-        <Card.Content>
-          <Text variant="titleMedium" style={styles.sectionTitle}>
-            Account
-          </Text>
-          <DisplayNameEditor />
-          <Button
-            testID="settings-logout"
-            mode="outlined"
-            onPress={logout}
-            style={styles.logoutButton}
-          >
-            Log Out
-          </Button>
-
-          {/* Danger Zone — Delete Account */}
-          <View style={[styles.dangerZone, { borderColor: theme.colors.error }]}>
-            <Text variant="titleSmall" style={{ color: theme.colors.error, marginBottom: 8 }}>
-              Danger Zone
-            </Text>
-            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}>
-              Permanently delete your account and all associated data. This cannot be undone.
-            </Text>
+      <>
+      {/* Me and this phone: profile, notifications, read aloud, biometric sign-in */}
+      <Group testID="settings-section-account">
+        {editingName ? (
+          <View style={styles.rowPad}>
+            <DisplayNameEditor />
             <Button
-              mode="outlined"
-              textColor={theme.colors.error}
-              style={{ borderColor: theme.colors.error, alignSelf: 'flex-start' }}
-              onPress={() => setShowDeleteAccount(true)}
-              icon="trash-can-outline"
-              testID="delete-account-button"
+              testID="settings-profile-done"
+              onPress={() => setEditingName(false)}
+              style={{ alignSelf: 'flex-end' }}
             >
-              Delete Account
+              Done
             </Button>
           </View>
-        </Card.Content>
-      </Card>
+        ) : (
+          <Row
+            title={displayNameOf(authState.user)}
+            subtitle={[authState.user?.email, activeHousehold?.name].filter(Boolean).join(' · ')}
+            right={
+              <Button compact onPress={() => setEditingName(true)} testID="settings-profile-edit">
+                Edit
+              </Button>
+            }
+          />
+        )}
+        <Row
+          title="Notifications"
+          subtitle="Reminders, doorbell, packages"
+          right={
+            <Switch
+              value={pushEnabled}
+              onValueChange={handlePushToggle}
+              testID="settings-notifications-toggle"
+            />
+          }
+        />
+        <Row
+          title="Read replies out loud"
+          right={
+            <Switch
+              value={autoPlayTTS}
+              onValueChange={handleAutoPlayToggle}
+              testID={autoPlayTTS ? 'auto-play-on' : 'auto-play-off'}
+            />
+          }
+        />
+        {biometricAvailable && (
+          <Row
+            title={`Sign in with ${Platform.OS === 'ios' ? 'Face ID' : 'biometric unlock'}`}
+            right={
+              <Switch
+                value={authState.biometricEnabled}
+                onValueChange={handleBiometricToggle}
+                testID="biometric-login-toggle"
+              />
+            }
+          />
+        )}
+      </Group>
+
+      {/* Links out */}
+      <Group testID="settings-section-links">
+        <Row
+          testID="settings-accounts-row"
+          title="Accounts"
+          subtitle="Your Google, Microsoft and Spotify sign-ins"
+          onPress={() => navigation.navigate('Accounts')}
+        />
+        {householdId && (
+          <Row
+            testID="settings-voice-profile-row"
+            title="Your voice"
+            subtitle={
+              hasVoiceProfile === null
+                ? 'Checking...'
+                : hasVoiceProfile
+                  ? 'Jarvis knows your voice'
+                  : 'Not set up — tap to enroll'
+            }
+            onPress={() => navigation.navigate('VoiceProfile')}
+          />
+        )}
+        <Row
+          testID="settings-home-and-people-row"
+          title="Home and people"
+          subtitle={
+            isAdmin
+              ? 'People, speakers, smart home and more'
+              : 'Only people who can change things see more here'
+          }
+          onPress={
+            isAdmin
+              ? () => navigation.navigate('Main', { screen: 'HouseholdTab', params: { screen: 'HouseholdHome' } })
+              : undefined
+          }
+        />
+        <Row
+          testID="settings-help-row"
+          title="Help"
+          subtitle="Something not working? Ask Jarvis or read the guide"
+          onPress={() => Linking.openURL(GUIDE_URL).catch(() => {})}
+        />
+      </Group>
+
+      <Group testID="settings-advanced-group">
+        <Row
+          testID="settings-advanced"
+          title="Advanced"
+          subtitle="Server address, app version, delete account"
+          expanded={advancedOpen}
+          onPress={() => setAdvancedOpen((o) => !o)}
+        />
+      </Group>
+      </>
       )}
 
       {/* Household */}
@@ -532,169 +667,6 @@ const SettingsScreen = () => {
           </View>
         </Card.Content>
       </Card>
-      )}
-
-      {/* Chat channels: my own link, so it lives with me, not with the household. */}
-      {isSettings && householdId && <ChannelsCard householdId={householdId} />}
-      {isSettings && householdId && <ChatHistoryCard householdId={householdId} />}
-
-      {/* Voice */}
-      {isSettings && householdId && (
-        <Card style={styles.card} testID="settings-section-voice">
-          <Card.Content>
-            <Text variant="titleMedium" style={styles.sectionTitle}>
-              Voice
-            </Text>
-            <TouchableRipple testID="settings-voice-profile-row" onPress={() => navigation.navigate('VoiceProfile')}>
-              <View style={styles.switchRow}>
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyMedium">Voice Profile</Text>
-                  <Text variant="bodySmall" style={styles.hint}>
-                    {hasVoiceProfile === null
-                      ? 'Checking...'
-                      : hasVoiceProfile
-                        ? 'Enrolled — Jarvis recognizes your voice'
-                        : 'Not set up — tap to enroll'}
-                  </Text>
-                </View>
-                <Icon source="chevron-right" size={24} />
-              </View>
-            </TouchableRipple>
-            <Divider testID="settings-call-context-divider" style={{ marginVertical: 4 }} />
-            <TouchableRipple
-              testID="settings-call-context-row"
-              onPress={() => navigation.navigate('CallContext')}
-            >
-              <View style={styles.switchRow}>
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyMedium">Call details</Text>
-                  <Text variant="bodySmall" style={styles.hint}>
-                    Your details Jarvis can use on a call — name, callback
-                    number, insurance. Private ones stay back unless asked.
-                  </Text>
-                </View>
-                <Icon source="chevron-right" size={24} />
-              </View>
-            </TouchableRipple>
-          </Card.Content>
-        </Card>
-      )}
-
-      {isYou && (
-      <>
-      {/* Appearance */}
-      {isPrefs && (
-      <Card style={styles.card} testID="settings-section-appearance">
-        <Card.Content>
-          <Text variant="titleMedium" style={styles.sectionTitle}>
-            Appearance
-          </Text>
-          <SegmentedButtons
-            value={themePreference}
-            onValueChange={(v) => setThemePreference(v as ThemePreference)}
-            buttons={THEME_BUTTONS as unknown as Parameters<typeof SegmentedButtons>[0]['buttons']}
-          />
-        </Card.Content>
-      </Card>
-
-      )}
-
-      {/* Home (BOARDS.md Q9): per device */}
-      {isPrefs && homeOpensTo && (
-      <Card style={styles.card} testID="settings-section-home">
-        <Card.Content>
-          <Text variant="titleMedium" style={styles.sectionTitle}>
-            Home opens to
-          </Text>
-          <SegmentedButtons
-            value={homeOpensTo}
-            onValueChange={(v) => setHomeOpensTo(v as HomeOpensTo)}
-            buttons={[
-              { value: 'chat', label: 'Chat', icon: 'chat-outline', testID: 'home-opens-chat' },
-              { value: 'boards', label: 'Boards', icon: 'view-dashboard-outline', testID: 'home-opens-boards' },
-            ]}
-          />
-          <Text variant="bodySmall" style={[styles.hint, { marginTop: 8 }]}>
-            Boards show your favorite devices, routines and scenes. Just this phone.
-          </Text>
-        </Card.Content>
-      </Card>
-      )}
-
-      {/* Chat */}
-      {isPrefs && (
-      <Card style={styles.card} testID="settings-section-chat">
-        <Card.Content>
-          <Text variant="titleMedium" style={styles.sectionTitle}>
-            Chat
-          </Text>
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyMedium">Auto-play responses</Text>
-              <Text variant="bodySmall" style={styles.hint}>
-                Automatically speak Jarvis responses aloud
-              </Text>
-            </View>
-            <Switch
-              value={autoPlayTTS}
-              onValueChange={handleAutoPlayToggle}
-              testID={autoPlayTTS ? 'auto-play-on' : 'auto-play-off'}
-            />
-          </View>
-        </Card.Content>
-      </Card>
-
-      )}
-
-      {/* Security — biometric login (only on capable devices) */}
-      {isSettings && biometricAvailable && (
-        <Card style={styles.card} testID="settings-section-security">
-          <Card.Content>
-            <Text variant="titleMedium" style={styles.sectionTitle}>
-              Security
-            </Text>
-            <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyMedium">Biometric login</Text>
-                <Text variant="bodySmall" style={styles.hint}>
-                  Require {Platform.OS === 'ios' ? 'Face ID / Touch ID' : 'biometric unlock'} to
-                  unlock Jarvis when you open the app. You can always sign in with your password.
-                </Text>
-              </View>
-              <Switch
-                value={authState.biometricEnabled}
-                onValueChange={handleBiometricToggle}
-                testID="biometric-login-toggle"
-              />
-            </View>
-          </Card.Content>
-        </Card>
-      )}
-
-      {/* Privacy */}
-      {isPrefs && (
-      <Card style={styles.card} testID="settings-section-privacy">
-        <Card.Content>
-          <Text variant="titleMedium" style={styles.sectionTitle}>
-            Privacy
-          </Text>
-          <View style={styles.switchRow}>
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyMedium">Push notifications</Text>
-              <Text variant="bodySmall" style={styles.hint}>
-                When enabled, alerts are delivered through Expo's push service. Disable for a fully local experience.
-              </Text>
-            </View>
-            <Switch
-              value={pushEnabled}
-              onValueChange={handlePushToggle}
-            />
-          </View>
-        </Card.Content>
-      </Card>
-      )}
-
-      </>
       )}
 
       {/* Smart Home */}
@@ -814,10 +786,9 @@ const SettingsScreen = () => {
         </Card>
       )}
 
-      {isYou && (
+      {/* Advanced: the server, and what the mockup has no row for (kept, not dropped) */}
+      {isYou && advancedOpen && (
       <>
-      {/* Server: its address, and whether the app reaches it */}
-      {isSettings && (
       <Card style={styles.card} testID="settings-section-config-url">
         <Card.Content>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -902,13 +873,108 @@ const SettingsScreen = () => {
           </View>
         </Card.Content>
       </Card>
+
+      <Card style={styles.card} testID="settings-section-appearance">
+        <Card.Content>
+          <Text variant="titleMedium" style={styles.sectionTitle}>
+            Appearance
+          </Text>
+          <SegmentedButtons
+            value={themePreference}
+            onValueChange={(v) => setThemePreference(v as ThemePreference)}
+            buttons={THEME_BUTTONS as unknown as Parameters<typeof SegmentedButtons>[0]['buttons']}
+          />
+        </Card.Content>
+      </Card>
+
+      {/* Home (BOARDS.md Q9): per device */}
+      {homeOpensTo && (
+      <Card style={styles.card} testID="settings-section-home">
+        <Card.Content>
+          <Text variant="titleMedium" style={styles.sectionTitle}>
+            Home opens to
+          </Text>
+          <SegmentedButtons
+            value={homeOpensTo}
+            onValueChange={(v) => setHomeOpensTo(v as HomeOpensTo)}
+            buttons={[
+              { value: 'chat', label: 'Chat', icon: 'chat-outline', testID: 'home-opens-chat' },
+              { value: 'boards', label: 'Boards', icon: 'view-dashboard-outline', testID: 'home-opens-boards' },
+            ]}
+          />
+          <Text variant="bodySmall" style={[styles.hint, { marginTop: 8 }]}>
+            Boards show your favorite devices, routines and scenes. Just this phone.
+          </Text>
+        </Card.Content>
+      </Card>
       )}
 
-      <Divider style={styles.divider} />
+      {/* Chat channels: my own link, so it lives with me, not with the household. */}
+      {householdId && <ChannelsCard householdId={householdId} />}
+      {householdId && <ChatHistoryCard householdId={householdId} />}
+
+      {householdId && (
+        <Card style={styles.card} testID="settings-section-call-context">
+          <TouchableRipple
+            testID="settings-call-context-row"
+            onPress={() => navigation.navigate('CallContext')}
+          >
+            <Card.Content>
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="titleMedium" style={styles.sectionTitle}>Call details</Text>
+                  <Text variant="bodySmall" style={styles.hint}>
+                    Your details Jarvis can use on a call — name, callback
+                    number, insurance. Private ones stay back unless asked.
+                  </Text>
+                </View>
+                <Icon source="chevron-right" size={24} />
+              </View>
+            </Card.Content>
+          </TouchableRipple>
+        </Card>
+      )}
+
+      {/* Danger Zone — Delete Account */}
+      <Card style={styles.card} testID="settings-section-danger">
+        <Card.Content>
+          <Text variant="titleSmall" style={{ color: theme.colors.error, marginBottom: 8 }}>
+            Danger Zone
+          </Text>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}>
+            Permanently delete your account and all associated data. This cannot be undone.
+          </Text>
+          <Button
+            mode="outlined"
+            textColor={theme.colors.error}
+            style={{ borderColor: theme.colors.error, alignSelf: 'flex-start' }}
+            onPress={() => setShowDeleteAccount(true)}
+            icon="trash-can-outline"
+            testID="delete-account-button"
+          >
+            Delete Account
+          </Button>
+        </Card.Content>
+      </Card>
+
       <Text variant="bodySmall" style={styles.version}>
         Jarvis Mobile v{require('../../../app.json').expo.version}
       </Text>
+      <Divider style={styles.divider} />
       </>
+      )}
+
+      {/* Not in the mockup, but every phone needs a way out (and the Maestro logout
+          subflow taps it without scrolling). */}
+      {isYou && (
+        <Button
+          testID="settings-logout"
+          mode="outlined"
+          onPress={logout}
+          style={styles.logoutButton}
+        >
+          Log Out
+        </Button>
       )}
 
     </ScrollView>
@@ -992,12 +1058,7 @@ const styles = StyleSheet.create({
   title: { fontWeight: 'bold' },
   card: { marginBottom: 16 },
   sectionTitle: { fontWeight: '600', marginBottom: 8 },
-  logoutButton: { alignSelf: 'flex-start', marginTop: 4 },
-  dangerZone: {
-    marginTop: 20,
-    paddingTop: 12,
-    borderTopWidth: 1,
-  },
+  logoutButton: { alignSelf: 'center', marginTop: 4 },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1030,6 +1091,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   divider: { marginVertical: 16 },
+  group: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    paddingHorizontal: 20,
+    paddingVertical: 4,
+    marginBottom: 14,
+    overflow: 'hidden',
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 14,
+    paddingVertical: 14,
+  },
+  rowTitle: { fontWeight: '600' },
+  rowPad: { paddingVertical: 14 },
   version: { textAlign: 'center', opacity: 0.4 },
 });
 

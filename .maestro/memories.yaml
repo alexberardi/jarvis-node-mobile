@@ -17,14 +17,14 @@ env:
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-tile-knowledge"
-      WAIT_ID: "household-memory-toggle"
+      ENTRY: "household-tile-privacy"
+      WAIT_ID: "switch-memory.enabled"
 - scrollUntilVisible:
     element:
-      id: "household-memories-row"
+      id: "privacy-memories-row"
     direction: DOWN
 - tapOn:
-    id: "household-memories-row"
+    id: "privacy-memories-row"
 - extendedWaitUntil:
     visible:
       id: "memory-card-.*"

@@ -17,16 +17,16 @@ reason is in its `properties.skip_reason`).
 | Auth/LoginScreen | flow | every flow (subflows/login-as.yaml); bad login: register.yaml |
 | Auth/RegisterScreen | flow | register.yaml (form checks, invite), household-members.yaml |
 | Auth/ForcePasswordChangeScreen | skip | force-password-change.yaml: needs AUTH_URL from the runner |
-| Settings/SettingsScreen: You (Account, Voice, Appearance, Chat, Privacy, Connection, Config Service URL), Households, Smart home | flow | settings.yaml |
+| Settings/SettingsScreen: Settings (profile, Notifications, Read replies out loud, Accounts, Your voice, Home and people, Help; Advanced: Server, Appearance, Home opens to, Call details, Delete account), Households, Smart home | flow | settings.yaml |
 | Household/HouseholdHomeScreen: switcher, tiles, This home rows | flow | settings.yaml, household-edit.yaml, household-members.yaml, signal-automations.yaml, nodes.yaml |
-| Settings/SettingsScreen: Security (biometric login) | not tested | biometrics stay manual (user, 2026-10-17); biometric-login.yaml is skipped |
+| Settings/SettingsScreen: Sign in with Face ID (biometric login) | not tested | biometrics stay manual (user, 2026-10-17); biometric-login.yaml is skipped |
 | Settings/SettingsScreen: Log Out (and staying logged out after a relaunch) | flow | auth-logout.yaml |
 | Settings/SettingsScreen: each seeded role's household and role | flow | auth-roles.yaml |
 | Settings/SettingsScreen: Delete Account | flow | subflows/delete-account.yaml (throwaway accounts only) |
-| Settings/HouseholdEditScreen (one section per Household tile/row): name, admin sections | flow | household-edit.yaml |
-| Settings/HouseholdEditScreen: members, role change, invite codes | flow | household-members.yaml, household-member-view.yaml |
-| Settings/HouseholdEditScreen: watches and errand-autonomy switches | flow | household-watches-errands.yaml (admin toggles), household-member-view.yaml (read only) |
-| Settings/HouseholdEditScreen: pantry toggle | not tested | packages (user, 2026-10-17) |
+| Settings/HouseholdEditScreen: name, place, voice, web search, memory sections (no longer linked: Your home and Privacy replace them) | not tested | unreachable from the Household tab since simple setup 4d |
+| Household/PeopleScreen: people in plain words, Edit (Guest end date and scopes, Child, Power User), invite, Advanced fold | flow | household-members.yaml, household-member-view.yaml, household-edit.yaml |
+| Settings/YourHomeScreen: house rules watches and errand-autonomy switches | flow | household-watches-errands.yaml (admin toggles), household-member-view.yaml (read only) |
+| Settings/PrivacyScreen: pantry switch | not tested | packages (user, 2026-10-17) |
 | Settings/HouseholdEditScreen: home presence (location) | not tested | needs a location fix; not in this piece |
 | Settings/SignalAutomationsScreen | flow | signal-automations.yaml |
 | Settings/VoiceProfileScreen (no recording) | flow | voice-profile.yaml; recording is the voice lane's |
@@ -38,9 +38,17 @@ reason is in its `properties.skip_reason`).
 | Nodes/NodeDetailScreen: rename | not tested | the app has no node rename |
 | Nodes/HardwareTab | flow | nodes.yaml (when the node is not a docker install) |
 | Nodes/NodeSettingsScreen | flow | nodes.yaml (the "key required" state; loaded settings need a live node) |
+| Nodes/NodeFixScreen (Help me fix it: the light check; the report is the Jest flow nodeFixFlow) | flow | node-fix.yaml |
 | Nodes/AddComputerScreen, FastPathInspectScreen | later | not in piece 6 |
 | Memories/MemoriesListScreen, MemoriesEditScreen | flow | memories.yaml |
-| Household/ConnectorsScreen | flow | connectors.yaml |
+| Household/OtherAppsScreen (Use Jarvis in other apps: Connectors and AccessTokens routes) | flow | connectors.yaml, access-tokens.yaml, simple-setup-screens.yaml |
+| Household/ConnectorsScreen (ConnectorsSection, part of OtherAppsScreen) | flow | connectors.yaml |
+| Household/AccessTokensScreen (AccessTokensSection, part of OtherAppsScreen) | flow | access-tokens.yaml |
+| Settings/PrivacyScreen | flow | simple-setup-screens.yaml, household-edit.yaml, memories.yaml |
+| Settings/YourHomeScreen: name, place, voice, house rules, Notifications | flow | simple-setup-screens.yaml, household-edit.yaml, household-member-view.yaml, household-watches-errands.yaml |
+| Settings/AccountsScreen: list | flow | simple-setup-screens.yaml |
+| Settings/AccountsScreen: a real Google or Microsoft sign-in | not tested | needs the user's own account (real_account) |
+| Settings/UpdatesHealthScreen | flow | simple-setup-screens.yaml |
 | Household/CheckinScreen | flow | checkin.yaml |
 | Phonebook/PhonebookListScreen, PhonebookEditScreen | flow | phonebook.yaml |
 | CallContext/CallContextListScreen, CallContextEditScreen | flow | call-context.yaml |
@@ -74,7 +82,9 @@ reason is in its `properties.skip_reason`).
 | Inbox/AdapterProposalScreen, AdapterProposalDetailScreen | not tested | no seeded item: the screen loads /api/v0/adapters/proposals, which jarvisd does not serve (the LoRA pipeline is cut; jarvis-server #457) |
 | Inbox/WebViewPickerScreen | later | opened from an interactive_list row action with a start_url; the seed has none (no item filed yet) |
 | Schedules/ScheduleListScreen | flow | schedules.yaml |
-| Tasks/TasksScreen | flow | tasks.yaml |
+| Tasks/TasksScreen (Jobs Jarvis does on its own) | flow | tasks.yaml |
+| Errands/ErrandsScreen: empty state, the box drafts in chat (rows: ErrandsScreen.test.tsx) | flow | errands.yaml |
+| Alarms/AlarmsScreen: opens from Home, an unreachable speaker's line, + New, Or just say it (rows, switch, edit, delete, + New's speaker pick: AlarmsScreen.test.tsx) | flow | alarms.yaml |
 | Home/HomeScreen: thread history, Tasks' Edit draft | flow | tasks.yaml |
 | Provisioning/*, ImportKey/ImportKeyScreen | skip | provisioning-devmode-happy-path.yaml, k2-crypto-roundtrip.yaml: need a dev-client build and the fake node (piece 7) |
 | SmartHome/*, CommandData/* | later | not in piece 6 |

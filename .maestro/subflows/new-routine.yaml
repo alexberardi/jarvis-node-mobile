@@ -1,0 +1,22 @@
+appId: com.jarvis.nodemobile
+name: new-routine
+# From the Routines tab's list: New routine is under the Advanced fold below the list
+# (src/screens/Routines/RoutineListScreen.tsx). Opens the fold when it is closed, then taps it.
+---
+- scrollUntilVisible:
+    element:
+      id: "routines-advanced"
+    direction: DOWN
+- runFlow:
+    when:
+      notVisible:
+        id: "routine-new"
+    commands:
+      - tapOn:
+          id: "routines-advanced"
+- scrollUntilVisible:
+    element:
+      id: "routine-new"
+    direction: DOWN
+- tapOn:
+    id: "routine-new"
