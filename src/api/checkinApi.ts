@@ -22,3 +22,36 @@ const url = (hh: string): string => {
 export const getCheckin = async (hh: string): Promise<Checkin> => (await apiClient.get<Checkin>(url(hh))).data;
 
 export const putCheckin = async (hh: string, c: Checkin): Promise<Checkin> => (await apiClient.put<Checkin>(url(hh), c)).data;
+
+/** One line of the check-in digest. No mail snippet on purpose: that text is untrusted. */
+export interface CheckinDigestItem {
+  id: number;
+  kind: string;
+  title: string;
+  sender: string;
+  why: string;
+  when: string;
+  /** Jarvis drafted a reply (it waits in the inbox). */
+  drafted: boolean;
+  /** RFC 3339, a reminder still to come. */
+  remind_at?: string;
+}
+
+/** The caller's latest check-in (last 24 h), grouped as the screen shows it. */
+export interface CheckinDigest {
+  needs_you: CheckinDigestItem[];
+  good_to_know: CheckinDigestItem[];
+  /** How many items it set aside. */
+  filed: number;
+  brief_at: string | null;
+}
+
+/** The digest, or null on a server that has none yet (404). */
+export const getCheckinDigest = async (hh: string): Promise<CheckinDigest | null> => {
+  try {
+    return (await apiClient.get<CheckinDigest>(`${url(hh)}/digest`)).data;
+  } catch (err) {
+    if ((err as { response?: { status?: number } })?.response?.status === 404) return null;
+    throw err;
+  }
+};
