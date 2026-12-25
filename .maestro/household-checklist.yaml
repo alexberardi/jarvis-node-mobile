@@ -1,0 +1,61 @@
+appId: com.jarvis.nodemobile
+name: Get more out of Jarvis on the member home
+# PhoneHome (SIMPLE-SETUP, src/screens/Household/HouseholdHomeScreen.tsx): the member (EMAIL_MEMBER,
+# Sam) is greeted by name and sees the checklist card with the web card's items (no voice item
+# until step 6). The phone item is always done; the inbox has no done signal yet, so its Connect
+# button is always there and opens Accounts. Hide for now removes the card and it stays hidden
+# after the app restarts (kept per user on the phone).
+tags:
+  - household
+  - e2e
+env:
+  EMAIL_MEMBER: "sam@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: subflows/login-as.yaml
+    env:
+      LOGIN_EMAIL: ${EMAIL_MEMBER}
+- runFlow: subflows/open-household.yaml
+- extendedWaitUntil:
+    visible:
+      id: "checklist-card"
+    timeout: 15000
+- assertVisible:
+    id: "household-greeting"
+    text: "Hi, .*"
+- assertVisible: "Get more out of Jarvis"
+- assertVisible:
+    id: "checklist-count"
+    text: ". of 5"
+- assertVisible: "Joined Avery Household"
+- assertNotVisible: ".*Teach Jarvis.*voice.*"
+- takeScreenshot: household-checklist
+
+# Connect → Accounts
+- tapOn:
+    id: "checklist-cta-inbox"
+- extendedWaitUntil:
+    visible:
+      id: "accounts-screen"
+    timeout: 15000
+- back
+- extendedWaitUntil:
+    visible:
+      id: "checklist-card"
+    timeout: 15000
+
+# Hide for now, and it stays hidden after a restart
+- tapOn:
+    id: "checklist-hide"
+- assertNotVisible:
+    id: "checklist-card"
+- stopApp
+- launchApp
+- runFlow: subflows/open-household.yaml
+- assertVisible:
+    id: "household-greeting"
+- assertNotVisible:
+    id: "checklist-card"

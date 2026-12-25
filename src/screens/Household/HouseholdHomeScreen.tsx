@@ -1,6 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Card, Divider, Icon, List, Text, useTheme } from 'react-native-paper';
 import Menu from '../../components/Menu';
@@ -8,10 +9,15 @@ import Menu from '../../components/Menu';
 import authApi from '../../api/authApi';
 import { listNodes } from '../../api/nodeApi';
 import { useAuth } from '../../auth/AuthContext';
+import ChecklistCard from '../../components/ChecklistCard';
 import YouAvatar from '../../components/YouAvatar';
 import type { HouseholdSection, NodesStackParamList, RootStackParamList } from '../../navigation/types';
+import { checklist, type ChecklistId } from '../../utils/checklist';
 
 type Nav = NativeStackNavigationProp<NodesStackParamList & RootStackParamList>;
+
+/** "Hide for now" on the checklist, kept per user as the web card keeps it. */
+const CHECKLIST_HIDDEN_KEY = 'checklistHidden:';
 
 interface Tile {
   key: string;
@@ -29,6 +35,9 @@ const HouseholdHomeScreen = () => {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [memberCount, setMemberCount] = useState<number | null>(null);
   const [nodes, setNodes] = useState<{ online: number; total: number } | null>(null);
+  const [nodeKinds, setNodeKinds] = useState<(string | null | undefined)[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [checklistHidden, setChecklistHidden] = useState<boolean | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const household = state.households.find((h) => h.id === state.activeHouseholdId);
@@ -47,7 +56,26 @@ const HouseholdHomeScreen = () => {
     ]);
     setMemberCount(members);
     setNodes(nodeList ? { online: nodeList.filter((n) => n.online).length, total: nodeList.length } : null);
+    // A failed load leaves its items not done, as the web card does.
+    setNodeKinds(nodeList ? nodeList.map((n) => n.node_kind) : []);
+    setLoaded(true);
   }, [householdId, state.accessToken]);
+
+  const hiddenKey = CHECKLIST_HIDDEN_KEY + (state.user?.id ?? '');
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(hiddenKey)
+      .then((v) => !cancelled && setChecklistHidden(!!v))
+      .catch(() => !cancelled && setChecklistHidden(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [hiddenKey]);
+
+  const hideChecklist = () => {
+    setChecklistHidden(true);
+    AsyncStorage.setItem(hiddenKey, '1').catch(() => {});
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -66,6 +94,17 @@ const HouseholdHomeScreen = () => {
       navigation.navigate('HouseholdEdit', { householdId: household.id, householdName: household.name, section });
     }
   };
+
+  const list = household ? checklist({ householdName: household.name, nodeKinds, members: memberCount ?? 1 }) : null;
+  // Wait for the first load and the hidden flag, so the card neither flashes nor shows a wrong count.
+  const showChecklist = !!list && loaded && checklistHidden === false && list.done < list.total;
+  const openChecklist = (id: ChecklistId) => {
+    if (id === 'family') navigation.navigate('People');
+    else if (id === 'inbox') navigation.navigate('Accounts');
+    else if (id === 'speaker') navigation.navigate('Main', { screen: 'DevicesTab', params: { screen: 'AddDevice' } });
+    else if (id === 'computer') navigation.navigate('AddComputer');
+  };
+  const firstName = (state.user?.display_name || state.user?.username || '').trim().split(' ')[0];
 
   const tiles: Tile[] = [
     { key: 'your-home', icon: 'home-heart', title: 'Your home', subtitle: 'Name, voice, house rules', onPress: () => navigation.navigate('YourHome') },
@@ -160,6 +199,14 @@ const HouseholdHomeScreen = () => {
           </Card>
         ) : (
           <>
+            {!!firstName && (
+              <Text variant="titleLarge" style={styles.greeting} testID="household-greeting">
+                {`Hi, ${firstName}`}
+              </Text>
+            )}
+            {showChecklist && list && (
+              <ChecklistCard items={list.items} done={list.done} total={list.total} onOpen={openChecklist} onHide={hideChecklist} />
+            )}
             <View style={styles.tiles}>
               {/* Rows of two, each tile flex: 1, so widths are equal whatever the text. */}
               {Array.from({ length: Math.ceil(tiles.length / 2) }, (_, r) => (
@@ -220,6 +267,7 @@ const styles = StyleSheet.create({
   switcher: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 4 },
   title: { fontWeight: 'bold', flexShrink: 1 },
   content: { padding: 16, paddingBottom: 32 },
+  greeting: { marginBottom: 12, marginLeft: 4 },
   tiles: { gap: 12 },
   tileRow: { flexDirection: 'row', gap: 12 },
   tile: { flex: 1 },

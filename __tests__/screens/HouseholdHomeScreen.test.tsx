@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
@@ -126,5 +127,62 @@ describe('HouseholdHomeScreen', () => {
     expect(utils.queryByTestId('household-tile-your-home')).toBeNull();
     fireEvent.press(utils.getByText('Join or create a household'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Settings', { view: 'households' });
+    expect(utils.queryByTestId('checklist-card')).toBeNull();
+  });
+
+  describe('Get more out of Jarvis', () => {
+    beforeEach(async () => {
+      await AsyncStorage.clear();
+    });
+
+    it('greets the member and shows the checklist with its count, without the voice item', async () => {
+      (listNodes as jest.Mock).mockResolvedValue([{ online: true, node_kind: 'desktop' }]);
+      const utils = renderScreen();
+      expect(utils.getByText('Hi, alex')).toBeTruthy();
+      await waitFor(() => expect(utils.getByTestId('checklist-card')).toBeTruthy());
+      expect(utils.getByText('Get more out of Jarvis')).toBeTruthy();
+      // phone, family (3 people) and computer are done; inbox and speaker are not.
+      expect(utils.getByTestId('checklist-count')).toHaveTextContent('3 of 5');
+      expect(utils.getByText('Joined Avery Household')).toBeTruthy();
+      expect(utils.getByText('3 people in your home')).toBeTruthy();
+      expect(utils.queryByTestId('checklist-item-voice')).toBeNull();
+      expect(utils.queryByTestId('checklist-cta-computer')).toBeNull();
+    });
+
+    it('each button opens its screen', async () => {
+      (authApi.get as jest.Mock).mockResolvedValue({ data: [{}] });
+      (listNodes as jest.Mock).mockResolvedValue([]);
+      const utils = renderScreen();
+      await waitFor(() => expect(utils.getByTestId('checklist-count')).toHaveTextContent('1 of 5'));
+      fireEvent.press(utils.getByTestId('checklist-cta-family'));
+      expect(mockNavigate).toHaveBeenLastCalledWith('People');
+      fireEvent.press(utils.getByTestId('checklist-cta-inbox'));
+      expect(mockNavigate).toHaveBeenLastCalledWith('Accounts');
+      fireEvent.press(utils.getByTestId('checklist-cta-speaker'));
+      expect(mockNavigate).toHaveBeenLastCalledWith('Main', { screen: 'DevicesTab', params: { screen: 'AddDevice' } });
+      fireEvent.press(utils.getByTestId('checklist-cta-computer'));
+      expect(mockNavigate).toHaveBeenLastCalledWith('AddComputer');
+    });
+
+    it('a failed load shows those items as not done', async () => {
+      (authApi.get as jest.Mock).mockRejectedValue(new Error('down'));
+      (listNodes as jest.Mock).mockRejectedValue(new Error('down'));
+      const utils = renderScreen();
+      await waitFor(() => expect(utils.getByTestId('checklist-count')).toHaveTextContent('1 of 5'));
+      expect(utils.getByTestId('checklist-cta-family')).toBeTruthy();
+      expect(utils.getByTestId('checklist-cta-speaker')).toBeTruthy();
+    });
+
+    it('Hide for now removes the card and remembers it for this user', async () => {
+      const utils = renderScreen();
+      fireEvent.press(await utils.findByTestId('checklist-hide'));
+      expect(utils.queryByTestId('checklist-card')).toBeNull();
+      expect(await AsyncStorage.getItem('checklistHidden:1')).toBe('1');
+      utils.unmount();
+
+      const again = renderScreen();
+      await waitFor(() => expect(again.getByText('1 of 2 online')).toBeTruthy());
+      expect(again.queryByTestId('checklist-card')).toBeNull();
+    });
   });
 });
