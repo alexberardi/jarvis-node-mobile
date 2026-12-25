@@ -59,7 +59,6 @@ describe('HouseholdHomeScreen', () => {
   it('opens each section of the household editor for the active household', () => {
     const utils = renderScreen();
     const cases: [string, string][] = [
-      ['household-tile-members', 'members'],
       ['household-home-row-presence', 'presence'],
       ['household-home-row-calls', 'calls'],
     ];
@@ -97,10 +96,12 @@ describe('HouseholdHomeScreen', () => {
     expect(mockNavigate).toHaveBeenLastCalledWith('UpdatesHealth');
   });
 
-  it('routes the other entries: nodes, smart home (triggers live in Routines now)', () => {
+  it('routes the other entries: nodes, people, smart home (triggers live in Routines now)', () => {
     const utils = renderScreen();
     fireEvent.press(utils.getByTestId('household-tile-nodes'));
     expect(mockNavigate).toHaveBeenLastCalledWith('NodeList');
+    fireEvent.press(utils.getByTestId('household-tile-members'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('People');
     fireEvent.press(utils.getByTestId('household-tile-checkin'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Checkin');
     fireEvent.press(utils.getByTestId('household-home-row-smart-home'));

@@ -23,7 +23,7 @@ env:
     file: subflows/open-household-section.yaml
     env:
       ENTRY: "household-tile-your-home"
-      WAIT_ID: "household-persona-input"
+      WAIT_ID: "household-name-input"
 
 # Watches
 - scrollUntilVisible:
@@ -105,7 +105,7 @@ env:
     id: "household-tile-your-home"
 - extendedWaitUntil:
     visible:
-      id: "household-persona-input"
+      id: "household-name-input"
     timeout: 15000
 - scrollUntilVisible:
     element:

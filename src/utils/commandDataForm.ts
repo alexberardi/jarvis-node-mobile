@@ -16,8 +16,10 @@ export const creatableFields = (fields: FieldSpec[]): FieldSpec[] =>
 export const seedDefaults = (fields: FieldSpec[]): Record<string, unknown> => {
   const seed: Record<string, unknown> = {};
   for (const f of creatableFields(fields)) {
-    if (f.type === 'array') seed[f.name] = [];
-    else if (f.type === 'bool') seed[f.name] = false;
+    if (f.default !== undefined) seed[f.name] = f.default;
+    else if (f.type === 'array') seed[f.name] = [];
+    // A new record's on/off switch starts on (a new alarm should ring).
+    else if (f.type === 'bool') seed[f.name] = f.name === 'enabled';
     else if (f.type === 'enum' && f.enum_values && f.enum_values.length > 0) {
       seed[f.name] = f.enum_values[0];
     } else seed[f.name] = '';

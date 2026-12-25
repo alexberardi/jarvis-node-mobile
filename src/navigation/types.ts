@@ -18,7 +18,7 @@ export type AuthStackParamList = {
 };
 
 /** One section of the household editor, opened from the Household tab. */
-export type HouseholdSection = 'home' | 'jarvis' | 'knowledge' | 'presence' | 'calls' | 'members';
+export type HouseholdSection = 'home' | 'jarvis' | 'knowledge' | 'presence' | 'calls';
 
 /** A node settings tab; set when a node card opens one tab on its own. */
 export type NodeSettingsTab = 'commands' | 'agents' | 'integrations' | 'stored_data';
@@ -43,6 +43,8 @@ export type NodesStackParamList = {
   OtherApps: undefined;
   Connectors: undefined;
   AccessTokens: undefined;
+  /** Who is in the household, their roles (Child, Guest) and invites. */
+  People: undefined;
   /** The member's skills and the household's shared ones. */
   Skills: undefined;
   /** The member's own check-in: sources and hours. */
