@@ -64,6 +64,12 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 );
 const renderScreen = () => render(<QrSignInScreen navigation={navigation} route={{} as any} />, { wrapper });
 
+// Answer the "Sign in to Jarvis at <host>?" question with Sign in.
+const signIn = async (findByTestId: (id: string) => Promise<unknown>) => {
+  const button = await findByTestId('qr-signin-confirm-button');
+  await act(async () => fireEvent.press(button as any));
+};
+
 const pointedAt = (server: string | null) => {
   mockManualUrl = server;
   mockConfig = { configServiceUrl: server, authBaseUrl: server ? 'http://192.168.1.20:7701' : '' };
@@ -107,11 +113,38 @@ describe('QrSignInScreen', () => {
     expect(mockLoginWithCode).not.toHaveBeenCalled();
   });
 
-  it('redeems the code on a new server first, and only then points the app there', async () => {
-    mockLoginWithCode.mockResolvedValue(undefined);
-    renderScreen();
+  it('asks before signing in on another server, and Cancel changes nothing', async () => {
+    pointedAt(OTHER);
+    const { findByTestId, getByTestId } = renderScreen();
 
     await act(async () => mockOnScan?.({ data: LINK }));
+
+    expect(await findByTestId('qr-signin-confirm')).toHaveTextContent('Sign in to Jarvis at 192.168.1.20:7700?');
+    fireEvent.press(getByTestId('qr-signin-cancel'));
+
+    expect(mockGoBack).toHaveBeenCalled();
+    expect(mockFetchServiceUrls).not.toHaveBeenCalled();
+    expect(mockLoginWithCode).not.toHaveBeenCalled();
+    expect(mockSetManualUrl).not.toHaveBeenCalled();
+    expect(peekPendingSignin()).toBeNull();
+  });
+
+  it('asks the same way for a link the camera opened', async () => {
+    pointedAt(OTHER);
+    setPendingSignin({ server: 'https://Jarvis.Example.com/', code: CODE });
+
+    expect(await renderScreen().findByTestId('qr-signin-confirm')).toHaveTextContent(
+      'Sign in to Jarvis at jarvis.example.com?',
+    );
+    expect(mockLoginWithCode).not.toHaveBeenCalled();
+  });
+
+  it('on Sign in redeems the code on the new server first, and only then points the app there', async () => {
+    mockLoginWithCode.mockResolvedValue(undefined);
+    const { findByTestId } = renderScreen();
+
+    await act(async () => mockOnScan?.({ data: LINK }));
+    await signIn(findByTestId);
 
     await waitFor(() => expect(mockSetManualUrl).toHaveBeenCalledWith(SERVER));
     expect(mockFetchServiceUrls).toHaveBeenCalledWith(SERVER);
@@ -119,6 +152,7 @@ describe('QrSignInScreen', () => {
       configServiceUrl: SERVER,
       authBaseUrl: 'http://192.168.1.20:7701',
     });
+    expect(mockLoginWithCode).toHaveBeenCalledTimes(1);
     expect(mockLoginWithCode.mock.invocationCallOrder[0]).toBeLessThan(
       mockSetManualUrl.mock.invocationCallOrder[0],
     );
@@ -128,9 +162,10 @@ describe('QrSignInScreen', () => {
   it('leaves the phone on its old server when the code fails on the new one', async () => {
     pointedAt(OTHER);
     mockLoginWithCode.mockRejectedValue({ response: { status: 401 } });
-    renderScreen();
+    const { findByTestId } = renderScreen();
 
     await act(async () => mockOnScan?.({ data: LINK }));
+    await signIn(findByTestId);
 
     expect(await screen.findByTestId('qr-signin-problem')).toHaveTextContent(PROBLEMS.expired);
     expect(mockSetManualUrl).not.toHaveBeenCalled();
@@ -139,9 +174,10 @@ describe('QrSignInScreen', () => {
   it('leaves the phone on its old server when the new one does not answer', async () => {
     pointedAt(OTHER);
     mockFetchServiceUrls.mockResolvedValue(null);
-    renderScreen();
+    const { findByTestId } = renderScreen();
 
     await act(async () => mockOnScan?.({ data: LINK }));
+    await signIn(findByTestId);
 
     expect(await screen.findByTestId('qr-signin-problem')).toHaveTextContent(PROBLEMS.unreachable);
     expect(mockLoginWithCode).not.toHaveBeenCalled();
@@ -164,10 +200,12 @@ describe('QrSignInScreen', () => {
     mockLoginWithCode.mockResolvedValue(undefined);
     setPendingSignin({ server: SERVER, code: CODE });
 
-    const { getByTestId } = renderScreen();
+    const { getByTestId, queryByTestId } = renderScreen();
 
     expect(getByTestId('qr-signin-working')).toBeTruthy();
     await waitFor(() => expect(mockLoginWithCode).toHaveBeenCalledWith(CODE));
+    // The phone's own server: no question, scanning at home stays one step.
+    expect(queryByTestId('qr-signin-confirm')).toBeNull();
     expect(mockLoginWithCode).toHaveBeenCalledTimes(1);
     expect(mockSetManualUrl).not.toHaveBeenCalled();
     expect(peekPendingSignin()).toBeNull();

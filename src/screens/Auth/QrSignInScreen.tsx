@@ -12,7 +12,9 @@ import {
   parseSigninUrl,
   peekPendingSignin,
   sameServer,
+  serverHost,
   setPendingSignin,
+  SigninLink,
   takePendingSignin,
 } from '../../utils/signinLink';
 
@@ -34,9 +36,10 @@ const NOT_A_CODE = "That isn't a Jarvis sign-in code. Scan the one Jarvis shows 
 /**
  * QR sign-in (SIMPLE-SETUP N2): scans the code the web app shows, or redeems a link the
  * phone's camera opened (App.tsx). A link with no server signs in on the server the app
- * already knows. A link naming another server is redeemed there first; only once that signed
- * in does the app point itself at the server (which remounts it, signed in). A failed code
- * leaves the phone on its old server. A phone holding a session refuses links.
+ * already knows. A link naming another server first asks "Sign in to Jarvis at <host>?";
+ * on Sign in it is redeemed there, and only once that signed in does the app point itself at
+ * the server (which remounts it, signed in). Cancel, or a failed code, leaves the phone on its
+ * old server. A phone holding a session refuses links.
  */
 const QrSignInScreen = ({ navigation }: Props) => {
   const theme = useTheme();
@@ -50,7 +53,22 @@ const QrSignInScreen = ({ navigation }: Props) => {
   const [working, setWorking] = useState(() => peekPendingSignin() !== null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [scanError, setScanError] = useState<string | null>(null);
+  // A link naming a server other than the phone's, waiting for Sign in or Cancel.
+  const [confirm, setConfirm] = useState<SigninLink | null>(null);
   const running = useRef(false);
+
+  const fail = useCallback((p: Problem) => {
+    setProblem(p);
+    setWorking(false);
+  }, []);
+
+  const failFromError = useCallback(
+    (err: unknown) => {
+      const response = (err as { response?: { status?: number } })?.response;
+      fail(!response ? 'unreachable' : response.status === 401 ? 'expired' : 'failed');
+    },
+    [fail],
+  );
 
   const redeem = useCallback(async () => {
     const link = takePendingSignin();
@@ -58,31 +76,57 @@ const QrSignInScreen = ({ navigation }: Props) => {
       setWorking(false);
       return;
     }
-    const fail = (p: Problem) => {
-      setProblem(p);
-      setWorking(false);
-    };
     if (hasStoredSession) return fail('signedIn');
     const current = manualUrl ?? config.configServiceUrl;
-    try {
-      if (!link.server || sameServer(link.server, current)) {
-        // A link with no server (behind a tunnel or proxy) signs in on the server the app knows.
-        if (!current) return fail('noServer');
-        if (fallbackMessage || !config.authBaseUrl) return fail('unreachable');
-        // On success the app swaps to the signed-in screens; this one goes away.
-        await loginWithCode(link.code);
-        return;
-      }
-      const target = await fetchServiceUrls(link.server);
-      if (!target) return fail('unreachable');
-      await loginWithCode(link.code, { configServiceUrl: link.server, authBaseUrl: target.authBaseUrl });
-    } catch (err: unknown) {
-      const response = (err as { response?: { status?: number } })?.response;
-      return fail(!response ? 'unreachable' : response.status === 401 ? 'expired' : 'failed');
+    if (link.server && !sameServer(link.server, current)) {
+      // Another server: ask first. Nothing is redeemed or changed until Sign in.
+      setConfirm(link);
+      setWorking(false);
+      return;
     }
-    // Signed in on the link's server: point the app there. It remounts and restores the session.
-    await setManualUrl(link.server);
-  }, [config.authBaseUrl, config.configServiceUrl, fallbackMessage, hasStoredSession, loginWithCode, manualUrl, setManualUrl]);
+    // A link with no server (behind a tunnel or proxy) signs in on the server the app knows.
+    if (!current) return fail('noServer');
+    if (fallbackMessage || !config.authBaseUrl) return fail('unreachable');
+    try {
+      // On success the app swaps to the signed-in screens; this one goes away.
+      await loginWithCode(link.code);
+    } catch (err: unknown) {
+      failFromError(err);
+    }
+  }, [config.authBaseUrl, config.configServiceUrl, fail, failFromError, fallbackMessage, hasStoredSession, loginWithCode, manualUrl]);
+
+  /** Sign in on the confirmed link's server, and only once that worked point the app there. */
+  const signInElsewhere = useCallback(
+    async (link: SigninLink & { server: string }) => {
+      if (hasStoredSession) return fail('signedIn');
+      try {
+        const target = await fetchServiceUrls(link.server);
+        if (!target) return fail('unreachable');
+        await loginWithCode(link.code, { configServiceUrl: link.server, authBaseUrl: target.authBaseUrl });
+      } catch (err: unknown) {
+        return failFromError(err);
+      }
+      // Signed in on the link's server: point the app there. It remounts and restores the session.
+      await setManualUrl(link.server);
+    },
+    [fail, failFromError, hasStoredSession, loginWithCode, setManualUrl],
+  );
+
+  const confirmSignIn = () => {
+    const link = confirm;
+    if (!link?.server || running.current) return;
+    setConfirm(null);
+    running.current = true;
+    setWorking(true);
+    signInElsewhere({ ...link, server: link.server }).finally(() => {
+      running.current = false;
+    });
+  };
+
+  const cancelSignIn = () => {
+    setConfirm(null);
+    navigation.goBack();
+  };
 
   useEffect(() => {
     if (!working || running.current) return;
@@ -130,6 +174,27 @@ const QrSignInScreen = ({ navigation }: Props) => {
         <View style={styles.center} testID="qr-signin-working">
           <ActivityIndicator size="large" />
           <Text variant="bodyLarge">Signing you in…</Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (confirm?.server) {
+    return (
+      <View style={styles.container}>
+        {header}
+        <View style={styles.center}>
+          <Text testID="qr-signin-confirm" variant="titleMedium" style={styles.sentence}>
+            Sign in to Jarvis at {serverHost(confirm.server)}?
+          </Text>
+          <View style={styles.buttons}>
+            <Button testID="qr-signin-cancel" mode="outlined" onPress={cancelSignIn}>
+              Cancel
+            </Button>
+            <Button testID="qr-signin-confirm-button" mode="contained" onPress={confirmSignIn}>
+              Sign in
+            </Button>
+          </View>
         </View>
       </View>
     );
@@ -218,6 +283,10 @@ const styles = StyleSheet.create({
   },
   sentence: {
     textAlign: 'center',
+  },
+  buttons: {
+    flexDirection: 'row',
+    gap: 12,
   },
   intro: {
     padding: 16,
