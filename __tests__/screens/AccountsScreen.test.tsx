@@ -3,6 +3,8 @@ import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as WebBrowser from 'expo-web-browser';
+import * as Clipboard from 'expo-clipboard';
+import { Linking } from 'react-native';
 
 import AccountsScreen from '../../src/screens/Settings/AccountsScreen';
 import { lightTheme } from '../../src/theme';
@@ -22,7 +24,9 @@ jest.mock('../../src/api/accountsApi', () => ({
   getPendingAccount: jest.fn(),
   confirmAccount: jest.fn(),
   cancelAccount: jest.fn(),
+  setAccountApp: jest.fn(),
 }));
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 const mocked = api as jest.Mocked<typeof api>;
 const browser = WebBrowser.openAuthSessionAsync as jest.Mock;
 // What jarvisd's callback ends on after a finished sign-in (jarvis-server #989).
@@ -67,6 +71,8 @@ beforeEach(() => {
   });
   mocked.confirmAccount.mockResolvedValue(undefined);
   mocked.cancelAccount.mockResolvedValue(undefined);
+  mocked.setAccountApp.mockResolvedValue(undefined);
+  jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
 });
 
 it('lists the accounts with who is signed in', async () => {
@@ -146,11 +152,74 @@ it('shows the server refusal when the provider is not set up', async () => {
   expect(await s.findByText("Google sign-in isn't set up yet.")).toBeTruthy();
 });
 
-it('a provider that is not set up says so and cannot be signed in to', async () => {
+it("a member sees who to ask when a sign-in isn't set up, and no button", async () => {
   mocked.listAccounts.mockResolvedValue([acct({ ready: false })]);
   const s = renderScreen();
-  expect(await s.findByText('Not set up on this server yet')).toBeTruthy();
-  expect(s.getByTestId('account-google-sign-in')).toBeDisabled();
+  expect(await s.findByText('Ask an admin to set up Google sign-in')).toBeTruthy();
+  expect(s.queryByTestId('account-google-sign-in')).toBeNull();
+  expect(s.queryByTestId('account-google-set-up')).toBeNull();
+});
+
+it('an admin sets up a Google sign-in: the console, the redirect URL to copy, then the secret before the ID', async () => {
+  mockRole = 'admin';
+  mocked.listAccounts.mockResolvedValue([acct({ ready: false })]);
+  const order: string[] = [];
+  mocked.setAccountApp.mockImplementation(async (_hh, p, field) => {
+    order.push(`${p}.${field}`);
+  });
+  const s = renderScreen();
+  expect(await s.findByText('Not set up yet')).toBeTruthy();
+  expect(s.queryByTestId('account-google-sign-in')).toBeNull();
+  fireEvent.press(s.getByTestId('account-google-set-up'));
+  expect(await s.findByText('Set up Google sign-in')).toBeTruthy();
+  fireEvent.press(s.getByTestId('account-setup-console'));
+  expect(Linking.openURL).toHaveBeenCalledWith('https://console.cloud.google.com/apis/credentials');
+  expect(s.getByTestId('account-setup-redirect').props.children).toBe('http://10.0.0.5:7700/cc/api/v0/accounts/oauth/callback');
+  fireEvent.press(s.getByTestId('account-setup-copy'));
+  expect(Clipboard.setStringAsync).toHaveBeenCalledWith('http://10.0.0.5:7700/cc/api/v0/accounts/oauth/callback');
+  expect(s.getByTestId('account-setup-save')).toBeDisabled();
+  fireEvent.changeText(s.getByTestId('account-setup-id'), ' my-id ');
+  expect(s.getByTestId('account-setup-save')).toBeDisabled();
+  fireEvent.changeText(s.getByTestId('account-setup-secret'), 'my-secret');
+  mocked.listAccounts.mockResolvedValue([acct({})]);
+  fireEvent.press(s.getByTestId('account-setup-save'));
+  await waitFor(() => expect(order).toEqual(['google.client_secret', 'google.client_id']));
+  expect(mocked.setAccountApp).toHaveBeenCalledWith('hh', 'google', 'client_secret', 'my-secret');
+  expect(mocked.setAccountApp).toHaveBeenCalledWith('hh', 'google', 'client_id', 'my-id');
+  expect(await s.findByTestId('account-google-sign-in')).not.toBeDisabled();
+  expect(s.queryByText('Set up Google sign-in')).toBeNull();
+});
+
+it('a Spotify set-up (public) asks for the client ID only', async () => {
+  mockRole = 'admin';
+  mocked.listAccounts.mockResolvedValue([spotify({ ready: false, public: true })]);
+  const s = renderScreen();
+  fireEvent.press(await s.findByTestId('account-spotify-set-up'));
+  fireEvent.press(await s.findByTestId('account-setup-console'));
+  expect(Linking.openURL).toHaveBeenCalledWith('https://developer.spotify.com/dashboard');
+  expect(s.queryByTestId('account-setup-secret')).toBeNull();
+  fireEvent.changeText(s.getByTestId('account-setup-id'), 'spot-id');
+  fireEvent.press(s.getByTestId('account-setup-save'));
+  await waitFor(() => expect(mocked.setAccountApp).toHaveBeenCalledWith('hh', 'spotify', 'client_id', 'spot-id'));
+  expect(mocked.setAccountApp).toHaveBeenCalledTimes(1);
+});
+
+it('a failed save says so and keeps the set-up open', async () => {
+  mockRole = 'admin';
+  mocked.listAccounts.mockResolvedValue([acct({ provider: 'microsoft', label: 'Microsoft', ready: false })]);
+  mocked.setAccountApp.mockRejectedValue({ response: { status: 500, data: { detail: 'boom' } } });
+  const s = renderScreen();
+  fireEvent.press(await s.findByTestId('account-microsoft-set-up'));
+  fireEvent.press(await s.findByTestId('account-setup-console'));
+  expect(Linking.openURL).toHaveBeenCalledWith(
+    'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',
+  );
+  fireEvent.changeText(s.getByTestId('account-setup-id'), 'id');
+  fireEvent.changeText(s.getByTestId('account-setup-secret'), 'secret');
+  fireEvent.press(s.getByTestId('account-setup-save'));
+  expect(await s.findByTestId('account-setup-error')).toBeTruthy();
+  expect(mocked.setAccountApp).toHaveBeenCalledTimes(1);
+  expect(s.getByText('Set up Microsoft sign-in')).toBeTruthy();
 });
 
 it('signs out after confirming', async () => {
@@ -191,7 +260,7 @@ it("tells a signed-out member about Spotify's 25-person limit, and no one else",
   await waitFor(() => expect(s.queryByTestId('accounts-spotify-limit')).toBeNull());
   mocked.listAccounts.mockResolvedValue([spotify({ ready: false })]);
   await client.refetchQueries();
-  await s.findByText('Not set up on this server yet');
+  await s.findByText('Ask an admin to set up Spotify sign-in');
   expect(s.queryByTestId('accounts-spotify-limit')).toBeNull();
 });
 
