@@ -29,7 +29,7 @@ env:
     file: subflows/open-household-section.yaml
     env:
       ENTRY: "household-tile-your-home"
-      WAIT_ID: "household-persona-input"
+      WAIT_ID: "household-name-input"
 - scrollUntilVisible:
     element:
       id: "switch-goals.enabled"
