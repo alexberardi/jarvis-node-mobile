@@ -175,7 +175,8 @@ const AlarmsScreen = () => {
     const where = node ? speakerName(node) : 'Speaker';
     const label = String(r.record.data.label ?? '').trim();
     const skip = String(r.record.data.skip_date ?? '').trim();
-    const line = [label, daysText(String(r.record.data.days ?? '')), where].filter(Boolean).join(' · ');
+    const briefing = r.record.data.then_briefing === true && 'then the morning briefing';
+    const line = [label, daysText(String(r.record.data.days ?? '')), where, briefing].filter(Boolean).join(' · ');
     const id = `${r.nodeId}-${r.record.key}`;
     return (
       <TouchableRipple

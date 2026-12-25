@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { PaperProvider } from 'react-native-paper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -229,6 +229,27 @@ describe('house rules', () => {
     expect(rules.addHouseRule).toHaveBeenCalledWith('hh', 'No music on school nights.', null);
     expect(rules.deleteHouseRule).toHaveBeenCalledWith('hh', 'hr_2');
     expect(rules.addHouseRule.mock.invocationCallOrder[0]).toBeLessThan(rules.deleteHouseRule.mock.invocationCallOrder[0]);
+  });
+
+  it('a toast that follows another still shows for its own 4 s', async () => {
+    jest.useFakeTimers();
+    try {
+      const s = renderScreen();
+      fireEvent.press(await s.findByTestId('house-rule-edit-hr_2'));
+      fireEvent.press(s.getByTestId('house-rule-for-everyone'));
+      fireEvent.press(s.getByTestId('house-rule-save'));
+      expect(await s.findByText('Rule changed')).toBeTruthy();
+      await act(async () => { jest.advanceTimersByTime(3000); });
+      fireEvent.press(s.getByTestId('house-rule-remove-hr_1'));
+      expect(await s.findByText('Rule removed')).toBeTruthy();
+      // Past where the 'Rule changed' timer would have run out.
+      await act(async () => { jest.advanceTimersByTime(2000); });
+      expect(s.getByText('Rule removed')).toBeTruthy();
+      await act(async () => { jest.advanceTimersByTime(3000); });
+      await waitFor(() => expect(s.queryByText('Rule removed')).toBeNull());
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("an edit Jarvis couldn't read leaves the old rule alone", async () => {

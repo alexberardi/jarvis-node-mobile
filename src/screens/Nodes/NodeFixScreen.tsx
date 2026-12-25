@@ -11,7 +11,7 @@ import { parseServerDate } from '../../utils/serverTime';
 const POLL_MS = 15_000;
 
 /** How the steps name a speaker: "the Kitchen speaker". */
-const speakerName = (n: Pick<NodeInfo, 'room'>) => `the ${n.room?.trim() || 'Jarvis'} speaker`;
+const speakerName = (n: Pick<NodeInfo, 'room'>) => `the ${n.room?.replace(/[_-]+/g, ' ').trim() || 'Jarvis'} speaker`;
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** When the speaker last answered: the time today, else the day and time. */

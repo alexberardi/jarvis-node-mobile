@@ -1,7 +1,7 @@
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { Appbar, Button, Card, Chip, HelperText, Snackbar, Text, TextInput, useTheme } from 'react-native-paper';
 
@@ -49,6 +49,13 @@ const YourHomeScreen = () => {
   const data = query.data;
   const reload = () => qc.invalidateQueries({ queryKey: householdSettingsKey(hh) });
   const [toast, setToast] = useState('');
+  // Each message gets a fresh Snackbar: Paper arms its hide timer only when visible turns on, so a toast
+  // that replaces another would otherwise vanish when the first one's 4 s run out.
+  const [toastKey, setToastKey] = useState(0);
+  const showToast = useCallback((t: string) => {
+    setToast(t);
+    setToastKey((k) => k + 1);
+  }, []);
   const refresh = () => {
     void query.refetch();
     void qc.invalidateQueries({ queryKey: houseRulesKey(hh) });
@@ -89,7 +96,7 @@ const YourHomeScreen = () => {
           title="House rules"
           description="Plain sentences Jarvis always follows, and what it may do here on its own."
           keys={HOUSE_RULES}
-          before={!!hh && <HouseRules key={hh} hh={hh} canEdit={isAdmin} onToast={setToast} />}
+          before={!!hh && <HouseRules key={hh} hh={hh} canEdit={isAdmin} onToast={showToast} />}
         />
         <Card mode="outlined" style={styles.card} testID="your-home-notifications">
           <Card.Content style={styles.gap}>
@@ -118,7 +125,7 @@ const YourHomeScreen = () => {
           )}
         </ScreenAdvanced>
       </ScrollView>
-      <Snackbar visible={!!toast} onDismiss={() => setToast('')} duration={4000} testID="your-home-toast">
+      <Snackbar key={toastKey} visible={!!toast} onDismiss={() => setToast('')} duration={4000} testID="your-home-toast">
         {toast}
       </Snackbar>
     </KeyboardSafeView>

@@ -51,6 +51,9 @@ type Phase = { kind: 'connecting' } | { kind: 'live' } | { kind: 'failed'; messa
 
 const LOST = 'The connection to the camera was lost.';
 const UNREACHABLE = "Couldn't reach Jarvis. Check your connection and try again.";
+const NO_ANSWER = "The camera didn't answer. Check that it's on and connected to the network.";
+// The server's detail is developer text ("Timed out waiting for node response"); the phone writes its own words.
+const refusedMessage = (status?: number) => (status === 504 ? NO_ANSWER : "Couldn't open the camera.");
 
 function WebRTCView({ householdId, deviceId, onFallback }: { householdId: string; deviceId: string; onFallback: () => void }) {
   const theme = useTheme();
@@ -102,7 +105,7 @@ function WebRTCView({ householdId, deviceId, onFallback }: { householdId: string
         // cc answered, so the camera itself failed (off, unreachable) and HLS would fail the same
         // way, only slower; 404/405 is a server without WebRTC, no answer may be a WebRTC-only block.
         if (!status || status === 404 || status === 405) return giveUp();
-        if (!cancelled) setPhase({ kind: 'failed', message: err.response.data?.detail ?? "Couldn't open the camera." });
+        if (!cancelled) setPhase({ kind: 'failed', message: refusedMessage(err.response.status) });
       });
     return () => {
       cancelled = true;
@@ -235,7 +238,7 @@ function HlsView({ householdId, deviceId }: { householdId: string; deviceId: str
         setPhase('streaming');
       })
       .catch((err) => {
-        setError(err?.response?.data?.detail ?? (err?.response ? "Couldn't open the camera." : UNREACHABLE));
+        setError(err?.response ? refusedMessage(err.response.status) : UNREACHABLE);
         setPhase('error');
       });
   }, [phase, householdId, deviceId]);
