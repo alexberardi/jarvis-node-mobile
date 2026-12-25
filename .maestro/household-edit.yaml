@@ -1,8 +1,9 @@
 appId: com.jarvis.nodemobile
 name: Household settings, rename and back
-# The Household tab's sections (src/screens/Settings/HouseholdEditScreen.tsx, one section
-# per tile or row) as the household admin (the seeded superuser): every admin section
-# renders, and a rename saves, shows in the Household tab's title, and is undone. The screen keeps the name it was opened with
+# The Household tab's screens as the household admin (the seeded superuser): Your home
+# (src/screens/Settings/YourHomeScreen.tsx) with its house rules, Privacy
+# (Settings/PrivacyScreen.tsx) and the members section (Settings/HouseholdEditScreen.tsx)
+# render, and a rename on Your home saves, shows in the Household tab's title, and is undone. The screen keeps the name it was opened with
 # as "saved", so the rename back needs the screen reopened.
 #
 # State: renames Avery Household and renames it back. If the flow dies between the two
@@ -27,20 +28,24 @@ env:
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-tile-jarvis"
+      ENTRY: "household-tile-your-home"
       WAIT_ID: "household-persona-input"
 - scrollUntilVisible:
     element:
-      id: "household-web-search-toggle"
+      id: "switch-goals.enabled"
     direction: DOWN
 - back
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-tile-knowledge"
-      WAIT_ID: "household-memory-toggle"
+      ENTRY: "household-tile-privacy"
+      WAIT_ID: "switch-memory.enabled"
 - assertVisible:
-    id: "household-memories-row"
+    id: "privacy-memories-row"
+- scrollUntilVisible:
+    element:
+      id: "switch-web_search.enabled"
+    direction: DOWN
 - back
 - runFlow:
     file: subflows/open-household-section.yaml
@@ -54,12 +59,16 @@ env:
 - back
 - scrollUntilVisible:
     element:
-      id: "household-home-row-automations"
+      id: "household-home-row-calls"
     direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "household-tile-your-home"
+    direction: UP
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-home-row-home"
+      ENTRY: "household-tile-your-home"
       WAIT_ID: "household-name-input"
 - assertVisible:
     id: "household-save-name"
@@ -95,7 +104,7 @@ env:
 
 # And back
 - tapOn:
-    id: "household-home-row-home"
+    id: "household-tile-your-home"
 - extendedWaitUntil:
     visible:
       id: "household-name-input"

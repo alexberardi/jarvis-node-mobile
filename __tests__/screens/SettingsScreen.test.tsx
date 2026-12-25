@@ -244,14 +244,11 @@ describe('SettingsScreen', () => {
     expect(mockSetBiometricEnabled).toHaveBeenCalledWith(true);
   });
 
-  it('Accounts opens the sign-ins (Credentials) and Your voice the voice profile', async () => {
+  it('Accounts opens Accounts and Your voice the voice profile', async () => {
     const { getByTestId, findByText } = render(<SettingsScreen />, { wrapper });
 
     fireEvent.press(getByTestId('settings-accounts-row'));
-    expect(mockNavigate).toHaveBeenCalledWith('Main', {
-      screen: 'HouseholdTab',
-      params: { screen: 'Credentials' },
-    });
+    expect(mockNavigate).toHaveBeenCalledWith('Accounts');
     expect(await findByText('Jarvis knows your voice')).toBeTruthy();
     fireEvent.press(getByTestId('settings-voice-profile-row'));
     expect(mockNavigate).toHaveBeenCalledWith('VoiceProfile');

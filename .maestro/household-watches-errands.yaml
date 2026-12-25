@@ -1,7 +1,7 @@
 appId: com.jarvis.nodemobile
 name: Household watches and errand autonomy switches
-# Household › Jarvis (src/screens/Settings/HouseholdEditScreen.tsx, section "jarvis") as
-# the household admin (the seeded superuser): the "Watches & errands" card's two switches
+# Household › Your home (src/screens/Settings/YourHomeScreen.tsx) as the household admin
+# (the seeded superuser): the House rules card's two switches
 # (watches.enabled, errands.autonomous_enabled) each turn on, then back off.
 #
 # State: both settings default off. If an earlier run died with one left on, the
@@ -22,42 +22,42 @@ env:
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-tile-jarvis"
+      ENTRY: "household-tile-your-home"
       WAIT_ID: "household-persona-input"
 
 # Watches
 - scrollUntilVisible:
     element:
-      id: "household-watches-toggle"
+      id: "switch-watches.enabled"
     direction: DOWN
     centerElement: true
 - runFlow:
     when:
       visible:
-        id: "household-watches-toggle"
+        id: "switch-watches.enabled"
         checked: true
     commands:
       - tapOn:
-          id: "household-watches-toggle"
+          id: "switch-watches.enabled"
       - extendedWaitUntil:
           visible:
-            id: "household-watches-toggle"
+            id: "switch-watches.enabled"
             checked: false
             enabled: true
           timeout: 10000
 - tapOn:
-    id: "household-watches-toggle"
+    id: "switch-watches.enabled"
 - extendedWaitUntil:
     visible:
-      id: "household-watches-toggle"
+      id: "switch-watches.enabled"
       checked: true
       enabled: true
     timeout: 10000
 - tapOn:
-    id: "household-watches-toggle"
+    id: "switch-watches.enabled"
 - extendedWaitUntil:
     visible:
-      id: "household-watches-toggle"
+      id: "switch-watches.enabled"
       checked: false
       enabled: true
     timeout: 10000
@@ -65,36 +65,36 @@ env:
 # Errand autonomy
 - scrollUntilVisible:
     element:
-      id: "household-errands-autonomy-toggle"
+      id: "switch-errands.autonomous_enabled"
     direction: DOWN
     centerElement: true
 - runFlow:
     when:
       visible:
-        id: "household-errands-autonomy-toggle"
+        id: "switch-errands.autonomous_enabled"
         checked: true
     commands:
       - tapOn:
-          id: "household-errands-autonomy-toggle"
+          id: "switch-errands.autonomous_enabled"
       - extendedWaitUntil:
           visible:
-            id: "household-errands-autonomy-toggle"
+            id: "switch-errands.autonomous_enabled"
             checked: false
             enabled: true
           timeout: 10000
 - tapOn:
-    id: "household-errands-autonomy-toggle"
+    id: "switch-errands.autonomous_enabled"
 - extendedWaitUntil:
     visible:
-      id: "household-errands-autonomy-toggle"
+      id: "switch-errands.autonomous_enabled"
       checked: true
       enabled: true
     timeout: 10000
 - tapOn:
-    id: "household-errands-autonomy-toggle"
+    id: "switch-errands.autonomous_enabled"
 - extendedWaitUntil:
     visible:
-      id: "household-errands-autonomy-toggle"
+      id: "switch-errands.autonomous_enabled"
       checked: false
       enabled: true
     timeout: 10000
@@ -102,19 +102,19 @@ env:
 # Reopened, the saved (off) state comes back from the server
 - back
 - tapOn:
-    id: "household-tile-jarvis"
+    id: "household-tile-your-home"
 - extendedWaitUntil:
     visible:
       id: "household-persona-input"
     timeout: 15000
 - scrollUntilVisible:
     element:
-      id: "household-errands-autonomy-toggle"
+      id: "switch-errands.autonomous_enabled"
     direction: DOWN
     centerElement: true
 - assertVisible:
-    id: "household-watches-toggle"
+    id: "switch-watches.enabled"
     checked: false
 - assertVisible:
-    id: "household-errands-autonomy-toggle"
+    id: "switch-errands.autonomous_enabled"
     checked: false

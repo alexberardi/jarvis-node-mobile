@@ -29,13 +29,16 @@ export type NodesStackParamList = {
   AddNode: undefined;
   AddComputer: undefined;
   NodeDetail: { nodeId: string };
+  /** Help me fix it: checks for an offline speaker and a report to whoever set up Jarvis. */
+  NodeFix: { nodeId: string };
   NodeSettings: { nodeId: string; room: string | null; tab?: NodeSettingsTab };
   NodeHardware: { nodeId: string; part: NodeHardwarePart };
   NodePackages: { nodeId: string };
   /** Every credential across the household's nodes, or one node's. */
   Credentials: { nodeId?: string } | undefined;
   CredentialDetail: { id: string; nodeId?: string };
-  /** The member's own MCP servers (connectors). */
+  /** Use Jarvis in other apps: connectors and access tokens. Connectors and AccessTokens open it too. */
+  OtherApps: undefined;
   Connectors: undefined;
   AccessTokens: undefined;
   /** The member's skills and the household's shared ones. */
@@ -223,6 +226,11 @@ export type RootStackParamList = {
   CallContext: NavigatorScreenParams<CallContextStackParamList> | undefined;
   NowPlaying: undefined;
   Tasks: undefined;
+  /** Simple setup's screens (jarvis-server docs/SIMPLE-SETUP.md). */
+  Privacy: undefined;
+  YourHome: undefined;
+  UpdatesHealth: undefined;
+  Accounts: undefined;
   Errands: undefined;
   /** The alarms on every speaker (PhoneAlarm). */
   Alarms: undefined;

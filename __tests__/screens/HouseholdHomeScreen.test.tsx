@@ -49,8 +49,7 @@ describe('HouseholdHomeScreen', () => {
 
   it('shows the active household and live tile counts', async () => {
     const utils = renderScreen();
-    // In the title switcher and as the Name row's description.
-    expect(utils.getAllByText('Avery Household')).toHaveLength(2);
+    expect(utils.getAllByText('Avery Household')).toHaveLength(1);
     await waitFor(() => expect(utils.getByText('1 of 2 online')).toBeTruthy());
     expect(utils.getByText('3 in this home')).toBeTruthy();
     expect(authApi.get).toHaveBeenCalledWith('/households/hh-1/members', { headers: { Authorization: 'Bearer tok' } });
@@ -60,10 +59,7 @@ describe('HouseholdHomeScreen', () => {
   it('opens each section of the household editor for the active household', () => {
     const utils = renderScreen();
     const cases: [string, string][] = [
-      ['household-tile-jarvis', 'jarvis'],
-      ['household-tile-knowledge', 'knowledge'],
       ['household-tile-members', 'members'],
-      ['household-home-row-home', 'home'],
       ['household-home-row-presence', 'presence'],
       ['household-home-row-calls', 'calls'],
     ];
@@ -75,6 +71,30 @@ describe('HouseholdHomeScreen', () => {
         section,
       });
     }
+  });
+
+  it('opens the simple setup screens: Your home, Privacy, Accounts, Use Jarvis in other apps', () => {
+    const utils = renderScreen();
+    const cases: [string, string][] = [
+      ['household-tile-your-home', 'YourHome'],
+      ['household-tile-privacy', 'Privacy'],
+      ['household-tile-accounts', 'Accounts'],
+      ['household-tile-other-apps', 'OtherApps'],
+    ];
+    for (const [id, route] of cases) {
+      fireEvent.press(utils.getByTestId(id));
+      expect(mockNavigate).toHaveBeenLastCalledWith(route);
+    }
+    expect(utils.queryByTestId('household-tile-connectors')).toBeNull();
+    expect(utils.queryByTestId('household-tile-access-tokens')).toBeNull();
+  });
+
+  it('shows Updates and health to the person who set up Jarvis only', () => {
+    expect(renderScreen().queryByTestId('household-tile-updates')).toBeNull();
+    mockAuthState = { ...mockAuthState, user: { ...mockAuthState.user, is_superuser: true } };
+    const utils = renderScreen();
+    fireEvent.press(utils.getByTestId('household-tile-updates'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('UpdatesHealth');
   });
 
   it('routes the other entries: nodes, smart home (triggers live in Routines now)', () => {
@@ -102,7 +122,7 @@ describe('HouseholdHomeScreen', () => {
   it('with no household, offers only join or create', () => {
     mockAuthState = { ...mockAuthState, households: [], activeHouseholdId: null };
     const utils = renderScreen();
-    expect(utils.queryByTestId('household-tile-jarvis')).toBeNull();
+    expect(utils.queryByTestId('household-tile-your-home')).toBeNull();
     fireEvent.press(utils.getByText('Join or create a household'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Settings', { view: 'households' });
   });

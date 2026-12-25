@@ -20,10 +20,10 @@ reason is in its `properties.skip_reason`).
 | Settings/SettingsScreen: Log Out (and staying logged out after a relaunch) | flow | auth-logout.yaml |
 | Settings/SettingsScreen: each seeded role's household and role | flow | auth-roles.yaml |
 | Settings/SettingsScreen: Delete Account | flow | subflows/delete-account.yaml (throwaway accounts only) |
-| Settings/HouseholdEditScreen (one section per Household tile/row): name, admin sections | flow | household-edit.yaml |
+| Settings/HouseholdEditScreen: name, place, voice, web search, memory sections (no longer linked: Your home and Privacy replace them) | not tested | unreachable from the Household tab since simple setup 4d |
 | Settings/HouseholdEditScreen: members, role change, invite codes | flow | household-members.yaml, household-member-view.yaml |
-| Settings/HouseholdEditScreen: watches and errand-autonomy switches | flow | household-watches-errands.yaml (admin toggles), household-member-view.yaml (read only) |
-| Settings/HouseholdEditScreen: pantry toggle | not tested | packages (user, 2026-10-17) |
+| Settings/YourHomeScreen: house rules watches and errand-autonomy switches | flow | household-watches-errands.yaml (admin toggles), household-member-view.yaml (read only) |
+| Settings/PrivacyScreen: pantry switch | not tested | packages (user, 2026-10-17) |
 | Settings/HouseholdEditScreen: home presence (location) | not tested | needs a location fix; not in this piece |
 | Settings/SignalAutomationsScreen | flow | signal-automations.yaml |
 | Settings/VoiceProfileScreen (no recording) | flow | voice-profile.yaml; recording is the voice lane's |
@@ -35,9 +35,17 @@ reason is in its `properties.skip_reason`).
 | Nodes/NodeDetailScreen: rename | not tested | the app has no node rename |
 | Nodes/HardwareTab | flow | nodes.yaml (when the node is not a docker install) |
 | Nodes/NodeSettingsScreen | flow | nodes.yaml (the "key required" state; loaded settings need a live node) |
+| Nodes/NodeFixScreen (Help me fix it: the light check; the report is the Jest flow nodeFixFlow) | flow | node-fix.yaml |
 | Nodes/AddComputerScreen, FastPathInspectScreen | later | not in piece 6 |
 | Memories/MemoriesListScreen, MemoriesEditScreen | flow | memories.yaml |
-| Household/ConnectorsScreen | flow | connectors.yaml |
+| Household/OtherAppsScreen (Use Jarvis in other apps: Connectors and AccessTokens routes) | flow | connectors.yaml, access-tokens.yaml, simple-setup-screens.yaml |
+| Household/ConnectorsScreen (ConnectorsSection, part of OtherAppsScreen) | flow | connectors.yaml |
+| Household/AccessTokensScreen (AccessTokensSection, part of OtherAppsScreen) | flow | access-tokens.yaml |
+| Settings/PrivacyScreen | flow | simple-setup-screens.yaml, household-edit.yaml, memories.yaml |
+| Settings/YourHomeScreen: name, place, voice, house rules, Notifications | flow | simple-setup-screens.yaml, household-edit.yaml, household-member-view.yaml, household-watches-errands.yaml |
+| Settings/AccountsScreen: list | flow | simple-setup-screens.yaml |
+| Settings/AccountsScreen: a real Google or Microsoft sign-in | not tested | needs the user's own account (real_account) |
+| Settings/UpdatesHealthScreen | flow | simple-setup-screens.yaml |
 | Household/CheckinScreen | flow | checkin.yaml |
 | Phonebook/PhonebookListScreen, PhonebookEditScreen | flow | phonebook.yaml |
 | CallContext/CallContextListScreen, CallContextEditScreen | flow | call-context.yaml |

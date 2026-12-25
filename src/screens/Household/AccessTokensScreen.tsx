@@ -1,11 +1,9 @@
-import { useNavigation } from '@react-navigation/native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import {
   ActivityIndicator,
-  Appbar,
   Button,
   Card,
   Dialog,
@@ -37,12 +35,12 @@ const lastUsed = (iso: string | null, now = Date.now()): string => {
 };
 
 /**
- * AccessTokensScreen lets another assistant (Claude Code, Cursor, Claude Desktop) use Jarvis as
- * an MCP server (jarvis-server SKILLS-AND-MCP-SERVER.md M3): a token acts as the member in this
- * household until it expires or is revoked. The web app's Access tokens page is its twin.
+ * AccessTokensSection lets another assistant (Claude Code, Cursor, Claude Desktop) use Jarvis as
+ * an MCP server (jarvis-server SKILLS-AND-MCP-SERVER.md M3), the second part of Use Jarvis in
+ * other apps (OtherAppsScreen): a token acts as the member in this household until it expires
+ * or is revoked. Jarvis's MCP address is under that screen's Advanced.
  */
-const AccessTokensScreen = () => {
-  const navigation = useNavigation();
+const AccessTokensSection = () => {
   const theme = useTheme();
   const qc = useQueryClient();
   const hh = useAuth().state.activeHouseholdId ?? '';
@@ -72,53 +70,47 @@ const AccessTokensScreen = () => {
 
   const items = q.data ?? [];
   return (
-    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <Appbar.Header>
-        <Appbar.BackAction onPress={() => navigation.goBack()} />
-        <Appbar.Content title="Access tokens" />
-        <Appbar.Action icon="plus" accessibilityLabel="New token" testID="tokens-add" onPress={() => setCreating(true)} />
-      </Appbar.Header>
-      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} />}>
-        <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
-          Let another assistant, such as Claude Code, Cursor or Claude Desktop, use Jarvis. A token acts as you in this household, with your tools and connectors.
-        </Text>
-        <Card mode="outlined" style={styles.card}>
-          <Card.Content>
-            <CopyRow label="Jarvis's MCP address" value={mcpUrl()} testID="tokens-address" />
+    <View testID="tokens-section">
+      <View style={styles.header}>
+        <View style={styles.flex}>
+          <Text variant="titleMedium">Assistants that use Jarvis</Text>
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            Let another assistant, such as Claude Code, Cursor or Claude Desktop, use Jarvis. A token acts as you in this household, with your tools and connectors.
+          </Text>
+        </View>
+        <Button icon="plus" compact accessibilityLabel="New token" testID="tokens-add" onPress={() => setCreating(true)}>New</Button>
+      </View>
+      {!!error && <HelperText type="error" visible testID="tokens-error">{error}</HelperText>}
+      {q.isLoading && <ActivityIndicator style={styles.loading} />}
+      {q.isError && (
+        <View style={styles.empty}>
+          <Text variant="bodyMedium">{detailOf(q.error, "Couldn't load your tokens.")}</Text>
+          <Button onPress={() => q.refetch()}>Try again</Button>
+        </View>
+      )}
+      {q.isSuccess && items.length === 0 && (
+        <View style={styles.empty} testID="tokens-empty">
+          <Icon source="key-outline" size={32} color={theme.colors.onSurfaceVariant} />
+          <Text variant="titleMedium">No tokens yet</Text>
+          <Text variant="bodyMedium" style={[styles.center, { color: theme.colors.onSurfaceVariant }]}>
+            Make one for each app or computer, so you can revoke one without the others.
+          </Text>
+          <Button mode="contained" icon="plus" onPress={() => setCreating(true)}>New token</Button>
+        </View>
+      )}
+      {items.map((t) => (
+        <Card key={t.id} mode="outlined" style={styles.card} testID={`token-${t.id}`}>
+          <Card.Content style={styles.row}>
+            <View style={styles.flex}>
+              <Text variant="titleMedium">{t.name}</Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                {lastUsed(t.last_used_at)} · {t.expires_at ? `Expires ${day(t.expires_at)}` : 'Never expires'}
+              </Text>
+            </View>
+            <IconButton icon="delete-outline" accessibilityLabel={`Revoke ${t.name}`} onPress={() => setRevoking(t)} testID={`token-${t.id}-revoke`} />
           </Card.Content>
         </Card>
-        {!!error && <HelperText type="error" visible testID="tokens-error">{error}</HelperText>}
-        {q.isLoading && <ActivityIndicator style={styles.loading} />}
-        {q.isError && (
-          <View style={styles.empty}>
-            <Text variant="bodyMedium">{detailOf(q.error, "Couldn't load your tokens.")}</Text>
-            <Button onPress={() => q.refetch()}>Try again</Button>
-          </View>
-        )}
-        {q.isSuccess && items.length === 0 && (
-          <View style={styles.empty} testID="tokens-empty">
-            <Icon source="key-outline" size={32} color={theme.colors.onSurfaceVariant} />
-            <Text variant="titleMedium">No tokens yet</Text>
-            <Text variant="bodyMedium" style={[styles.center, { color: theme.colors.onSurfaceVariant }]}>
-              Make one for each app or computer, so you can revoke one without the others.
-            </Text>
-            <Button mode="contained" icon="plus" onPress={() => setCreating(true)}>New token</Button>
-          </View>
-        )}
-        {items.map((t) => (
-          <Card key={t.id} mode="outlined" style={styles.card} testID={`token-${t.id}`}>
-            <Card.Content style={styles.row}>
-              <View style={styles.flex}>
-                <Text variant="titleMedium">{t.name}</Text>
-                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                  {lastUsed(t.last_used_at)} · {t.expires_at ? `Expires ${day(t.expires_at)}` : 'Never expires'}
-                </Text>
-              </View>
-              <IconButton icon="delete-outline" accessibilityLabel={`Revoke ${t.name}`} onPress={() => setRevoking(t)} testID={`token-${t.id}-revoke`} />
-            </Card.Content>
-          </Card>
-        ))}
-      </ScrollView>
+      ))}
 
       <Portal>
         {creating && (
@@ -148,7 +140,7 @@ const AccessTokensScreen = () => {
   );
 };
 
-const CopyRow = ({ label, value, testID }: { label: string; value: string; testID?: string }) => {
+export const CopyRow = ({ label, value, testID }: { label: string; value: string; testID?: string }) => {
   const [copied, setCopied] = useState(false);
   return (
     <View style={styles.copy}>
@@ -224,6 +216,7 @@ const CreatedDialog = ({ token: t, onClose }: { token: NewMCPToken; onClose: () 
           <Text variant="bodySmall" style={[styles.dialogIntro, { color: theme.colors.onSurfaceVariant }]}>
             Add Jarvis's MCP address to the assistant as a streamable HTTP server, with the token as an Authorization: Bearer header.
           </Text>
+          <CopyRow label="Jarvis's MCP address" value={mcpUrl()} testID="token-created-address" />
           <Text variant="bodySmall" style={[styles.dialogIntro, { color: theme.colors.error }]}>
             Anyone with this token can use Jarvis as you, without asking first. Keep it private.
           </Text>
@@ -237,9 +230,7 @@ const CreatedDialog = ({ token: t, onClose }: { token: NewMCPToken; onClose: () 
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
-  intro: { marginBottom: 12 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginBottom: 12 },
   card: { marginBottom: 12, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1, gap: 2 },
@@ -254,4 +245,4 @@ const styles = StyleSheet.create({
   segments: { marginTop: 6 },
 });
 
-export default AccessTokensScreen;
+export default AccessTokensSection;

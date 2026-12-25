@@ -1,7 +1,8 @@
 appId: com.jarvis.nodemobile
 name: Access tokens, make and revoke
-# Access tokens (src/screens/Household/AccessTokensScreen.tsx) from Household › Access tokens, as
-# the seeded superuser: make a token with a 30-day expiry, see it once, find it in the list with
+# Access tokens (src/screens/Household/AccessTokensScreen.tsx, the second part of Use Jarvis in
+# other apps, OtherAppsScreen.tsx) from Household › Use Jarvis in other apps, as the seeded
+# superuser: Jarvis's MCP address is under Advanced; make a token with a 30-day expiry, see it once, find it in the list with
 # its expiry, then revoke it.
 tags:
   - access-tokens
@@ -16,12 +17,26 @@ env:
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
-      ENTRY: "household-tile-access-tokens"
-      WAIT_ID: "tokens-add"
-- assertVisible:
-    text: "Let another assistant.*"
-- assertVisible:
-    id: "tokens-address"
+      ENTRY: "household-tile-other-apps"
+      WAIT_ID: "connectors-add"
+- scrollUntilVisible:
+    element:
+      id: "advanced-other-apps-toggle"
+    direction: DOWN
+- tapOn:
+    id: "advanced-other-apps-toggle"
+- scrollUntilVisible:
+    element:
+      id: "tokens-address"
+    direction: DOWN
+- scrollUntilVisible:
+    element:
+      text: "Let another assistant.*"
+    direction: UP
+- scrollUntilVisible:
+    element:
+      id: "tokens-add"
+    direction: DOWN
 - takeScreenshot: access-tokens-list
 - tapOn:
     id: "tokens-add"
