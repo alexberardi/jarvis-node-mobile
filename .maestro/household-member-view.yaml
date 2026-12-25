@@ -2,7 +2,7 @@ appId: com.jarvis.nodemobile
 name: Household as a member and as a power user
 # What the seeded non-admin roles see of the household (read only, nothing changes):
 # - the member (EMAIL_MEMBER, Sam) sees the household and its role in the household list,
-#   and the Household tab's Your home screen read only (no save);
+#   and the Household tab's Your home screen read only (no save, no change to the house rules);
 # - the power user (EMAIL_POWER, Robin) opens the Household tab's sections, can manage
 #   invite codes, and has none of the admin controls (save name, role menus, remove
 #   member); the watches and errand-autonomy switches show, disabled.
@@ -46,9 +46,28 @@ env:
     file: subflows/open-household-section.yaml
     env:
       ENTRY: "household-tile-your-home"
-      WAIT_ID: "household-persona-input"
+      WAIT_ID: "household-name-input"
+# On an iPhone the voice card starts below the fold.
+- scrollUntilVisible:
+    element:
+      id: "household-persona-input"
+    direction: DOWN
+    centerElement: true
 - assertNotVisible:
     id: "household-save-persona"
+# The house rules, read only
+- scrollUntilVisible:
+    element:
+      id: "house-rule-hr_5eed0002"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Guidance only.*"
+- assertNotVisible:
+    id: "house-rule-edit-.*"
+- assertNotVisible:
+    id: "house-rule-remove-.*"
+- assertNotVisible:
+    id: "house-rule-add"
 - back
 
 # Power user
@@ -94,7 +113,13 @@ env:
     file: subflows/open-household-section.yaml
     env:
       ENTRY: "household-tile-your-home"
-      WAIT_ID: "household-persona-input"
+      WAIT_ID: "household-name-input"
+# On an iPhone the voice card starts below the fold.
+- scrollUntilVisible:
+    element:
+      id: "household-persona-input"
+    direction: DOWN
+    centerElement: true
 - assertNotVisible:
     id: "household-save-persona"
 - scrollUntilVisible:

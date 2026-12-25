@@ -102,13 +102,14 @@ export const useHouseholdSettings = () => {
 /**
  * HouseholdSwitches is one card of household switches (web `components/account/HouseholdSettings.tsx`):
  * any member sees them, only a household admin can flip them (cc enforces it). A switch the
- * server doesn't know is left out, so an older server shows fewer.
+ * server doesn't know is left out, so an older server shows fewer. `before` goes above the switches, `children` under them.
  */
-const HouseholdSwitches = ({ id, title, description, keys, children }: {
+const HouseholdSwitches = ({ id, title, description, keys, before, children }: {
   id: string;
   title: string;
   description?: string;
   keys: readonly SwitchKey[];
+  before?: React.ReactNode;
   children?: React.ReactNode;
 }) => {
   const theme = useTheme();
@@ -132,6 +133,7 @@ const HouseholdSwitches = ({ id, title, description, keys, children }: {
         {!!description && (
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>{description}</Text>
         )}
+        {before}
         {query.isLoading && <ActivityIndicator style={styles.loading} />}
         {query.isError && (
           <HelperText type="error" visible>{settingErrorMessage(query.error, "Couldn't load these settings.")}</HelperText>
