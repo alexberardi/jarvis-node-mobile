@@ -82,9 +82,7 @@ env:
     childOf:
       id: "member-row-${EMAIL_MEMBER}"
 - assertNotVisible:
-    id: "member-role-chip-.*"
-- assertNotVisible:
-    id: "member-remove-.*"
+    id: "member-edit-.*"
 - scrollUntilVisible:
     element:
       id: "invite-create-open"

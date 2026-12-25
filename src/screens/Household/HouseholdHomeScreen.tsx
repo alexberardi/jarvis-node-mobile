@@ -82,7 +82,7 @@ const HouseholdHomeScreen = () => {
     { key: 'skills', icon: 'star-four-points-outline', title: 'Skills', subtitle: 'Your ways of getting things done', onPress: () => navigation.navigate('Skills') },
     { key: 'checkin', icon: 'clock-check-outline', title: 'Check-in', subtitle: 'Hourly read, morning brief', onPress: () => navigation.navigate('Checkin') },
     { key: 'knowledge', icon: 'book-open-variant', title: 'Knowledge', subtitle: 'Memories', onPress: () => openSection('knowledge') },
-    { key: 'members', icon: 'account-group-outline', title: 'Members', subtitle: memberCount != null ? `${memberCount} in this home` : 'Roles and invites', onPress: () => openSection('members') },
+    { key: 'members', icon: 'account-group-outline', title: 'People', subtitle: memberCount != null ? `${memberCount} in this home` : 'Roles and invites', onPress: () => navigation.navigate('People') },
   ];
 
   const homeRows: { key: string; title: string; description: string; icon: string; onPress: () => void }[] = [

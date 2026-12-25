@@ -62,7 +62,6 @@ describe('HouseholdHomeScreen', () => {
     const cases: [string, string][] = [
       ['household-tile-jarvis', 'jarvis'],
       ['household-tile-knowledge', 'knowledge'],
-      ['household-tile-members', 'members'],
       ['household-home-row-home', 'home'],
       ['household-home-row-presence', 'presence'],
       ['household-home-row-calls', 'calls'],
@@ -77,10 +76,12 @@ describe('HouseholdHomeScreen', () => {
     }
   });
 
-  it('routes the other entries: nodes, smart home (triggers live in Routines now)', () => {
+  it('routes the other entries: nodes, people, smart home (triggers live in Routines now)', () => {
     const utils = renderScreen();
     fireEvent.press(utils.getByTestId('household-tile-nodes'));
     expect(mockNavigate).toHaveBeenLastCalledWith('NodeList');
+    fireEvent.press(utils.getByTestId('household-tile-members'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('People');
     fireEvent.press(utils.getByTestId('household-tile-checkin'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Checkin');
     fireEvent.press(utils.getByTestId('household-home-row-smart-home'));

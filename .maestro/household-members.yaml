@@ -1,12 +1,13 @@
 appId: com.jarvis.nodemobile
-name: Household members, invite and role change
-# Members and invites (src/screens/Settings/HouseholdEditScreen.tsx) end to end, on an
+name: People: invite, and role change including Guest and Child
+# People (src/screens/Household/PeopleScreen.tsx) end to end, on an
 # account this flow makes and deletes, so no seeded role ever changes:
 #   1. the admin creates a 1-use member invite; a new account joins with it
 #      (subflows/register-invited.yaml) and sees itself as a member: no invite codes;
-#   2. the admin changes the new member to Power User from the role menu;
-#   3. the new account now opens the Household tab as a power user: invite codes yes,
-#      admin controls (save name, role menus) no;
+#   2. the admin makes the new member a Guest (end date, lights and music), then a Child,
+#      then a Power User, from the row's Edit;
+#   3. the new account now opens the Household tab as a power user: invite yes,
+#      admin controls (save name, Edit on a person) no;
 #   4. it deletes itself, and the admin's member list no longer has it.
 # State: if the flow dies before step 4, one e2e-<time>@jarvisautomation.io account is
 # left in Avery Household. It is unique per run, so later runs are unaffected.
@@ -64,16 +65,52 @@ env:
     text: "Member"
     childOf:
       id: "member-row-${output.newEmail}"
+# Guest: an end date (a week by default) and what they can use, then Child, then Power User.
 - tapOn:
-    id: "member-role-chip-.*"
+    id: "member-edit-.*"
     childOf:
       id: "member-row-${output.newEmail}"
-# The menu shows one set of options at a time, for the row it was opened from.
 - tapOn:
-    id: "role-opt-.*-power_user"
+    id: "member-role-opt-guest"
+- assertVisible:
+    id: "guest-end"
+- assertVisible:
+    id: "guest-scope-lights"
+- takeScreenshot: people-guest-editor
+- tapOn:
+    id: "member-save"
 - extendedWaitUntil:
     visible:
-      text: "Power User"
+      text: "Guest until .* · can use lights and music"
+      childOf:
+        id: "member-row-${output.newEmail}"
+    timeout: 10000
+- takeScreenshot: people-list-guest
+- tapOn:
+    id: "member-edit-.*"
+    childOf:
+      id: "member-row-${output.newEmail}"
+- tapOn:
+    id: "member-role-opt-child"
+- tapOn:
+    id: "member-save"
+- extendedWaitUntil:
+    visible:
+      text: "Child · can't buy things or change settings"
+      childOf:
+        id: "member-row-${output.newEmail}"
+    timeout: 10000
+- tapOn:
+    id: "member-edit-.*"
+    childOf:
+      id: "member-row-${output.newEmail}"
+- tapOn:
+    id: "member-role-opt-power_user"
+- tapOn:
+    id: "member-save"
+- extendedWaitUntil:
+    visible:
+      text: "Can change everything"
       childOf:
         id: "member-row-${output.newEmail}"
     timeout: 10000
@@ -87,7 +124,7 @@ env:
     direction: DOWN
     centerElement: true
 - assertVisible:
-    text: "Power User"
+    text: "Can change everything"
     childOf:
       id: "member-row-${output.newEmail}"
 
@@ -123,7 +160,7 @@ env:
       id: "member-row-${output.newEmail}"
     direction: DOWN
 - assertNotVisible:
-    id: "member-role-chip-.*"
+    id: "member-edit-.*"
 - scrollUntilVisible:
     element:
       id: "invite-create-open"

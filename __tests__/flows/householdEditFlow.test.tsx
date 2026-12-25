@@ -11,12 +11,9 @@ import { getHouseholdSettings, setHouseholdSetting } from '../../src/api/househo
 const DEFAULT_VOICE = 'Warm and folksy default voice.';
 
 // L1 FLOW INTEGRATION — the Household admin surface (no prior coverage): the
-// member/invite load, admin-gated rename (PATCH + household refresh), change-role
-// via the per-member menu, remove-member (destructive confirm → DELETE → row
-// gone), create-invite through the dialog (POST with role/expiry body), revoke
-// invite (confirm → DELETE → "Revoked"), and leave-household (confirm → POST →
-// refresh + goBack). Real screen + real state; nav/route are props, only the
-// authApi axios client + auth context are mocked.
+// admin-gated rename (PATCH + household refresh) and the settings sections; members,
+// invites and leave moved to the People screen (__tests__/screens/PeopleScreen.test.tsx).
+// Real screen + real state; nav/route are props, only the authApi axios client + auth context are mocked.
 
 jest.mock('../../src/api/authApi', () => ({
   __esModule: true,
@@ -76,6 +73,9 @@ const patch = authApi.patch as jest.Mock;
 const post = authApi.post as jest.Mock;
 const del = authApi.delete as jest.Mock;
 
+// The caller's role comes from the members list: wait for it before asserting what the role allows.
+const membersLoaded = () => act(async () => { await Promise.all(get.mock.results.map((r) => r.value)); });
+
 const makeNav = () => ({ goBack: jest.fn(), navigate: jest.fn(), setOptions: jest.fn() }) as any;
 
 const renderScreen = (members = [ME, BOB], invites = [INVITE], nav = makeNav()) => {
@@ -95,7 +95,7 @@ const renderScreen = (members = [ME, BOB], invites = [INVITE], nav = makeNav()) 
   return { ...utils, nav };
 };
 
-describe('Household edit — flow integration (rename, roles, members, invites, leave)', () => {
+describe('Household edit — flow integration (rename, settings)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockAuthState = {
@@ -106,115 +106,6 @@ describe('Household edit — flow integration (rename, roles, members, invites, 
     patch.mockResolvedValue({ data: {} });
     del.mockResolvedValue({ data: {} });
     post.mockResolvedValue({ data: { ...INVITE, id: 11, code: 'NEW999', default_role: 'power_user' } });
-  });
-
-  it('loads and renders members + invite codes', async () => {
-    const utils = renderScreen();
-    await utils.findByText('bob@test.com');
-    expect(utils.getByText('me@test.com')).toBeTruthy();
-    expect(utils.getByText('ABC123')).toBeTruthy();
-    expect(get).toHaveBeenCalledWith('/households/hh-1/members', HEADERS);
-    expect(get).toHaveBeenCalledWith('/households/hh-1/invites', HEADERS);
-  });
-
-  it('admin rename → PATCH /households/:id then refreshes households', async () => {
-    const utils = renderScreen();
-    await utils.findByTestId('household-save-name'); // Save renders only once isAdmin resolves
-
-    fireEvent.changeText(utils.getByTestId('household-name-input'), 'Beach House');
-    await act(async () => {
-      fireEvent.press(utils.getByTestId('household-save-name'));
-    });
-
-    expect(patch).toHaveBeenCalledWith('/households/hh-1', { name: 'Beach House' }, HEADERS);
-    expect(mockFetchHouseholds).toHaveBeenCalled();
-  });
-
-  it('change a member role via the menu → PATCH members/:userId', async () => {
-    const utils = renderScreen();
-    await utils.findByText('bob@test.com');
-
-    fireEvent.press(utils.getByTestId('member-role-chip-2')); // open the role menu
-    const opt = await utils.findByTestId('role-opt-2-power_user');
-    await act(async () => {
-      fireEvent.press(opt);
-    });
-
-    expect(patch).toHaveBeenCalledWith(
-      '/households/hh-1/members/2',
-      { role: 'power_user' },
-      HEADERS,
-    );
-  });
-
-  it('remove member → Alert confirm → DELETE → row disappears', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert');
-    const utils = renderScreen();
-    await utils.findByText('bob@test.com');
-
-    fireEvent.press(utils.getByTestId('member-remove-2'));
-    const del2 = (alertSpy.mock.calls[0][2] as any[]).find((b) => b.text === 'Remove');
-    await act(async () => {
-      await del2.onPress();
-    });
-
-    expect(del).toHaveBeenCalledWith('/households/hh-1/members/2', HEADERS);
-    await waitFor(() => expect(utils.queryByText('bob@test.com')).toBeNull());
-    alertSpy.mockRestore();
-  });
-
-  it('create invite through the dialog → POST with the chosen role + expiry', async () => {
-    const utils = renderScreen();
-    await utils.findByText('bob@test.com');
-
-    fireEvent.press(utils.getByTestId('invite-create-open'));
-    fireEvent.press(await utils.findByText('Power User')); // default-role segmented button
-    fireEvent.press(utils.getByText('30')); // expires-in-days segmented button
-
-    await act(async () => {
-      fireEvent.press(utils.getByTestId('invite-create-submit'));
-    });
-
-    expect(post).toHaveBeenCalledWith(
-      '/households/hh-1/invites',
-      { default_role: 'power_user', expires_in_days: 30 },
-      HEADERS,
-    );
-    await utils.findByText('NEW999'); // new code prepended to the list
-  });
-
-  it('revoke invite → Alert confirm → DELETE → marked Revoked', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert');
-    const utils = renderScreen();
-    await utils.findByText('ABC123');
-
-    fireEvent.press(utils.getByTestId('invite-revoke-10'));
-    const revoke = (alertSpy.mock.calls[0][2] as any[]).find((b) => b.text === 'Revoke');
-    await act(async () => {
-      await revoke.onPress();
-    });
-
-    expect(del).toHaveBeenCalledWith('/households/hh-1/invites/10', HEADERS);
-    await utils.findByText('Revoked');
-    alertSpy.mockRestore();
-  });
-
-  it('leave household → Alert confirm → POST /leave → refresh + goBack', async () => {
-    const alertSpy = jest.spyOn(Alert, 'alert');
-    post.mockResolvedValueOnce({ data: {} });
-    const utils = renderScreen();
-    await utils.findByTestId('household-leave');
-
-    fireEvent.press(utils.getByTestId('household-leave'));
-    const leave = (alertSpy.mock.calls[0][2] as any[]).find((b) => b.text === 'Leave');
-    await act(async () => {
-      await leave.onPress();
-    });
-
-    expect(post).toHaveBeenCalledWith('/households/hh-1/leave', {}, HEADERS);
-    expect(mockFetchHouseholds).toHaveBeenCalled();
-    expect(utils.nav.goBack).toHaveBeenCalled();
-    alertSpy.mockRestore();
   });
 
   it('admin toggles web search on → PUT household setting', async () => {
@@ -465,14 +356,14 @@ describe('Household edit — flow integration (rename, roles, members, invites, 
 
   it('a plain member sees the Twilio status but cannot edit it', async () => {
     const utils = renderScreen([{ ...ME, role: 'member' }, BOB]);
-    await utils.findByText('bob@test.com');
+    await membersLoaded();
     await utils.findByTestId('twilio-status');
     expect(utils.queryByTestId('twilio-edit')).toBeNull();
   });
 
   it('hides the time zone row against a server without household.timezone', async () => {
     const utils = renderScreen();
-    await utils.findByText('bob@test.com');
+    await membersLoaded();
     await utils.findByTestId('twilio-card');
     expect(utils.queryByTestId('household-timezone-card')).toBeNull();
   });
@@ -481,7 +372,7 @@ describe('Household edit — flow integration (rename, roles, members, invites, 
     const getSettings = getHouseholdSettings as jest.Mock;
     getSettings.mockResolvedValueOnce({ 'web_search.enabled': false, 'household.timezone': '' });
     const utils = renderScreen();
-    await utils.findByText('bob@test.com');
+    await membersLoaded();
     expect(await utils.findByText('Automatic — America/Chicago (from your nodes)')).toBeTruthy();
     const loadsBefore = getSettings.mock.calls.length;
     fireEvent.press(utils.getByTestId('household-timezone-row'));
@@ -496,13 +387,13 @@ describe('Household edit — flow integration (rename, roles, members, invites, 
   it('a plain member sees the time zone read-only', async () => {
     (getHouseholdSettings as jest.Mock).mockResolvedValueOnce({ 'household.timezone': 'Asia/Tokyo' });
     const utils = renderScreen([{ ...ME, role: 'member' }, BOB]);
-    await utils.findByText('bob@test.com');
+    await membersLoaded();
     expect(await utils.findByText('Asia/Tokyo')).toBeTruthy();
     expect(utils.queryByText('Change')).toBeNull();
   });
   it('hides the Pantry toggle against a server without pantry.enabled', async () => {
     const utils = renderScreen();
-    await utils.findByText('bob@test.com');
+    await membersLoaded();
     await utils.findByTestId('household-web-search-toggle');
     expect(utils.queryByTestId('household-pantry-toggle')).toBeNull();
   });
@@ -528,7 +419,7 @@ describe('Household edit — flow integration (rename, roles, members, invites, 
 
     it('hides both switches against a server without the keys', async () => {
       const utils = renderScreen();
-      await utils.findByText('bob@test.com');
+      await membersLoaded();
       await utils.findByTestId('household-web-search-toggle');
       expect(utils.queryByTestId('household-watches-toggle')).toBeNull();
       expect(utils.queryByTestId('household-errands-autonomy-toggle')).toBeNull();
@@ -567,7 +458,7 @@ describe('Household edit — flow integration (rename, roles, members, invites, 
         'errands.autonomous_enabled': false,
       });
       const utils = renderScreen([{ ...ME, role: 'member' }, BOB]);
-      await utils.findByText('bob@test.com');
+      await membersLoaded();
       const watches = await utils.findByTestId('household-watches-toggle');
       const errands = utils.getByTestId('household-errands-autonomy-toggle');
       expect(watches.props.disabled).toBe(true);
@@ -622,18 +513,6 @@ describe('Household edit — one section per Household tab entry', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockAuthState = { accessToken: 'tok', user: { id: 1, email: 'me@test.com' }, households: [{ id: 'hh-1' }, { id: 'hh-2' }] };
-  });
-
-  it('members: members, invites and leave, titled Members, nothing else', async () => {
-    const utils = renderSection('members');
-    await utils.findByText('bob@test.com');
-    // The Appbar title and the Members card's own heading.
-    expect(utils.getAllByText('Members')).toHaveLength(2);
-    expect(utils.getByText('ABC123')).toBeTruthy();
-    expect(utils.getByTestId('household-leave')).toBeTruthy();
-    expect(utils.queryByTestId('household-name-input')).toBeNull();
-    expect(utils.queryByTestId('household-persona-input')).toBeNull();
-    expect(utils.queryByTestId('open-signal-automations')).toBeNull();
   });
 
   it('jarvis: personality and capabilities, not members or name', async () => {

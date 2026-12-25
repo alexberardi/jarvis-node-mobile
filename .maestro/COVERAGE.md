@@ -20,8 +20,8 @@ reason is in its `properties.skip_reason`).
 | Settings/SettingsScreen: Log Out (and staying logged out after a relaunch) | flow | auth-logout.yaml |
 | Settings/SettingsScreen: each seeded role's household and role | flow | auth-roles.yaml |
 | Settings/SettingsScreen: Delete Account | flow | subflows/delete-account.yaml (throwaway accounts only) |
-| Settings/HouseholdEditScreen (one section per Household tile/row): name, admin sections | flow | household-edit.yaml |
-| Settings/HouseholdEditScreen: members, role change, invite codes | flow | household-members.yaml, household-member-view.yaml |
+| Settings/HouseholdEditScreen (one section per Household tile/row; People is its own screen): name, admin sections | flow | household-edit.yaml |
+| Household/PeopleScreen: people in plain words, Edit (Guest end date and scopes, Child, Power User), invite, Advanced fold | flow | household-members.yaml, household-member-view.yaml, household-edit.yaml |
 | Settings/HouseholdEditScreen: watches and errand-autonomy switches | flow | household-watches-errands.yaml (admin toggles), household-member-view.yaml (read only) |
 | Settings/HouseholdEditScreen: pantry toggle | not tested | packages (user, 2026-10-17) |
 | Settings/HouseholdEditScreen: home presence (location) | not tested | needs a location fix; not in this piece |
