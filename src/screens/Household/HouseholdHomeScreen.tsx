@@ -100,7 +100,7 @@ const HouseholdHomeScreen = () => {
   const showChecklist = !!list && loaded && checklistHidden === false && list.done < list.total;
   const openChecklist = (id: ChecklistId) => {
     if (id === 'family') navigation.navigate('People');
-    else if (id === 'inbox') navigation.navigate('Accounts');
+    else if (id === 'inbox') navigation.navigate('ConnectPick');
     else if (id === 'speaker') navigation.navigate('Main', { screen: 'DevicesTab', params: { screen: 'AddDevice' } });
     else if (id === 'computer') navigation.navigate('AddComputer');
   };

@@ -28,6 +28,8 @@ export interface Account {
   home?: boolean;
   /** The household has a home sign-in for this provider. */
   home_set?: boolean;
+  /** Scopes the installed add-ons ask of this provider; empty when none needs it (no Email or Calendar add-on). */
+  package_scopes?: string[];
 }
 
 const ccUrl = (): string => {
@@ -86,3 +88,25 @@ export const confirmAccount = async (hh: string, confirm: string): Promise<void>
 export const cancelAccount = async (hh: string, confirm: string): Promise<void> => {
   await apiClient.delete(pending(hh, confirm));
 };
+
+/** An address's mail servers (N9), as the web's `MailSettings`. `provider` names a one-sign-in card instead. */
+export interface MailSettings {
+  domain: string;
+  found: boolean;
+  provider: '' | 'google' | 'microsoft' | 'apple';
+  provider_name: string;
+  imap_host: string;
+  imap_port: number;
+  /** "ssl" | "starttls" */
+  imap_security: string;
+  smtp_host: string;
+  smtp_port: number;
+  smtp_security: string;
+  needs_app_password: boolean;
+  help_url: string;
+}
+
+/** Finds an address's mail servers; jarvisd asks Mozilla's list and the provider only with the domain. */
+export const lookupMailSettings = async (hh: string, address: string): Promise<MailSettings> =>
+  (await apiClient.get<MailSettings>(`${ccUrl()}/api/v0/mobile/household/${encodeURIComponent(hh)}/mail-settings`, { params: { address } }))
+    .data;

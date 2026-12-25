@@ -18,6 +18,7 @@ import ErrandsScreen from '../screens/Errands/ErrandsScreen';
 import AlarmsScreen from '../screens/Alarms/AlarmsScreen';
 import HouseholdEditScreen from '../screens/Settings/HouseholdEditScreen';
 import AccountsScreen from '../screens/Settings/AccountsScreen';
+import { ConnectAccountScreen, ConnectAppleScreen, ConnectOtherScreen, ConnectPickScreen } from '../screens/Connect/ConnectScreens';
 import PrivacyScreen from '../screens/Settings/PrivacyScreen';
 import UpdatesHealthScreen from '../screens/Settings/UpdatesHealthScreen';
 import YourHomeScreen from '../screens/Settings/YourHomeScreen';
@@ -97,6 +98,10 @@ const RootNavigator = () => {
       <Stack.Screen name="YourHome" component={YourHomeScreen} />
       <Stack.Screen name="UpdatesHealth" component={UpdatesHealthScreen} />
       <Stack.Screen name="Accounts" component={AccountsScreen} />
+      <Stack.Screen name="ConnectPick" component={ConnectPickScreen} />
+      <Stack.Screen name="ConnectAccount" component={ConnectAccountScreen} />
+      <Stack.Screen name="ConnectApple" component={ConnectAppleScreen} />
+      <Stack.Screen name="ConnectOther" component={ConnectOtherScreen} />
       <Stack.Screen name="Errands" component={ErrandsScreen} />
       <Stack.Screen name="Alarms" component={AlarmsScreen} />
     </Stack.Navigator>

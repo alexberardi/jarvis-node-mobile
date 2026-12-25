@@ -1,0 +1,118 @@
+appId: com.jarvis.nodemobile
+name: Connect your inbox and calendar
+# Connect 1–4 (jarvis-server docs/SIMPLE-SETUP.md; src/screens/Connect/ConnectScreens.tsx): the
+# checklist's Connect opens ConnectPick with the four places an inbox can be; Google shows what
+# Jarvis can help with and its sign-in state; Apple shows the three steps and the app-password
+# form; Something else looks up yahoo.com (in jarvisd's own table, so no outside lookup) and keeps
+# the servers it found under Advanced. Nothing is signed in or saved: a real sign-in and a real
+# app password need the user's own account, and saving is the Jest flow connectFlow.
+tags:
+  - household
+  - e2e
+env:
+  EMAIL_MEMBER: "sam@jarvisautomation.io"
+---
+- launchApp:
+    clearState: true
+- runFlow:
+    file: subflows/login-as.yaml
+    env:
+      LOGIN_EMAIL: ${EMAIL_MEMBER}
+- runFlow: subflows/open-household.yaml
+- extendedWaitUntil:
+    visible:
+      id: "checklist-cta-inbox"
+    timeout: 15000
+- tapOn:
+    id: "checklist-cta-inbox"
+
+# ConnectPick
+- extendedWaitUntil:
+    visible:
+      id: "connect-pick"
+    timeout: 15000
+- assertVisible: "Connect your inbox and calendar"
+- assertVisible:
+    id: "connect-pick-google"
+- assertVisible:
+    id: "connect-pick-apple"
+- assertVisible:
+    id: "connect-pick-microsoft"
+- assertVisible:
+    id: "connect-pick-other"
+- assertVisible: "Jarvis always asks you before it sends an email or changes your calendar."
+- takeScreenshot: connect-pick
+
+# ConnectGoogle: what Jarvis can help with, then the sign-in's state
+- tapOn:
+    id: "connect-pick-google"
+- extendedWaitUntil:
+    visible: "Connect Google"
+    timeout: 15000
+- assertVisible: "Morning briefing"
+- extendedWaitUntil:
+    visible: "(Continue with Google|Google is connected|.*isn.t set up yet.*)"
+    timeout: 15000
+- takeScreenshot: connect-google
+- back
+
+# ConnectApple: the steps and the form
+- extendedWaitUntil:
+    visible:
+      id: "connect-pick-apple"
+    timeout: 15000
+- tapOn:
+    id: "connect-pick-apple"
+- extendedWaitUntil:
+    visible: "Connect iCloud"
+    timeout: 15000
+- assertVisible: "Choose .App-Specific Passwords., then .+., and name it Jarvis."
+- assertVisible:
+    id: "connect-apple-open"
+- scrollUntilVisible:
+    element:
+      id: "connect-apple-save"
+    direction: DOWN
+- assertVisible:
+    id: "connect-apple-password"
+- takeScreenshot: connect-apple
+- back
+
+# ConnectOther: the address finds its servers; they stay under Advanced
+- extendedWaitUntil:
+    visible:
+      id: "connect-pick-other"
+    timeout: 15000
+- tapOn:
+    id: "connect-pick-other"
+- extendedWaitUntil:
+    visible: "Connect your inbox"
+    timeout: 15000
+- assertVisible: ".*only the part after the @ to Mozilla.s public list.*"
+- tapOn:
+    id: "connect-other-email"
+- inputText: "sam@yahoo.com"
+- hideKeyboard
+- tapOn:
+    id: "connect-other-find"
+- extendedWaitUntil:
+    visible: "Found Yahoo Mail.s settings"
+    timeout: 15000
+- assertVisible: "Yahoo Mail needs an app password."
+- assertVisible:
+    id: "connect-other-help"
+- assertNotVisible:
+    id: "connect-other-imapHost"
+- takeScreenshot: connect-other-found
+- scrollUntilVisible:
+    element:
+      id: "connect-other-advanced"
+    direction: DOWN
+- tapOn:
+    id: "connect-other-advanced"
+- scrollUntilVisible:
+    element:
+      id: "connect-other-imapHost"
+    direction: DOWN
+- assertVisible: "imap.mail.yahoo.com"
+- takeScreenshot: connect-other-advanced

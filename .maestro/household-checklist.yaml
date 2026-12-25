@@ -3,7 +3,7 @@ name: Get more out of Jarvis on the member home
 # PhoneHome (SIMPLE-SETUP, src/screens/Household/HouseholdHomeScreen.tsx): the member (EMAIL_MEMBER,
 # Sam) is greeted by name and sees the checklist card with the web card's items (no voice item
 # until step 6). The phone item is always done; the inbox has no done signal yet, so its Connect
-# button is always there and opens Accounts. Hide for now removes the card and it stays hidden
+# button is always there and opens Connect your inbox and calendar (connect-inbox.yaml). Hide for now removes the card and it stays hidden
 # after the app restarts (kept per user on the phone).
 tags:
   - household
@@ -34,12 +34,12 @@ env:
 - assertNotVisible: ".*Teach Jarvis.*voice.*"
 - takeScreenshot: household-checklist
 
-# Connect → Accounts
+# Connect → Connect your inbox and calendar
 - tapOn:
     id: "checklist-cta-inbox"
 - extendedWaitUntil:
     visible:
-      id: "accounts-screen"
+      id: "connect-pick"
     timeout: 15000
 - back
 - extendedWaitUntil:

@@ -1,6 +1,6 @@
 import apiClient from '../../src/api/apiClient';
 import {
-  cancelAccount, confirmAccount, getPendingAccount, listAccounts, setAccountHome, signOutAccount, startAccountSignIn,
+  cancelAccount, confirmAccount, getPendingAccount, listAccounts, lookupMailSettings, setAccountHome, signOutAccount, startAccountSignIn,
 } from '../../src/api/accountsApi';
 
 // Shared sign-ins (jarvis-server N1): `app: true` makes jarvisd's callback end on
@@ -59,4 +59,13 @@ it("makes the sign-in the home's with PUT, and stops with DELETE", async () => {
   expect(apiClient.put).toHaveBeenCalledWith(`${BASE}/spotify/home`);
   await setAccountHome('hh/1', 'spotify', false);
   expect(apiClient.delete).toHaveBeenCalledWith(`${BASE}/spotify/home`);
+});
+
+it('looks up an address\'s mail settings (N9)', async () => {
+  const found = { domain: 'fastmail.com', found: true, provider: '' };
+  (apiClient.get as jest.Mock).mockResolvedValue({ data: found });
+  await expect(lookupMailSettings('hh/1', 'sam@fastmail.com')).resolves.toBe(found);
+  expect(apiClient.get).toHaveBeenCalledWith('http://192.168.1.10:8002/api/v0/mobile/household/hh%2F1/mail-settings', {
+    params: { address: 'sam@fastmail.com' },
+  });
 });
