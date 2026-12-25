@@ -701,7 +701,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
               {toolsReady ? (
                 <TouchableRipple onPress={() => setShowToolsModal(true)} borderless>
                   <Text variant="labelSmall" style={{ color: theme.colors.primary }}>
-                    {toolCount} things I can do
+                    What I can do
                   </Text>
                 </TouchableRipple>
               ) : (
