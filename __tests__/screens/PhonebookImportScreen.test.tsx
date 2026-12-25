@@ -96,6 +96,7 @@ describe('PhonebookImportScreen', () => {
     const { getByText, queryByText } = renderScreen();
     await waitFor(() => expect(getByText('Grandma')).toBeTruthy());
     expect(getByText('Main St Pizza')).toBeTruthy();
+    expect(getByText('Contacts you add are shared with everyone in your household.')).toBeTruthy();
     expect(queryByText('No Number')).toBeNull();
     expect(Contacts.getContactsAsync).toHaveBeenCalledWith({
       fields: [Contacts.Fields.Name, Contacts.Fields.PhoneNumbers],
