@@ -92,6 +92,25 @@ describe('VoiceProfileScreen — the PhoneVoice board', () => {
     expect(await findByText('The Kitchen speaker is listening…')).toBeTruthy();
   });
 
+  it('moves through the 3 sentences and ends on Jarvis knows your voice', async () => {
+    status({ has_profile: false, sample_count: 0, recognition_enabled: true });
+    (listNodes as jest.Mock).mockResolvedValue([pi]);
+    (startNodeEnrollment as jest.Mock).mockResolvedValue({ request_id: 'req-1' });
+    let pending = true;
+    (getNodeEnrollmentResult as jest.Mock).mockImplementation(async () => (pending ? null : { success: true }));
+    const { findByTestId, findByText } = renderScreen();
+
+    await findByTestId('voice-target-pi-1');
+    await act(async () => {
+      fireEvent.press(await findByTestId('voice-start-enrollment'));
+    });
+    expect(await findByText('Sentence 1 of 3')).toBeTruthy();
+    pending = false;
+    expect(await findByText('Sentence 2 of 3', {}, { timeout: 3000 })).toBeTruthy();
+    expect(await findByText('Jarvis knows your voice', {}, { timeout: 5000 })).toBeTruthy();
+    expect(startNodeEnrollment).toHaveBeenCalledTimes(3);
+  }, 10000);
+
   it('a family computer can record', async () => {
     status({ has_profile: false, sample_count: 0, recognition_enabled: true });
     (listNodes as jest.Mock).mockResolvedValue([pi, familyPC]);
