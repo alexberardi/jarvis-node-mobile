@@ -61,6 +61,10 @@ env:
     element:
       id: "household-home-row-calls"
     direction: DOWN
+- scrollUntilVisible:
+    element:
+      id: "household-tile-your-home"
+    direction: UP
 - runFlow:
     file: subflows/open-household-section.yaml
     env:
