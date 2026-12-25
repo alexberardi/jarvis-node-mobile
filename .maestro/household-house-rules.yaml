@@ -121,18 +121,11 @@ env:
       # Given to one person
       - tapOn: "Edit “${RULE}”"
       - scrollUntilVisible:
-          element: "Kai.*"
-          direction: DOWN
-          centerElement: true
-      - tapOn:
-          text: "Kai.*"
-          childOf:
-            id: "house-rule-form"
-      - scrollUntilVisible:
           element:
             id: "house-rule-save"
           direction: DOWN
           centerElement: true
+      - tapOn: "Kai"
       - takeScreenshot: house-rules-edit
       - tapOn:
           id: "house-rule-save"
