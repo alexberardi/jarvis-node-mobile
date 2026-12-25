@@ -22,6 +22,12 @@ export interface Account {
   needs_more: boolean;
   /** What a household's own sign-in app registers as its redirect (Advanced). */
   callback_url: string;
+  /** Spotify (N11): a shared speaker can play as the home's sign-in. Missing on servers before jarvis-server #990. */
+  home_account?: boolean;
+  /** The caller's sign-in is the home's. */
+  home?: boolean;
+  /** The household has a home sign-in for this provider. */
+  home_set?: boolean;
 }
 
 const ccUrl = (): string => {
@@ -48,6 +54,12 @@ export const startAccountSignIn = async (hh: string, provider: string): Promise<
 /** Signs the caller out of the provider in this household (jarvisd tells the provider too). */
 export const signOutAccount = async (hh: string, provider: string): Promise<void> => {
   await apiClient.delete(`${base(hh)}/${encodeURIComponent(provider)}`);
+};
+
+/** Makes the caller's own sign-in the home's (on), or leaves the home with none. Admins only (409 when not signed in). */
+export const setAccountHome = async (hh: string, provider: string, on: boolean): Promise<void> => {
+  const url = `${base(hh)}/${encodeURIComponent(provider)}/home`;
+  await (on ? apiClient.put(url) : apiClient.delete(url));
 };
 
 /** A sign-in the provider finished, waiting for its member to link it (the callback stores nothing). */
