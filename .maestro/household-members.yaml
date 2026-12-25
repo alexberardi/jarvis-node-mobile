@@ -1,5 +1,5 @@
 appId: com.jarvis.nodemobile
-name: People: invite, and role change including Guest and Child
+name: "People: invite, and role change including Guest and Child"
 # People (src/screens/Household/PeopleScreen.tsx) end to end, on an
 # account this flow makes and deletes, so no seeded role ever changes:
 #   1. the admin creates a 1-use member invite; a new account joins with it
