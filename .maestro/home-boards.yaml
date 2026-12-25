@@ -2,7 +2,7 @@ appId: com.jarvis.nodemobile
 name: Home boards, favorites and a custom board
 # Home and boards (jarvis-server docs/BOARDS.md; src/screens/Home/HomeRootScreen.tsx,
 # BoardsScreen.tsx) as the seeded superuser: a seeded light is starred on its device screen;
-# You → Preferences → "Home opens to: Boards"; Home shows Favorites with the light (no live
+# Settings → Advanced → "Home opens to: Boards"; Home shows Favorites with the light (no live
 # state in the sandbox, so it reads "Not responding"), and a long press opens its device
 # screen inside the Home tab. A throwaway board is created from the dropdown, opens in
 # Arrange with Add tile, gets a heading and is saved; the robot icon shows the chat and its
@@ -45,10 +45,10 @@ env:
     timeout: 10000
 - back
 
-# Home opens to Boards (You → Preferences)
+# Home opens to Boards (Settings → Advanced)
 - runFlow: subflows/open-settings.yaml
 - tapOn:
-    id: "you-tab-preferences"
+    id: "settings-advanced"
 - scrollUntilVisible:
     element:
       id: "home-opens-boards"
