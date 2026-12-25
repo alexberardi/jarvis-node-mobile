@@ -127,15 +127,25 @@ it('falls back to HLS when WebRTC is refused', async () => {
 
 it("says why when the server can't open the camera, without trying HLS", async () => {
   const refused = Object.assign(new Error('Request failed with status code 504'), {
-    response: { status: 504, data: { detail: "The camera didn't answer. Check that it's on and connected to the network." } },
+    response: { status: 504, data: { detail: 'Timed out waiting for node response' } },
   });
   (openCameraSession as jest.Mock).mockRejectedValueOnce(refused);
   renderScreen();
   expect(await screen.findByText(/The camera didn't answer/)).toBeTruthy();
+  expect(screen.queryByText(/Timed out/)).toBeNull();
   expect(startCameraStream).not.toHaveBeenCalled();
   (openCameraSession as jest.Mock).mockReturnValue(new Promise(() => {}));
   await act(async () => { fireEvent.press(screen.getByText('Try again')); });
   expect(openCameraSession).toHaveBeenCalledTimes(2);
+});
+
+it('writes its own words when the HLS stream is refused, not the server detail', async () => {
+  (openCameraSession as jest.Mock).mockRejectedValue(new Error('Network Error'));
+  (startCameraStream as jest.Mock).mockRejectedValue({ response: { status: 500, data: { detail: 'go2rtc: stream not found' } } });
+  renderScreen();
+  expect(await screen.findByText("Couldn't open the camera.")).toBeTruthy();
+  expect(screen.queryByText(/go2rtc/)).toBeNull();
+  expect(screen.getByText('Try again')).toBeTruthy();
 });
 
 it('says Jarvis is unreachable rather than "Network Error" when HLS gets no answer', async () => {
