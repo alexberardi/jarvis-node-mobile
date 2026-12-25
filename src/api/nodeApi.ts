@@ -65,6 +65,19 @@ export const updateNode = async (
   return res.data;
 };
 
+/**
+ * Plays a short test sound on a speaker (simple setup N5, jarvisd 2026-12-25: POST
+ * /api/v0/nodes/{id}/test-sound, any member of its household). It starts quiet and rises to the
+ * speaker's volume.
+ */
+export const playTestSound = async (nodeId: string): Promise<void> => {
+  await apiClient.post(
+    `${getCommandCenterUrl()}/api/v0/nodes/${encodeURIComponent(nodeId)}/test-sound`,
+    undefined,
+    { timeout: 10000 },
+  );
+};
+
 export const getNode = async (nodeId: string): Promise<NodeInfo> => {
   const res = await apiClient.get<NodeInfo>(
     `${getCommandCenterUrl()}/api/v0/admin/nodes/${nodeId}`,
@@ -227,6 +240,21 @@ export const nodeErrorMessage = (err: unknown, fallback: string): string => {
     if (typeof d === 'string' && d.trim()) return d;
   }
   return err instanceof Error && err.message ? err.message : fallback;
+};
+
+/**
+ * A node's current settings, asked of the node itself (GET /api/v0/nodes/{id}/node-config, any
+ * member of its household; the admin web app's speaker page reads the volume the same way). It
+ * answers only while the node is online. Unlike the settings snapshot it needs no encryption key.
+ */
+export const getNodeConfigValues = async (
+  nodeId: string,
+): Promise<Record<string, number | string | boolean>> => {
+  const res = await apiClient.get<{ values?: Record<string, number | string | boolean> }>(
+    `${getCommandCenterUrl()}/api/v0/nodes/${encodeURIComponent(nodeId)}/node-config`,
+    { timeout: 15000 },
+  );
+  return res.data?.values ?? {};
 };
 
 /**
