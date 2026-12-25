@@ -189,6 +189,20 @@ describe('NodeListScreen', () => {
     });
   });
 
+  it('offers Help me fix it on an offline speaker, not on an online one or a computer', async () => {
+    mockListNodes.mockResolvedValue([
+      ...sampleNodes,
+      { ...sampleNodes[1], node_id: 'agent-1', node_kind: 'desktop', name: 'omarchy' },
+    ]);
+
+    const { findByTestId, queryByTestId } = render(<NodeListScreen />, { wrapper });
+
+    fireEvent.press(await findByTestId('node-fix-node-2'));
+    expect(mockNavigate).toHaveBeenCalledWith('NodeFix', { nodeId: 'node-2' });
+    expect(queryByTestId('node-fix-node-1')).toBeNull();
+    expect(queryByTestId('node-fix-agent-1')).toBeNull();
+  });
+
   it('should show Retry button when there is an error', async () => {
     mockListNodes.mockRejectedValue(new Error('Network error'));
 

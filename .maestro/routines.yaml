@@ -36,16 +36,14 @@ env:
 # Create
 - evalScript: ${output.routine = 'E2E routine ' + Date.now()}
 - evalScript: ${output.phrase = 'e2e phrase ' + Date.now()}
-- tapOn:
-    id: "routine-add-fab"
+- runFlow: subflows/new-routine.yaml
 - extendedWaitUntil:
     visible:
       text: "New routine"
     timeout: 10000
 - assertNotVisible:
     id: "routine-delete-button"
-- tapOn:
-    id: "routine-mode-advanced"
+- runFlow: subflows/routine-steps-on.yaml
 - tapOn:
     id: "routine-name-input"
 - inputText: ${output.routine}
@@ -80,7 +78,7 @@ env:
     id: "routine-save-button"
 - extendedWaitUntil:
     visible:
-      id: "routine-add-fab"
+      id: "routine-card-.*"
     timeout: 10000
 - scrollUntilVisible:
     element:
@@ -115,7 +113,7 @@ env:
     id: "routine-save-button"
 - extendedWaitUntil:
     visible:
-      id: "routine-add-fab"
+      id: "routine-card-.*"
     timeout: 10000
 - scrollUntilVisible:
     element:
@@ -144,7 +142,7 @@ env:
     id: "android:id/button1"
 - extendedWaitUntil:
     visible:
-      id: "routine-add-fab"
+      id: "routine-card-.*"
     timeout: 10000
 - assertNotVisible:
     text: ${output.routine}

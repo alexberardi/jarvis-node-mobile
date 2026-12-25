@@ -203,6 +203,13 @@ const PhonebookListScreen = () => {
         refreshing={refreshing}
         onRefresh={onRefresh}
         ListEmptyComponent={emptyComponent}
+        ListHeaderComponent={
+          householdId ? (
+            <Text testID="phonebook-purpose" variant="bodyMedium" style={[styles.purpose, { color: theme.colors.onSurfaceVariant }]}>
+              Places Jarvis can call for you, so “call the pizza place” just works.
+            </Text>
+          ) : null
+        }
       />
 
       {householdId && (
@@ -239,6 +246,7 @@ const styles = StyleSheet.create({
   chipText: { fontSize: 10, lineHeight: 14, color: '#fff' },
   sourceChip: { alignSelf: 'flex-start' },
   sourceChipText: { fontSize: 10, lineHeight: 14 },
+  purpose: { marginBottom: 12 },
   emptyHint: { opacity: 0.6, textAlign: 'center', marginTop: 8 },
   deleteAction: {
     backgroundColor: '#ef4444',

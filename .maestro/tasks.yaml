@@ -2,8 +2,8 @@ appId: com.jarvis.nodemobile
 name: Thread history and Tasks
 # ALWAYS-ON.md G3 on the phone. An errand scheduled in chat (the scripted model's
 # schedule_errand rule, jarvis-server e2e/llm/mobile.json) stays in the stored thread:
-# after a new conversation it is shown above it as history. Tasks (src/screens/Tasks/TasksScreen.tsx,
-# the chat header's list icon) lists it; Edit opens the chat with a message naming it; Stop asks
+# after a new conversation it is shown above it as history. Jobs Jarvis does on its own
+# (src/screens/Tasks/TasksScreen.tsx, the chat header's list icon) lists it; Edit opens the chat with a message naming it; Stop asks
 # first and cancels it.
 tags:
   - home
@@ -47,30 +47,38 @@ env:
 - assertVisible:
     id: "task-list"
 - assertVisible:
+    text: "Jobs Jarvis does on its own"
+- assertVisible:
+    id: "tasks-say-it"
+- assertVisible:
     text: "Scheduled"
 - assertVisible:
     text: "${TASK_GOAL}"
 - assertVisible:
     text: "Every day.*"
 
+# The seed has scheduled errands too, so Edit and Stop are picked by the task's name.
 # Edit: back on the chat with the task named in the composer.
 - tapOn:
-    id: "task-edit-sch_.*"
+    text: "Edit: ${TASK_GOAL}"
 - assertVisible:
     id: "chat-input"
 - assertVisible:
     text: "Change my scheduled errand \"${TASK_GOAL}\".*id sch_.*"
 
-# Stop: confirm, and the list is empty.
+# Stop: confirm, and it leaves the list (the seed has scheduled errands of its own, so the
+# list itself does not empty).
 - tapOn:
     id: "tasks-button"
 - tapOn:
-    id: "task-stop-sch_.*"
+    text: "Stop: ${TASK_GOAL}"
 - assertVisible:
     text: "Cancel this scheduled errand?"
 - tapOn:
     text: "Cancel it"
 - extendedWaitUntil:
-    visible:
-      text: "Nothing on the go"
+    notVisible:
+      text: "${TASK_GOAL}"
     timeout: 30000
+- assertVisible:
+    id: "task-list"

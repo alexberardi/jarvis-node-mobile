@@ -2,6 +2,7 @@ import { useFocusEffect, useIsFocused, useNavigation } from '@react-navigation/n
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { SayIt } from '../../components/SayIt';
 import { Badge, Button, Dialog, Icon, IconButton, Portal, Snackbar, Text, TextInput, useTheme } from 'react-native-paper';
 import Menu from '../../components/Menu';
 
@@ -394,7 +395,7 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
                     onPress={() => setNodeMenu(i)}
                     style={styles.nodePick}
                     accessibilityRole="button"
-                    accessibilityLabel={`Node: ${(t.node && nodeLabel(t.node)) || 'default'}. Change node`}
+                    accessibilityLabel={`Reads from: ${(t.node && nodeLabel(t.node)) || 'default'}. Change`}
                   >
                     <Icon source="server" size={14} color={theme.colors.primary} />
                     <Text variant="labelSmall" numberOfLines={1} style={{ color: theme.colors.primary, flexShrink: 1 }}>
@@ -557,6 +558,15 @@ const BoardsScreen: React.FC<Props> = ({ onOpenChat, visible }) => {
               </Text>
             </View>
           )}
+          {!arranging && board.can_edit && (
+            <SayIt
+              testID="board-say-it"
+              lead="Change it by asking:"
+              example="Add the laundry status to this board"
+              after=", or press the pencil to move tiles around."
+              style={styles.sayIt}
+            />
+          )}
           {arranging && (
             <Button testID="arrange-add-tile" icon="plus" mode="outlined" style={styles.add} onPress={() => setAdding(true)}>
               Add tile
@@ -676,6 +686,7 @@ const styles = StyleSheet.create({
   nodePick: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, marginTop: 2 },
   empty: { alignItems: 'center', paddingTop: 80, paddingHorizontal: 32, gap: 12 },
   emptyText: { textAlign: 'center' },
+  sayIt: { marginTop: 16, paddingHorizontal: 8, textAlign: 'center' },
   add: { alignSelf: 'center', marginTop: 4 },
   // Centred a little above the finger so the finger doesn't hide it.
   ghost: {

@@ -6,16 +6,16 @@ import React, { useCallback, useState } from 'react';
 import { Alert, FlatList, StyleSheet, TouchableOpacity, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import type { SharedValue } from 'react-native-reanimated';
-import { ActivityIndicator, Button, Card, FAB, IconButton, SegmentedButtons, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Button, Card, IconButton, SegmentedButtons, Text, useTheme } from 'react-native-paper';
 import Menu from '../../components/Menu';
 
 import { getSmartHomeConfig } from '../../api/smartHomeApi';
 import { deleteRoutine, listRoutines, runRoutineNow } from '../../api/routineApi';
 import StarButton from '../../components/boards/StarButton';
+import { Advanced, SayItBox } from '../../components/SayIt';
 import { listNodes } from '../../api/nodeApi';
 import { useAuth } from '../../auth/AuthContext';
 import { RoutinesStackParamList } from '../../navigation/types';
-import { fabListPaddingBottom, fabStyle } from '../../theme/fab';
 import type { Routine, RoutineSchedule } from '../../types/Routine';
 import { NodeKindIcon } from '../../components/NodeKindIcon';
 import ScheduleListScreen from '../Schedules/ScheduleListScreen';
@@ -60,8 +60,12 @@ const formatSchedule = (s: RoutineSchedule | null | undefined): string | null =>
 
 type Section = 'routines' | 'scheduled' | 'triggers';
 
+/**
+ * The Routines tab: routines you start, errands on a schedule, and triggers ("when I leave, lock
+ * the door"). Routines follow jarvis-server docs/SIMPLE-SETUP.md (the web's RoutinesPage): the box
+ * drafts a new one in chat, and New routine (the step editor) sits under Advanced.
+ */
 const RoutineListScreen = () => {
-  // Routines you start, errands on a schedule, and triggers ("when I leave, lock the door").
   const [section, setSection] = useState<Section>('routines');
   const navigation = useNavigation<Nav>();
   const theme = useTheme();
@@ -271,7 +275,7 @@ const RoutineListScreen = () => {
   ) : (
     <View style={styles.center}>
       <Text variant="bodyLarge" style={{ color: theme.colors.onSurfaceVariant, textAlign: 'center' }}>
-        No routines yet. Tap + to create one — a phrase that runs a group of commands.
+        No routines yet. Describe one above, or ask Jarvis in chat.
       </Text>
     </View>
   );
@@ -304,6 +308,31 @@ const RoutineListScreen = () => {
     );
   }
 
+  const listHeader = (
+    <>
+      <Text variant="bodyMedium" style={[styles.intro, { color: theme.colors.onSurfaceVariant }]}>
+        Several things at once, from one phrase or at a set time.
+      </Text>
+      <SayItBox
+        testID="routines-say-it"
+        style={styles.box}
+        label="Describe a routine"
+        action="Make it"
+        lead="Make a routine: "
+        hint="Jarvis turns this into steps you can check before saving."
+        example="When I say good night, turn off the lights and lock the doors"
+      />
+    </>
+  );
+  const listFooter = (
+    <Advanced testID="routines-advanced" summary="Step editor and raw steps" style={styles.advanced}>
+      <Button mode="outlined" icon="plus" compact style={styles.newButton} testID="routine-new"
+        onPress={() => navigation.navigate('RoutineEdit', {})}>
+        New routine
+      </Button>
+    </Advanced>
+  );
+
   if (isLoading) {
     return (
       <View style={styles.container}>
@@ -321,16 +350,12 @@ const RoutineListScreen = () => {
         keyExtractor={(r) => r.id}
         renderItem={renderRoutine}
         contentContainerStyle={routines.length === 0 ? styles.emptyList : styles.list}
+        keyboardShouldPersistTaps="handled"
         refreshing={isRefetching}
         onRefresh={() => { refetch(); nodeSupport.refetch(); }}
+        ListHeaderComponent={listHeader}
+        ListFooterComponent={listFooter}
         ListEmptyComponent={emptyComponent}
-      />
-      <FAB
-        testID="routine-add-fab"
-        icon="plus"
-        style={[styles.fab, { backgroundColor: theme.colors.primary }]}
-        onPress={() => navigation.navigate('RoutineEdit', {})}
-        color={theme.colors.onPrimary}
       />
     </View>
   );
@@ -342,13 +367,16 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
   title: { fontWeight: 'bold', paddingHorizontal: 16, marginBottom: 12 },
   segments: { marginHorizontal: 16, marginBottom: 4 },
-  list: { padding: 16, gap: 12, paddingBottom: fabListPaddingBottom },
+  list: { padding: 16, gap: 12, paddingBottom: 48 },
+  intro: { marginTop: -4 },
+  box: { marginBottom: 0 },
+  advanced: { marginTop: 4 },
+  newButton: { alignSelf: 'flex-start' },
   running: { flexDirection: 'row', alignItems: 'center', gap: 6, marginRight: 8 },
-  emptyList: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
+  emptyList: { flexGrow: 1, padding: 16, gap: 12 },
   card: {},
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
   rowIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  fab: fabStyle,
   deleteAction: {
     backgroundColor: '#ef4444', justifyContent: 'center', alignItems: 'center',
     width: 72, borderRadius: 12, marginLeft: 8,

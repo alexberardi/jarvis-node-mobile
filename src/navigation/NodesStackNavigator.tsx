@@ -14,6 +14,7 @@ import FacialRecognitionScreen from '../screens/Household/FacialRecognitionScree
 import HouseholdHomeScreen from '../screens/Household/HouseholdHomeScreen';
 import ImportKeyScreen from '../screens/ImportKey/ImportKeyScreen';
 import NodeDetailScreen from '../screens/Nodes/NodeDetailScreen';
+import NodeFixScreen from '../screens/Nodes/NodeFixScreen';
 import NodeForgeTestScreen from '../screens/Nodes/NodeForgeTestScreen';
 import NodeListScreen from '../screens/Nodes/NodeListScreen';
 import NodeSettingsScreen from '../screens/Nodes/NodeSettingsScreen';
@@ -48,6 +49,7 @@ const NodesStackNavigator = () => {
       <Stack.Screen name="AddNode" component={ProvisioningNavigator} />
       <Stack.Screen name="AddComputer" component={AddComputerScreen} />
       <Stack.Screen name="NodeDetail" component={NodeDetailScreen} />
+      <Stack.Screen name="NodeFix" component={NodeFixScreen} />
       <Stack.Screen name="NodeSettings" component={NodeSettingsScreen} />
       <Stack.Screen name="NodeHardware" component={NodeHardwareScreen} />
       <Stack.Screen name="NodePackages" component={NodePackagesScreen} />

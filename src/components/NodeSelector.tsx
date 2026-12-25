@@ -206,13 +206,13 @@ const NodeSelector = forwardRef<NodeSelectorHandle, NodeSelectorProps>(
     const nodeLabel = (n: NodeOption) => nodeDisplayName(withKnownKind(n, kinds[n.node_id]));
     const label = selectedNode
       ? `${nodeLabel(selectedNode)}${selectedOffline ? ' (offline)' : ''}`
-      : selectedNodeId?.slice(0, 8) ?? 'Select node';
+      : selectedNodeId?.slice(0, 8) ?? 'Pick a device';
 
     const pendingIndicator = (
       <View style={styles.pendingRow}>
         <ActivityIndicator size={12} color={theme.colors.primary} />
         <Text variant="labelSmall" style={{ color: theme.colors.onSurfaceVariant }}>
-          Setting up new node…
+          Setting up your new device…
         </Text>
       </View>
     );

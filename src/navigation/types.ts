@@ -29,6 +29,8 @@ export type NodesStackParamList = {
   AddNode: undefined;
   AddComputer: undefined;
   NodeDetail: { nodeId: string };
+  /** Help me fix it: checks for an offline speaker and a report to whoever set up Jarvis. */
+  NodeFix: { nodeId: string };
   NodeSettings: { nodeId: string; room: string | null; tab?: NodeSettingsTab };
   NodeHardware: { nodeId: string; part: NodeHardwarePart };
   NodePackages: { nodeId: string };
@@ -227,4 +229,5 @@ export type RootStackParamList = {
   YourHome: undefined;
   UpdatesHealth: undefined;
   Accounts: undefined;
+  Errands: undefined;
 };

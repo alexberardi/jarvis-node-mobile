@@ -184,8 +184,8 @@ describe('Settings — flow integration (households, delete-account, smart-home 
     expect(arePushNotificationsEnabled).toHaveBeenCalled();
     // auto-play pref is read from AsyncStorage on mount
     expect(AsyncStorage.getItem).toHaveBeenCalledWith('@jarvis/auto_play_tts');
-    // voice-profile enrolled → "Enrolled" hint shown
-    await utils.findByText('Enrolled — Jarvis recognizes your voice');
+    // voice-profile enrolled → Your voice says so
+    await utils.findByText('Jarvis knows your voice');
   });
 
   it('invite code blur → validate via authApi.get with bearer; valid code enables Join', async () => {
@@ -298,6 +298,7 @@ describe('Settings — flow integration (households, delete-account, smart-home 
     const utils = renderScreen();
 
     // open the dialog
+    fireEvent.press(utils.getByTestId('settings-advanced'));
     fireEvent.press(utils.getByTestId('delete-account-button'));
     const confirmBtn = await utils.findByTestId('delete-account-confirm-button');
 
@@ -326,6 +327,7 @@ describe('Settings — flow integration (households, delete-account, smart-home 
     mockDeleteAccount.mockRejectedValueOnce(new Error('Incorrect password'));
     const utils = renderScreen();
 
+    fireEvent.press(utils.getByTestId('settings-advanced'));
     fireEvent.press(utils.getByTestId('delete-account-button'));
     await utils.findByTestId('delete-account-confirm-button');
 
