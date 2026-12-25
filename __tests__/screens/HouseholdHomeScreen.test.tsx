@@ -135,17 +135,17 @@ describe('HouseholdHomeScreen', () => {
       await AsyncStorage.clear();
     });
 
-    it('greets the member and shows the checklist with its count, without the voice item', async () => {
+    it('greets the member and shows the checklist with its count and the open voice item', async () => {
       (listNodes as jest.Mock).mockResolvedValue([{ online: true, node_kind: 'desktop' }]);
       const utils = renderScreen();
       expect(utils.getByText('Hi, alex')).toBeTruthy();
       await waitFor(() => expect(utils.getByTestId('checklist-card')).toBeTruthy());
       expect(utils.getByText('Get more out of Jarvis')).toBeTruthy();
       // phone, family (3 people) and computer are done; inbox and speaker are not.
-      expect(utils.getByTestId('checklist-count')).toHaveTextContent('3 of 5');
+      expect(utils.getByTestId('checklist-count')).toHaveTextContent('3 of 6');
       expect(utils.getByText('Joined Avery Household')).toBeTruthy();
       expect(utils.getByText('3 people in your home')).toBeTruthy();
-      expect(utils.queryByTestId('checklist-item-voice')).toBeNull();
+      expect(utils.getByTestId('checklist-cta-voice')).toBeTruthy();
       expect(utils.queryByTestId('checklist-cta-computer')).toBeNull();
     });
 
@@ -153,7 +153,7 @@ describe('HouseholdHomeScreen', () => {
       (authApi.get as jest.Mock).mockResolvedValue({ data: [{}] });
       (listNodes as jest.Mock).mockResolvedValue([]);
       const utils = renderScreen();
-      await waitFor(() => expect(utils.getByTestId('checklist-count')).toHaveTextContent('1 of 5'));
+      await waitFor(() => expect(utils.getByTestId('checklist-count')).toHaveTextContent('1 of 6'));
       fireEvent.press(utils.getByTestId('checklist-cta-family'));
       expect(mockNavigate).toHaveBeenLastCalledWith('People');
       fireEvent.press(utils.getByTestId('checklist-cta-inbox'));
@@ -162,13 +162,23 @@ describe('HouseholdHomeScreen', () => {
       expect(mockNavigate).toHaveBeenLastCalledWith('Main', { screen: 'DevicesTab', params: { screen: 'AddDevice' } });
       fireEvent.press(utils.getByTestId('checklist-cta-computer'));
       expect(mockNavigate).toHaveBeenLastCalledWith('AddComputer');
+      // No speaker or computer yet: the voice item is locked, with no button.
+      expect(utils.getByTestId('checklist-item-voice')).toBeTruthy();
+      expect(utils.queryByTestId('checklist-cta-voice')).toBeNull();
+    });
+
+    it('the voice item opens Your voice once a speaker exists', async () => {
+      (listNodes as jest.Mock).mockResolvedValue([{ online: true, node_kind: null }]);
+      const utils = renderScreen();
+      fireEvent.press(await utils.findByTestId('checklist-cta-voice'));
+      expect(mockNavigate).toHaveBeenLastCalledWith('VoiceProfile');
     });
 
     it('a failed load shows those items as not done', async () => {
       (authApi.get as jest.Mock).mockRejectedValue(new Error('down'));
       (listNodes as jest.Mock).mockRejectedValue(new Error('down'));
       const utils = renderScreen();
-      await waitFor(() => expect(utils.getByTestId('checklist-count')).toHaveTextContent('1 of 5'));
+      await waitFor(() => expect(utils.getByTestId('checklist-count')).toHaveTextContent('1 of 6'));
       expect(utils.getByTestId('checklist-cta-family')).toBeTruthy();
       expect(utils.getByTestId('checklist-cta-speaker')).toBeTruthy();
     });

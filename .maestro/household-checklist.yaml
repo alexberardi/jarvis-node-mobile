@@ -1,8 +1,8 @@
 appId: com.jarvis.nodemobile
 name: Get more out of Jarvis on the member home
 # PhoneHome (SIMPLE-SETUP, src/screens/Household/HouseholdHomeScreen.tsx): the member (EMAIL_MEMBER,
-# Sam) is greeted by name and sees the checklist card with the web card's items (no voice item
-# until step 6). The phone item is always done; the inbox has no done signal yet, so its Connect
+# Sam) is greeted by name and sees the checklist card with the web card's items (voice last: locked
+# until a speaker or computer exists, then Open goes to Your voice). The phone item is always done; the inbox has no done signal yet, so its Connect
 # button is always there and opens Connect your inbox and calendar (connect-inbox.yaml). Hide for now removes the card and it stays hidden
 # after the app restarts (kept per user on the phone).
 tags:
@@ -29,10 +29,15 @@ env:
 - assertVisible: "Get more out of Jarvis"
 - assertVisible:
     id: "checklist-count"
-    text: ". of 5"
+    text: ". of 6"
 - assertVisible: "Joined Avery Household"
-- assertNotVisible: ".*Teach Jarvis.*voice.*"
 - takeScreenshot: household-checklist
+- scrollUntilVisible:
+    element:
+      id: "checklist-item-voice"
+    direction: DOWN
+- assertVisible: "Teach Jarvis everyone’s voice"
+- takeScreenshot: household-checklist-voice
 
 # Connect → Connect your inbox and calendar
 - tapOn:

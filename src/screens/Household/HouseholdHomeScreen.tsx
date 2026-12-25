@@ -103,6 +103,7 @@ const HouseholdHomeScreen = () => {
     else if (id === 'inbox') navigation.navigate('ConnectPick');
     else if (id === 'speaker') navigation.navigate('Main', { screen: 'DevicesTab', params: { screen: 'AddDevice' } });
     else if (id === 'computer') navigation.navigate('AddComputer');
+    else if (id === 'voice') navigation.navigate('VoiceProfile');
   };
   const firstName = (state.user?.display_name || state.user?.username || '').trim().split(' ')[0];
 

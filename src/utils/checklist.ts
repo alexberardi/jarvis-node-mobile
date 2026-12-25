@@ -4,18 +4,20 @@
  * rules) so the two cards agree. Pure, so the card and its tests share it.
  *
  * On the phone the phone item is always done: you are reading this on it. The inbox has no
- * signal yet (none on the web either), so it never ticks. The voice item is left out until
- * simple setup step 6 brings voice enrollment to the phone.
+ * signal yet (none on the web either), so it never ticks. The voice item stays locked, and
+ * last, until a node or agent exists, and never ticks (as on the web).
  */
 
-export type ChecklistId = 'phone' | 'family' | 'inbox' | 'speaker' | 'computer';
+export type ChecklistId = 'phone' | 'family' | 'inbox' | 'speaker' | 'computer' | 'voice';
 
 export interface ChecklistItem {
   id: ChecklistId;
   name: string;
   line2: string;
   done: boolean;
-  /** The button; none when the item is done. */
+  /** Not open yet: shown dimmed, with no button. */
+  locked: boolean;
+  /** The button; none when the item is done or locked. */
   cta?: string;
 }
 
@@ -28,7 +30,7 @@ export interface ChecklistFacts {
   members: number;
 }
 
-type Def = Omit<ChecklistItem, 'done'> & { done?: boolean; doneLine?: string };
+type Def = Omit<ChecklistItem, 'done' | 'locked'> & { done?: boolean; locked?: boolean; doneLine?: string };
 
 export function checklist({ householdName, nodeKinds, members }: ChecklistFacts): {
   items: ChecklistItem[];
@@ -74,9 +76,24 @@ export function checklist({ householdName, nodeKinds, members }: ChecklistFacts)
       done: computer,
       doneLine: 'Jarvis is on a computer in your home',
     },
+    nodeKinds.length > 0
+      ? {
+          id: 'voice',
+          name: 'Teach Jarvis everyone’s voice',
+          line2: 'Each person says a few sentences on a speaker or computer, so Jarvis knows who’s asking.',
+          cta: 'Open',
+        }
+      : {
+          id: 'voice',
+          name: 'Teach Jarvis everyone’s voice',
+          line2: 'Opens once a speaker or this computer can hear the room, so Jarvis knows who’s asking.',
+          locked: true,
+        },
   ];
-  const items = defs.map(({ doneLine, done = false, ...d }): ChecklistItem =>
-    done ? { id: d.id, name: d.name, line2: doneLine ?? d.line2, done } : { ...d, done },
-  );
+  const items = defs.map(({ doneLine, done = false, locked = false, ...d }): ChecklistItem => {
+    if (done) return { id: d.id, name: d.name, line2: doneLine ?? d.line2, done, locked };
+    if (locked) return { id: d.id, name: d.name, line2: d.line2, done, locked };
+    return { ...d, done, locked };
+  });
   return { items, done: items.filter((i) => i.done).length, total: items.length };
 }
