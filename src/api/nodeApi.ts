@@ -221,7 +221,7 @@ export const sendProblemReport = async (nodeId: string, lightOn: boolean | null)
   return res.data.sent_to ?? [];
 };
 
-export const nodeErrorMessage =(err: unknown, fallback: string): string => {
+export const nodeErrorMessage = (err: unknown, fallback: string): string => {
   if (axios.isAxiosError(err)) {
     const d = (err.response?.data as { detail?: unknown } | undefined)?.detail;
     if (typeof d === 'string' && d.trim()) return d;

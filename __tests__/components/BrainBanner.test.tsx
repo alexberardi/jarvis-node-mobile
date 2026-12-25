@@ -82,6 +82,14 @@ describe('BrainBanner (N7, brain down)', () => {
     expect(screen.queryByTestId('brain-banner-credit')).toBeNull();
   });
 
+  it('offers no credit button for a problem other than credit, even with a billing page', async () => {
+    get.mockResolvedValue({ data: { brain_problem: { ...credit, kind: 'unreachable', reason: 'Claude is not answering.' } } });
+    renderBanner();
+
+    expect(await screen.findByText('Use a different brain')).toBeTruthy();
+    expect(screen.queryByTestId('brain-banner-credit')).toBeNull();
+  });
+
   it('shows nothing when the brain works (or the token is not the superuser’s)', async () => {
     get.mockResolvedValue({ data: { superuser: false } });
     renderBanner();
@@ -97,6 +105,9 @@ describe('BrainBanner (N7, brain down)', () => {
   });
 
   it('gives the screens below a top inset of 0 only while it shows', async () => {
+    // The jest.setup mock's inset is 0 already: give the status bar a height, so 0 means the override.
+    const statusBar = { top: 24, right: 0, bottom: 0, left: 0 };
+    jest.spyOn(require('react-native-safe-area-context'), 'useSafeAreaInsets').mockReturnValue(statusBar);
     const renderWith = () => {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       clients.push(client);
@@ -120,7 +131,7 @@ describe('BrainBanner (N7, brain down)', () => {
     const up = renderWith();
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
     expect(up.queryByTestId('brain-banner')).toBeNull();
-    expect(up.getByTestId('top')).toBeTruthy(); // the screens still render
+    expect(up.getByTestId('top')).toHaveTextContent('24'); // the screens keep the status bar's inset
   });
 
   it('does not ask while signed out, or on a server with no web app', async () => {
