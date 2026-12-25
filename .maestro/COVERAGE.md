@@ -21,7 +21,7 @@ reason is in its `properties.skip_reason`).
 | Settings/SettingsScreen: each seeded role's household and role | flow | auth-roles.yaml |
 | Settings/SettingsScreen: Delete Account | flow | subflows/delete-account.yaml (throwaway accounts only) |
 | Settings/HouseholdEditScreen: name, place, voice, web search, memory sections (no longer linked: Your home and Privacy replace them) | not tested | unreachable from the Household tab since simple setup 4d |
-| Settings/HouseholdEditScreen: members, role change, invite codes | flow | household-members.yaml, household-member-view.yaml |
+| Household/PeopleScreen: people in plain words, Edit (Guest end date and scopes, Child, Power User), invite, Advanced fold | flow | household-members.yaml, household-member-view.yaml, household-edit.yaml |
 | Settings/YourHomeScreen: house rules watches and errand-autonomy switches | flow | household-watches-errands.yaml (admin toggles), household-member-view.yaml (read only) |
 | Settings/PrivacyScreen: pantry switch | not tested | packages (user, 2026-10-17) |
 | Settings/HouseholdEditScreen: home presence (location) | not tested | needs a location fix; not in this piece |

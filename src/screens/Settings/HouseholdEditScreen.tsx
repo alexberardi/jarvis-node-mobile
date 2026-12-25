@@ -2,8 +2,7 @@ import Slider from '@react-native-community/slider';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Appbar, Button, Card, Chip, Dialog, IconButton, List, Portal, SegmentedButtons, Switch, Text, TextInput, useTheme } from 'react-native-paper';
-import Menu from '../../components/Menu';
+import { ActivityIndicator, Appbar, Button, Card, Chip, List, Portal, Switch, Text, TextInput, useTheme } from 'react-native-paper';
 
 import authApi from '../../api/authApi';
 import {
@@ -46,9 +45,8 @@ import {
   MIN_RADIUS_METERS,
   type HomeGeofence,
 } from '../../services/presenceService';
-import { displayNameOf, secondaryNameLine } from '../../utils/displayName';
-import { parseServerDate } from '../../utils/serverTime';
 import KeyboardSafeView from '../../components/KeyboardSafeView';
+import { listHouseholdMembers } from '../../api/householdApi';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'HouseholdEdit'>;
 
@@ -56,38 +54,12 @@ type MemoryKey = 'memory.enabled' | 'memory.extraction_enabled';
 // Watches and errand autonomy — both default off, admin-only to write.
 type AgentKey = 'watches.enabled' | 'errands.autonomous_enabled';
 
-interface Member {
-  user_id: number;
-  username: string;
-  display_name?: string | null;
-  email: string;
-  role: string;
-}
-
-interface InviteCode {
-  id: number;
-  code: string;
-  default_role: string;
-  max_uses: number | null;
-  use_count: number;
-  expires_at: string;
-  revoked: boolean;
-  created_at: string;
-}
-
 const SECTION_TITLES: Record<HouseholdSection, string> = {
   home: 'Home details',
   jarvis: 'Jarvis',
   knowledge: 'Knowledge',
   presence: 'Presence',
   calls: 'Phone calls',
-  members: 'Members',
-};
-
-const ROLE_LABELS: Record<string, string> = {
-  admin: 'Admin',
-  power_user: 'Power User',
-  member: 'Member',
 };
 
 const HouseholdEditScreen = ({ navigation, route }: Props) => {
@@ -158,54 +130,28 @@ const HouseholdEditScreen = ({ navigation, route }: Props) => {
   const [notifyBusy, setNotifyBusy] = useState(false);
   const [currentPresence, setCurrentPresence] = useState<{ state: 'home' | 'away'; ts: number } | null>(null);
 
-  // Members
-  const [members, setMembers] = useState<Member[]>([]);
-  const [roleMenuUser, setRoleMenuUser] = useState<number | null>(null);
-
-  // Invites
-  const [invites, setInvites] = useState<InviteCode[]>([]);
-  const [showCreateInvite, setShowCreateInvite] = useState(false);
-  const [inviteRole, setInviteRole] = useState('member');
-  const [inviteExpiry, setInviteExpiry] = useState('7');
-  const [inviteMaxUses, setInviteMaxUses] = useState('');
-  const [creatingInvite, setCreatingInvite] = useState(false);
-
-  // Leave household
-  const [leaving, setLeaving] = useState(false);
-
-  // Loading / error state for members + invites
-  const [membersLoading, setMembersLoading] = useState(true);
-  const [membersError, setMembersError] = useState<string | null>(null);
+  // The caller's role gates the admin controls (members and invites live on the People screen).
+  const [myRole, setMyRole] = useState<string | null>(null);
+  const [roleLoading, setRoleLoading] = useState(true);
 
   const headers = { Authorization: `Bearer ${authState.accessToken}` };
-  const currentUser = authState.user;
-  const currentMember = members.find((m) => m.user_id === currentUser?.id);
-  const isAdmin = currentMember?.role === 'admin';
-  const canInvite = isAdmin || currentMember?.role === 'power_user';
-  const canLeave = (authState.households?.length ?? 0) > 1;
+  const isAdmin = myRole === 'admin';
 
-  // Load members and invites — always fetch both, filter invite display via canInvite
-  const loadMembersAndInvites = useCallback(async () => {
-    setMembersLoading(true);
-    setMembersError(null);
+  const loadMyRole = useCallback(async () => {
+    setRoleLoading(true);
     try {
-      const [membersRes, invitesRes] = await Promise.all([
-        authApi.get<Member[]>(`/households/${householdId}/members`, { headers }),
-        authApi.get<InviteCode[]>(`/households/${householdId}/invites`, { headers }).catch(() => ({ data: [] as InviteCode[] })),
-      ]);
-      setMembers(membersRes.data);
-      setInvites(invitesRes.data);
+      const members = await listHouseholdMembers(householdId, authState.accessToken ?? '');
+      setMyRole(members.find((m) => m.user_id === authState.user?.id)?.role ?? null);
     } catch (error) {
-      console.error('[HouseholdEditScreen] Failed to load members/invites', error);
-      setMembersError('Could not load household data.');
+      console.error('[HouseholdEditScreen] Failed to load members', error);
     } finally {
-      setMembersLoading(false);
+      setRoleLoading(false);
     }
-  }, [householdId, authState.accessToken]);
+  }, [householdId, authState.accessToken, authState.user?.id]);
 
   useEffect(() => {
-    loadMembersAndInvites();
-  }, [loadMembersAndInvites]);
+    loadMyRole();
+  }, [loadMyRole]);
 
   // Load household-scoped feature settings (web search toggle)
   const loadHouseholdSettings = useCallback(async () => {
@@ -660,119 +606,6 @@ const HouseholdEditScreen = ({ navigation, route }: Props) => {
     }
   }, [householdId, name, householdName, headers, fetchHouseholds]);
 
-  // Change role
-  const handleChangeRole = useCallback(async (userId: number, role: string) => {
-    setRoleMenuUser(null);
-    try {
-      await authApi.patch(`/households/${householdId}/members/${userId}`, { role }, { headers });
-      setMembers((prev) => prev.map((m) => m.user_id === userId ? { ...m, role } : m));
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? 'Failed to update role';
-      Alert.alert('Error', msg);
-    }
-  }, [householdId, headers]);
-
-  // Remove member
-  const handleRemoveMember = useCallback((userId: number, email: string) => {
-    Alert.alert('Remove Member', `Remove ${email} from this household?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await authApi.delete(`/households/${householdId}/members/${userId}`, { headers });
-            setMembers((prev) => prev.filter((m) => m.user_id !== userId));
-          } catch (err: unknown) {
-            const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? 'Failed to remove';
-            Alert.alert('Error', msg);
-          }
-        },
-      },
-    ]);
-  }, [householdId, headers]);
-
-  // Create invite
-  const handleCreateInvite = useCallback(async () => {
-    setCreatingInvite(true);
-    try {
-      const body: Record<string, unknown> = {
-        default_role: inviteRole,
-        expires_in_days: parseInt(inviteExpiry, 10) || 7,
-      };
-      if (inviteMaxUses.trim()) {
-        body.max_uses = parseInt(inviteMaxUses, 10);
-      }
-      const res = await authApi.post<InviteCode>(`/households/${householdId}/invites`, body, { headers });
-      setInvites((prev) => [res.data, ...prev]);
-      setShowCreateInvite(false);
-      setInviteMaxUses('');
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? 'Failed to create invite';
-      Alert.alert('Error', msg);
-    } finally {
-      setCreatingInvite(false);
-    }
-  }, [householdId, inviteRole, inviteExpiry, inviteMaxUses, headers]);
-
-  // Leave household
-  const handleLeaveHousehold = useCallback(() => {
-    const isLastMember = members.length === 1;
-    const message = isLastMember
-      ? 'You are the only member. This household and all its nodes will be deleted.'
-      : 'You will lose access to this household\'s nodes and settings.';
-
-    Alert.alert('Leave Household', message, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Leave',
-        style: 'destructive',
-        onPress: async () => {
-          setLeaving(true);
-          try {
-            await authApi.post(`/households/${householdId}/leave`, {}, { headers });
-            fetchHouseholds();
-            navigation.goBack();
-          } catch (err: unknown) {
-            const msg = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? 'Failed to leave household';
-            Alert.alert('Error', msg);
-          } finally {
-            setLeaving(false);
-          }
-        },
-      },
-    ]);
-  }, [householdId, members.length, headers, fetchHouseholds, navigation]);
-
-  // Revoke invite
-  const handleRevokeInvite = useCallback((invite: InviteCode) => {
-    Alert.alert('Revoke Invite', `Revoke code ${invite.code}?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Revoke',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await authApi.delete(`/households/${householdId}/invites/${invite.id}`, { headers });
-            setInvites((prev) => prev.map((i) => i.id === invite.id ? { ...i, revoked: true } : i));
-          } catch {
-            Alert.alert('Error', 'Failed to revoke invite');
-          }
-        },
-      },
-    ]);
-  }, [householdId, headers]);
-
-  const formatExpiry = (iso: string) => {
-    const date = parseServerDate(iso) ?? new Date(iso);
-    const now = new Date();
-    if (date < now) return 'Expired';
-    const days = Math.ceil((date.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    if (days === 0) return 'Expires today';
-    if (days === 1) return 'Expires tomorrow';
-    return `Expires in ${days} days`;
-  };
-
   return (
     <KeyboardSafeView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
@@ -783,7 +616,7 @@ const HouseholdEditScreen = ({ navigation, route }: Props) => {
       <Portal.Host>
       <ScrollView
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={membersLoading} onRefresh={loadMembersAndInvites} />}
+        refreshControl={<RefreshControl refreshing={roleLoading} onRefresh={loadMyRole} />}
       >
         {show('home') && (
         <>
@@ -1360,214 +1193,7 @@ const HouseholdEditScreen = ({ navigation, route }: Props) => {
         </Card>
         </>
         )}
-
-        {show('members') && (
-        <>
-        {/* Members */}
-        <Card style={styles.card}>
-          <Card.Content>
-            <Text variant="titleMedium" style={styles.sectionTitle}>Members</Text>
-            {membersLoading && (
-              <View style={styles.loadingRow}>
-                <ActivityIndicator size="small" />
-                <Text variant="bodySmall" style={{ marginLeft: 8, opacity: 0.6 }}>Loading members...</Text>
-              </View>
-            )}
-            {membersError && !membersLoading && (
-              <View style={{ marginBottom: 12 }}>
-                <Text variant="bodySmall" style={{ color: theme.colors.error, marginBottom: 8 }}>{membersError}</Text>
-                <Button mode="outlined" compact onPress={loadMembersAndInvites}>Retry</Button>
-              </View>
-            )}
-            {!membersLoading && !membersError && members.map((m) => (
-              // collapsable={false}: Android flattens this plain row and hoists the role Chip out
-              // of it, which breaks the e2e flows' childOf member-row-* assertions.
-              <View key={m.user_id} style={styles.memberRow} testID={`member-row-${m.email}`} collapsable={false}>
-                <View style={{ flex: 1 }}>
-                  <Text variant="bodyMedium">{displayNameOf(m)}</Text>
-                  {!!secondaryNameLine(m) && (
-                    <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                      {secondaryNameLine(m)}
-                    </Text>
-                  )}
-                </View>
-                {isAdmin && m.user_id !== currentUser?.id ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Menu
-                      visible={roleMenuUser === m.user_id}
-                      onDismiss={() => setRoleMenuUser(null)}
-                      anchor={
-                        <Chip testID={`member-role-chip-${m.user_id}`} compact onPress={() => setRoleMenuUser(m.user_id)}>
-                          {ROLE_LABELS[m.role] || m.role}
-                        </Chip>
-                      }
-                    >
-                      <Menu.Item testID={`role-opt-${m.user_id}-admin`} title="Admin" onPress={() => handleChangeRole(m.user_id, 'admin')} />
-                      <Menu.Item testID={`role-opt-${m.user_id}-power_user`} title="Power User" onPress={() => handleChangeRole(m.user_id, 'power_user')} />
-                      <Menu.Item testID={`role-opt-${m.user_id}-member`} title="Member" onPress={() => handleChangeRole(m.user_id, 'member')} />
-                    </Menu>
-                    <IconButton
-                      testID={`member-remove-${m.user_id}`}
-                      icon="close"
-                      size={18}
-                      onPress={() => handleRemoveMember(m.user_id, m.email)}
-                    />
-                  </View>
-                ) : (
-                  <Chip testID={`member-role-${m.user_id}`} compact>{ROLE_LABELS[m.role] || m.role}</Chip>
-                )}
-              </View>
-            ))}
-          </Card.Content>
-        </Card>
-        </>
-        )}
-
-        {show('members') && (
-        <>
-        {/* Invite Codes */}
-        {canInvite && (
-          <Card style={styles.card}>
-            <Card.Content>
-              <View style={styles.inviteHeader}>
-                <Text variant="titleMedium" style={[styles.sectionTitle, { flex: 1, marginBottom: 0 }]}>
-                  Invite Codes
-                </Text>
-                <Button
-                  testID="invite-create-open"
-                  mode="contained-tonal"
-                  compact
-                  icon="plus"
-                  onPress={() => setShowCreateInvite(true)}
-                >
-                  Create
-                </Button>
-              </View>
-
-              {invites.length === 0 && (
-                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginTop: 8 }}>
-                  No invite codes yet. Create one to invite others to this household.
-                </Text>
-              )}
-
-              {invites.map((invite) => (
-                <View key={invite.id} style={styles.inviteRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text testID={`invite-code-${invite.id}`} variant="bodyMedium" style={{ fontFamily: 'monospace', letterSpacing: 2 }}>
-                      {invite.code}
-                    </Text>
-                    <View style={styles.inviteMeta}>
-                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                        {ROLE_LABELS[invite.default_role] || invite.default_role}
-                      </Text>
-                      <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-                        {invite.max_uses ? `${invite.use_count}/${invite.max_uses} used` : `${invite.use_count} used`}
-                      </Text>
-                      <Text variant="bodySmall" style={{ color: invite.revoked ? theme.colors.error : theme.colors.onSurfaceVariant }}>
-                        {invite.revoked ? 'Revoked' : formatExpiry(invite.expires_at)}
-                      </Text>
-                    </View>
-                  </View>
-                  {!invite.revoked && (
-                    <IconButton
-                      testID={`invite-revoke-${invite.id}`}
-                      icon="close"
-                      size={18}
-                      onPress={() => handleRevokeInvite(invite)}
-                    />
-                  )}
-                </View>
-              ))}
-            </Card.Content>
-          </Card>
-        )}
-        </>
-        )}
-
-        {show('members') && (
-        <>
-        {/* Leave Household */}
-        {canLeave && (
-          <Card style={[styles.card, { borderColor: theme.colors.error, borderWidth: 1 }]}>
-            <Card.Content>
-              <Text variant="titleSmall" style={{ color: theme.colors.error, marginBottom: 8 }}>
-                Danger Zone
-              </Text>
-              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 12 }}>
-                Leave this household. You'll lose access to its nodes and settings.
-                {members.length === 1 && ' This household will be deleted since you\'re the only member.'}
-              </Text>
-              <Button
-                testID="household-leave"
-                mode="outlined"
-                textColor={theme.colors.error}
-                style={{ borderColor: theme.colors.error }}
-                onPress={handleLeaveHousehold}
-                loading={leaving}
-                icon="logout"
-              >
-                Leave Household
-              </Button>
-            </Card.Content>
-          </Card>
-        )}
-        </>
-        )}
       </ScrollView>
-
-      {/* Create Invite Dialog */}
-      <Portal>
-        <Dialog visible={showCreateInvite} onDismiss={() => setShowCreateInvite(false)}>
-          <Dialog.Title>Create Invite Code</Dialog.Title>
-          <Dialog.Content>
-            <Text variant="bodySmall" style={{ marginBottom: 12, color: theme.colors.onSurfaceVariant }}>
-              Share the generated code with someone to let them join this household.
-            </Text>
-
-            <Text variant="labelMedium" style={styles.dialogLabel}>Default Role</Text>
-            <SegmentedButtons
-              value={inviteRole}
-              onValueChange={setInviteRole}
-              density="small"
-              buttons={[
-                { value: 'member', label: 'Member', testID: 'invite-role-member' },
-                { value: 'power_user', label: 'Power User', testID: 'invite-role-power_user' },
-              ]}
-            />
-
-            <Text variant="labelMedium" style={[styles.dialogLabel, { marginTop: 16 }]}>Expires In (days)</Text>
-            <SegmentedButtons
-              value={inviteExpiry}
-              onValueChange={setInviteExpiry}
-              density="small"
-              buttons={[
-                { value: '1', label: '1', testID: 'invite-expiry-1' },
-                { value: '7', label: '7', testID: 'invite-expiry-7' },
-                { value: '30', label: '30', testID: 'invite-expiry-30' },
-                { value: '90', label: '90', testID: 'invite-expiry-90' },
-              ]}
-            />
-
-            <TextInput
-              testID="invite-max-uses-input"
-              mode="outlined"
-              label="Max Uses (optional)"
-              value={inviteMaxUses}
-              onChangeText={setInviteMaxUses}
-              keyboardType="numeric"
-              dense
-              style={{ marginTop: 16 }}
-              placeholder="Unlimited"
-            />
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setShowCreateInvite(false)}>Cancel</Button>
-            <Button testID="invite-create-submit" onPress={handleCreateInvite} loading={creatingInvite} disabled={creatingInvite}>
-              Create
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
       </Portal.Host>
     </KeyboardSafeView>
   );
@@ -1592,24 +1218,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 8,
   },
-  memberRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#e0e0e0',
-  },
-  inviteHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
-  inviteRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#e0e0e0',
-  },
-  inviteMeta: { flexDirection: 'row', gap: 12, marginTop: 2 },
-  loadingRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
-  dialogLabel: { marginBottom: 6, fontWeight: '500' },
 });
 
 export default HouseholdEditScreen;
