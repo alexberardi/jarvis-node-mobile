@@ -39,9 +39,10 @@ tags:
 - evalScript: ${output.server = maestro.copiedText}
 # The field is at the bottom of the page: with the keyboard up it and Save stay on
 # screen (LandingScreen's KeyboardSafeView). Types the same address back in.
-- tapOn:
-    id: "server-url-input"
-- eraseText: 200
+- runFlow:
+    file: subflows/clear-field.yaml
+    env:
+      FIELD_ID: "server-url-input"
 - inputText: ${output.server}
 - assertVisible:
     id: "server-url-input"
