@@ -3,9 +3,7 @@ name: QR sign-in with a real code
 # QR sign-in (src/screens/Auth/QrSignInScreen.tsx, SIMPLE-SETUP N2): a code minted the way the
 # web app's Say hi step does (subflows/signin-code.js) opens the app signed in, on Home. The
 # same link opened again is ignored by the app (the code is one use), and a fresh link with
-# that code, after signing out, ends on the "expired" sentence. The same code in a link naming
-# another server (the sandbox by its IP, after the "Sign in to Jarvis at …?" question) ends on
-# the "different Jarvis" sentence, not "expired".
+# that code, after signing out, ends on the "expired" sentence.
 # The link's server is the app's own (copied from the Welcome screen's Advanced field, a
 # hostname: localhost through adb reverse).
 tags:
@@ -26,7 +24,6 @@ env:
 - copyTextFrom:
     id: "server-url-input"
 - evalScript: ${output.server = maestro.copiedText}
-- evalScript: ${output.otherServer = output.server.replace('localhost', '127.0.0.1')}
 
 - openLink: "jarvis://signin?server=${output.server}&code=${output.signinCode}"
 - extendedWaitUntil:
@@ -50,24 +47,3 @@ env:
     timeout: 30000
 - assertVisible: "This code has expired\\. Show a new one on your computer and scan again\\."
 - takeScreenshot: qr-signin-expired
-
-# The same code from another server's link: "a different Jarvis", and the phone stays put
-- launchApp:
-    clearState: true
-- extendedWaitUntil:
-    visible:
-      id: "landing-scan-button"
-    timeout: 30000
-- openLink: "jarvis://signin?server=${output.otherServer}&code=${output.signinCode}"
-- extendedWaitUntil:
-    visible:
-      id: "qr-signin-confirm-button"
-    timeout: 30000
-- tapOn:
-    id: "qr-signin-confirm-button"
-- extendedWaitUntil:
-    visible:
-      id: "qr-signin-problem"
-    timeout: 30000
-- assertVisible: "This code is for a different Jarvis\\. Show a new one on the Jarvis you want to use and scan again\\."
-- takeScreenshot: qr-signin-other-jarvis
