@@ -13,6 +13,31 @@ env:
   EMAIL: "test@jarvisautomation.io"
   PASSWORD: "DevPass123!"
 ---
+# A link to a Jarvis that refuses the connection (port 1) says the phone can't reach it, from a
+# fresh install, every time (#196: it crashed the app in 2 of 3 tries). Three tries on purpose.
+- repeat:
+    times: 3
+    commands:
+      - launchApp:
+          clearState: true
+      - extendedWaitUntil:
+          visible:
+            id: "landing-scan-button"
+          timeout: 30000
+      - openLink: "jarvis://signin?server=http://localhost:1&code=unreachableCode0123456789"
+      - extendedWaitUntil:
+          visible:
+            id: "qr-signin-confirm-button"
+          timeout: 30000
+      - tapOn:
+          id: "qr-signin-confirm-button"
+      - extendedWaitUntil:
+          visible:
+            id: "qr-signin-problem"
+          timeout: 30000
+      - assertVisible: "This phone can't reach your Jarvis\\. Make sure it's on the same Wi-Fi as your computer, then scan again\\."
+- takeScreenshot: qr-signin-unreachable
+
 - launchApp:
     clearState: true
 - runScript: subflows/signin-code.js
@@ -47,28 +72,3 @@ env:
     timeout: 30000
 - assertVisible: "This code has expired\\. Show a new one on your computer and scan again\\."
 - takeScreenshot: qr-signin-expired
-
-# A link to a Jarvis that refuses the connection (port 1) says the phone can't reach it, from a
-# fresh install, every time (#196: it crashed the app in 2 of 3 tries). Three tries on purpose.
-- repeat:
-    times: 3
-    commands:
-      - launchApp:
-          clearState: true
-      - extendedWaitUntil:
-          visible:
-            id: "landing-scan-button"
-          timeout: 30000
-      - openLink: "jarvis://signin?server=http://localhost:1&code=unreachableCode0123456789"
-      - extendedWaitUntil:
-          visible:
-            id: "qr-signin-confirm-button"
-          timeout: 30000
-      - tapOn:
-          id: "qr-signin-confirm-button"
-      - extendedWaitUntil:
-          visible:
-            id: "qr-signin-problem"
-          timeout: 30000
-      - assertVisible: "This phone can't reach your Jarvis\\. Make sure it's on the same Wi-Fi as your computer, then scan again\\."
-- takeScreenshot: qr-signin-unreachable
