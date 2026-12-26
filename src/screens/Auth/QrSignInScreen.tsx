@@ -172,9 +172,11 @@ const QrSignInScreen = ({ navigation }: Props) => {
     </Appbar.Header>
   );
 
+  // Each state is its own mount (key): swapping children in place made Fabric re-parent a View
+  // it had flattened, and confirm → working → problem within a frame crashed Android (#196).
   if (working) {
     return (
-      <View style={styles.container}>
+      <View key="working" style={styles.container}>
         {header}
         <View style={styles.center} testID="qr-signin-working">
           <ActivityIndicator size="large" />
@@ -186,7 +188,7 @@ const QrSignInScreen = ({ navigation }: Props) => {
 
   if (confirm?.server) {
     return (
-      <View style={styles.container}>
+      <View key="confirm" style={styles.container}>
         {header}
         <View style={styles.center}>
           <Text testID="qr-signin-confirm" variant="titleMedium" style={styles.sentence}>
@@ -207,7 +209,7 @@ const QrSignInScreen = ({ navigation }: Props) => {
 
   if (problem) {
     return (
-      <View style={styles.container}>
+      <View key="problem" style={styles.container}>
         {header}
         <View style={styles.center}>
           <Text testID="qr-signin-problem" variant="bodyLarge" style={styles.sentence}>
@@ -223,7 +225,7 @@ const QrSignInScreen = ({ navigation }: Props) => {
 
   if (!permission) {
     return (
-      <View style={styles.container}>
+      <View key="permission" style={styles.container}>
         {header}
         <View style={styles.center}>
           <ActivityIndicator size="large" />
@@ -234,7 +236,7 @@ const QrSignInScreen = ({ navigation }: Props) => {
 
   if (!permission.granted) {
     return (
-      <View style={styles.container}>
+      <View key="camera-denied" style={styles.container}>
         {header}
         <View style={styles.center}>
           <Text variant="bodyLarge" style={styles.sentence}>
@@ -249,7 +251,7 @@ const QrSignInScreen = ({ navigation }: Props) => {
   }
 
   return (
-    <View style={styles.container}>
+    <View key="camera" style={styles.container}>
       {header}
       <Text variant="bodyLarge" style={styles.intro}>
         Open Jarvis on your computer and point this phone at the sign-in code.
