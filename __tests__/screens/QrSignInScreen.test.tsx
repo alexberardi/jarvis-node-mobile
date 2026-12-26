@@ -8,6 +8,7 @@ import {
   clearPendingSignin,
   peekPendingSignin,
   setPendingSignin,
+  takePendingSignin,
 } from '../../src/utils/signinLink';
 
 const SERVER = 'http://192.168.1.20:7700';
@@ -167,8 +168,19 @@ describe('QrSignInScreen', () => {
     await act(async () => mockOnScan?.({ data: LINK }));
     await signIn(findByTestId);
 
-    expect(await screen.findByTestId('qr-signin-problem')).toHaveTextContent(PROBLEMS.expired);
+    expect(await screen.findByTestId('qr-signin-problem')).toHaveTextContent(PROBLEMS.otherJarvis);
     expect(mockSetManualUrl).not.toHaveBeenCalled();
+  });
+
+  it('says a code that was already used was used, not expired', () => {
+    setPendingSignin({ server: SERVER, code: CODE });
+    takePendingSignin();
+    const { getByTestId } = renderScreen();
+
+    act(() => mockOnScan?.({ data: LINK }));
+
+    expect(getByTestId('qr-signin-scan-error')).toHaveTextContent(PROBLEMS.used);
+    expect(mockLoginWithCode).not.toHaveBeenCalled();
   });
 
   it('leaves the phone on its old server when the new one does not answer', async () => {

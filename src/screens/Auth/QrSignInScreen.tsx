@@ -20,10 +20,13 @@ import {
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'QrSignIn'>;
 
-type Problem = 'expired' | 'unreachable' | 'failed' | 'noServer' | 'signedIn';
+type Problem = 'expired' | 'otherJarvis' | 'used' | 'unreachable' | 'failed' | 'noServer' | 'signedIn';
 
 export const PROBLEMS: Record<Problem, string> = {
   expired: 'This code has expired. Show a new one on your computer and scan again.',
+  otherJarvis:
+    'This code is for a different Jarvis. Show a new one on the Jarvis you want to use and scan again.',
+  used: 'This code was already used. Show a new one on your computer and scan again.',
   unreachable:
     "This phone can't reach your Jarvis. Make sure it's on the same Wi-Fi as your computer, then scan again.",
   failed: "Jarvis couldn't sign you in. Show a new code on your computer and scan again.",
@@ -63,9 +66,10 @@ const QrSignInScreen = ({ navigation }: Props) => {
   }, []);
 
   const failFromError = useCallback(
-    (err: unknown) => {
+    (err: unknown, otherServer = false) => {
       const response = (err as { response?: { status?: number } })?.response;
-      fail(!response ? 'unreachable' : response.status === 401 ? 'expired' : 'failed');
+      const refused = otherServer ? 'otherJarvis' : 'expired';
+      fail(!response ? 'unreachable' : response.status === 401 ? refused : 'failed');
     },
     [fail],
   );
@@ -104,7 +108,8 @@ const QrSignInScreen = ({ navigation }: Props) => {
         if (!target) return fail('unreachable');
         await loginWithCode(link.code, { configServiceUrl: link.server, authBaseUrl: target.authBaseUrl });
       } catch (err: unknown) {
-        return failFromError(err);
+        // A 401 here is the link's server refusing the code: say it's another Jarvis, not "expired".
+        return failFromError(err, true);
       }
       // Signed in on the link's server: point the app there. It remounts and restores the session.
       await setManualUrl(link.server);
@@ -145,7 +150,7 @@ const QrSignInScreen = ({ navigation }: Props) => {
         return;
       }
       if (!setPendingSignin(link)) {
-        setScanError(PROBLEMS.expired);
+        setScanError(PROBLEMS.used);
         return;
       }
       setScanError(null);

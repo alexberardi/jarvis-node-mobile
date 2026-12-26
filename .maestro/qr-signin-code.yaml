@@ -4,13 +4,11 @@ name: QR sign-in with a real code
 # web app's Say hi step does (subflows/signin-code.js) opens the app signed in, on Home. The
 # same link opened again is ignored by the app (the code is one use), and a fresh link with
 # that code, after signing out, ends on the "expired" sentence.
-# The link's server is the app's own (copied from the Welcome screen's Advanced field).
+# The link's server is the app's own (copied from the Welcome screen's Advanced field, a
+# hostname: localhost through adb reverse).
 tags:
   - auth
   - e2e
-  - skip
-properties:
-  skip_reason: "needs AUTH_URL (jarvisd's auth API, as the host sees it) in the runner's flow environment to mint the sign-in code; the runner (jarvis-server docs/decisions/2026-10-18-e2e-mobile-runner.md) passes none yet"
 env:
   EMAIL: "test@jarvisautomation.io"
   PASSWORD: "DevPass123!"
@@ -32,6 +30,7 @@ env:
     visible:
       id: "settings-button"
     timeout: 30000
+- takeScreenshot: qr-signin-signed-in
 
 # Signed out, the used code no longer works
 - runFlow: subflows/logout.yaml
@@ -47,3 +46,4 @@ env:
       id: "qr-signin-problem"
     timeout: 30000
 - assertVisible: "This code has expired\\. Show a new one on your computer and scan again\\."
+- takeScreenshot: qr-signin-expired
