@@ -152,15 +152,39 @@ it('shows the server refusal when the provider is not set up', async () => {
   expect(await s.findByText("Google sign-in isn't set up yet.")).toBeTruthy();
 });
 
-it("a member sees who to ask when a sign-in isn't set up, and no button", async () => {
-  mocked.listAccounts.mockResolvedValue([acct({ ready: false })]);
+it.each(['member', 'admin'])("%s: sees Google and Microsoft sign-in coming soon when they aren't ready, and no button", async (role) => {
+  mockRole = role;
+  mocked.listAccounts.mockResolvedValue([acct({ ready: false }), acct({ provider: 'microsoft', label: 'Microsoft', ready: false })]);
   const s = renderScreen();
-  expect(await s.findByText('Ask an admin to set up Google sign-in')).toBeTruthy();
-  expect(s.queryByTestId('account-google-sign-in')).toBeNull();
-  expect(s.queryByTestId('account-google-set-up')).toBeNull();
+  expect(await s.findByText('Google sign-in is coming soon')).toBeTruthy();
+  expect(s.getByText('Microsoft sign-in is coming soon')).toBeTruthy();
+  for (const p of ['google', 'microsoft']) {
+    expect(s.queryByTestId(`account-${p}-sign-in`)).toBeNull();
+    expect(s.queryByTestId(`account-${p}-set-up`)).toBeNull();
+  }
+  expect(s.queryByText(/client ID/i)).toBeNull();
 });
 
-it('an admin sets up a Google sign-in: the console, the redirect URL to copy, then the secret before the ID', async () => {
+it('a ready Google row says Continue with Google and starts the sign-in', async () => {
+  mocked.listAccounts.mockResolvedValue([acct({}), acct({ provider: 'microsoft', label: 'Microsoft' })]);
+  const s = renderScreen();
+  expect(await s.findByText('Continue with Google')).toBeTruthy();
+  expect(s.getByText('Continue with Microsoft')).toBeTruthy();
+  fireEvent.press(s.getByTestId('account-google-sign-in'));
+  await waitFor(() => expect(mocked.startAccountSignIn).toHaveBeenCalled());
+  expect(mocked.startAccountSignIn.mock.calls[0][1]).toBe('google');
+});
+
+it("a member gets no 'Use your own app' under Advanced", async () => {
+  mocked.listAccounts.mockResolvedValue([acct({ ready: false })]);
+  const s = renderScreen();
+  await s.findByText('Google sign-in is coming soon');
+  fireEvent.press(s.getByTestId('advanced-accounts-toggle'));
+  await s.findByTestId('account-google-callback');
+  expect(s.queryByTestId('account-google-own-app')).toBeNull();
+});
+
+it('an admin uses their own Google app from Advanced: the console, the redirect URL to copy, then the secret before the ID', async () => {
   mockRole = 'admin';
   mocked.listAccounts.mockResolvedValue([acct({ ready: false })]);
   const order: string[] = [];
@@ -168,9 +192,10 @@ it('an admin sets up a Google sign-in: the console, the redirect URL to copy, th
     order.push(`${p}.${field}`);
   });
   const s = renderScreen();
-  expect(await s.findByText('Not set up yet')).toBeTruthy();
+  expect(await s.findByText('Google sign-in is coming soon')).toBeTruthy();
   expect(s.queryByTestId('account-google-sign-in')).toBeNull();
-  fireEvent.press(s.getByTestId('account-google-set-up'));
+  fireEvent.press(s.getByTestId('advanced-accounts-toggle'));
+  fireEvent.press(await s.findByText('Use your own Google app'));
   expect(await s.findByText('Set up Google sign-in')).toBeTruthy();
   fireEvent.press(s.getByTestId('account-setup-console'));
   expect(Linking.openURL).toHaveBeenCalledWith('https://console.cloud.google.com/apis/credentials');
@@ -209,7 +234,8 @@ it('a failed save says so and keeps the set-up open', async () => {
   mocked.listAccounts.mockResolvedValue([acct({ provider: 'microsoft', label: 'Microsoft', ready: false })]);
   mocked.setAccountApp.mockRejectedValue({ response: { status: 500, data: { detail: 'boom' } } });
   const s = renderScreen();
-  fireEvent.press(await s.findByTestId('account-microsoft-set-up'));
+  fireEvent.press(await s.findByTestId('advanced-accounts-toggle'));
+  fireEvent.press(await s.findByTestId('account-microsoft-own-app'));
   fireEvent.press(await s.findByTestId('account-setup-console'));
   expect(Linking.openURL).toHaveBeenCalledWith(
     'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade',

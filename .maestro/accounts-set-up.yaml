@@ -1,10 +1,11 @@
 appId: com.jarvis.nodemobile
-name: Accounts, an admin sets up a sign-in that isn't set up
+name: Accounts, Microsoft is coming soon until an admin uses their own app from Advanced
 # Accounts (src/screens/Settings/AccountsScreen.tsx), as the seeded superuser (an admin): the
-# Microsoft row isn't set up on the sandbox, so it has Set up instead of Sign in. Set up shows
-# the three steps (where to make the app, the redirect URL with Copy, Client ID and secret);
-# Save writes accounts.microsoft.client_secret then .client_id and the row turns to Sign in.
-# subflows/reset-account-app.js clears the app before and after, so the sandbox stays not set up.
+# sandbox's jarvisd has no built-in Microsoft app, so the row says "Microsoft sign-in is coming
+# soon" with no button and no client ID form. Advanced > "Use your own Microsoft app" opens the
+# set-up (where to make the app, the redirect URL with Copy, Client ID and secret); Save writes
+# accounts.microsoft.client_secret then .client_id and the row turns to "Continue with Microsoft".
+# subflows/reset-account-app.js clears the app before and after, so the sandbox stays not ready.
 tags:
   - settings
   - household
@@ -24,14 +25,27 @@ env:
       ENTRY: "household-tile-accounts"
       WAIT_ID: "account-microsoft"
 - assertVisible:
-    id: "account-microsoft-set-up"
+    text: "Microsoft sign-in is coming soon"
 - assertNotVisible:
     id: "account-microsoft-sign-in"
-- assertVisible:
-    text: "Not set up yet"
-- takeScreenshot: accounts-set-up-row
-- tapOn:
+- assertNotVisible:
     id: "account-microsoft-set-up"
+- takeScreenshot: accounts-coming-soon
+- scrollUntilVisible:
+    element:
+      id: "advanced-accounts-toggle"
+    direction: DOWN
+- tapOn:
+    id: "advanced-accounts-toggle"
+- scrollUntilVisible:
+    element:
+      id: "account-microsoft-own-app"
+    direction: DOWN
+- assertVisible:
+    text: "Use your own Microsoft app"
+- takeScreenshot: accounts-advanced-own-app
+- tapOn:
+    id: "account-microsoft-own-app"
 - extendedWaitUntil:
     visible:
       text: "Set up Microsoft sign-in"
@@ -64,12 +78,17 @@ env:
 - tapOn:
     id: "account-setup-save"
 - extendedWaitUntil:
-    visible:
-      id: "account-microsoft-sign-in"
+    notVisible:
+      text: "Set up Microsoft sign-in"
     timeout: 15000
+- scrollUntilVisible:
+    element:
+      id: "account-microsoft-sign-in"
+    direction: UP
+    timeout: 15000
+- assertVisible:
+    text: "Continue with Microsoft"
 - assertNotVisible:
-    id: "account-microsoft-set-up"
-- assertNotVisible:
-    text: "Set up Microsoft sign-in"
+    text: "Microsoft sign-in is coming soon"
 - takeScreenshot: accounts-set-up-done
 - runScript: subflows/reset-account-app.js
