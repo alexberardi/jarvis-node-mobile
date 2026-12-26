@@ -19,7 +19,11 @@ const status = (a: Account, isAdmin: boolean): string => {
     const who = a.email ? `Signed in as ${a.email}` : 'Signed in';
     return a.home ? `${who} · the home's account` : who;
   }
-  if (!a.ready) return isAdmin ? 'Not set up yet' : `Ask an admin to set up ${a.label} sign-in`;
+  if (!a.ready) {
+    // Google and Microsoft come with Jarvis's own app when the server has one; nobody sets them up here.
+    if (a.provider !== 'spotify') return `${a.label} sign-in is coming soon`;
+    return isAdmin ? 'Not set up yet' : `Ask an admin to set up ${a.label} sign-in`;
+  }
   return a.home_set ? "Not signed in · speakers use the home's account for you" : 'Not signed in';
 };
 
@@ -127,7 +131,7 @@ const AccountsScreen = () => {
                   Sign out
                 </Button>
               )}
-              {isAdmin && !a.ready && !a.signed_in && (
+              {isAdmin && !a.ready && !a.signed_in && a.provider === 'spotify' && (
                 <Button mode="contained" icon="cog-outline" onPress={() => setSettingUp(a)} disabled={busy !== null}
                   testID={`account-${a.provider}-set-up`}>
                   Set up
@@ -136,7 +140,7 @@ const AccountsScreen = () => {
               {(a.signed_in ? a.needs_more : a.ready) && (
                 <Button mode="contained" icon="login" onPress={() => void signIn(a)} loading={busy === a.provider}
                   disabled={busy !== null || !a.ready} testID={`account-${a.provider}-sign-in`}>
-                  {a.signed_in ? 'Sign in again' : 'Sign in'}
+                  {a.signed_in ? 'Sign in again' : a.provider === 'spotify' ? 'Sign in' : `Continue with ${a.label}`}
                 </Button>
               )}
             </Card.Actions>
@@ -150,9 +154,8 @@ const AccountsScreen = () => {
         )}
         <ScreenAdvanced id="accounts">
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-            A household can use its own sign-in app for any of these instead of Jarvis Automation's. An admin enters
-            its client ID (and secret, if it has one) on Jarvis on your computer, and registers this redirect address
-            with it:
+            A household can use its own sign-in app for any of these instead of Jarvis Automation's, registered with
+            this redirect address:
           </Text>
           {items.map((a) => (
             <View key={a.provider} style={styles.gap}>
@@ -166,6 +169,12 @@ const AccountsScreen = () => {
                 </Text>
               ) : (
                 <Text variant="bodySmall" selectable testID={`account-${a.provider}-callback`}>{a.callback_url}</Text>
+              )}
+              {isAdmin && a.provider !== 'spotify' && (
+                <Button compact icon="cog-outline" style={{ alignSelf: 'flex-start' }} onPress={() => setSettingUp(a)}
+                  disabled={busy !== null} testID={`account-${a.provider}-own-app`}>
+                  {`Use your own ${a.label} app`}
+                </Button>
               )}
               {a.signed_in && a.scopes.length > 0 && (
                 <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -216,7 +225,7 @@ const SETUP: Record<string, { console: string; where: string; make: string }> = 
   },
 };
 
-/** An admin sets up a sign-in that isn't ready: the household's own app, in three steps. */
+/** An admin sets up the household's own app for a sign-in (Spotify's row, or Advanced for Google and Microsoft), in three steps. */
 const SetUpDialog = ({ account: a, hh, onClose, onSaved }: {
   account: Account; hh: string; onClose: () => void; onSaved: () => void;
 }) => {
