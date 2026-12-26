@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, render, fireEvent } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { Alert, KeyboardAvoidingView, ScrollView } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 
 import LandingScreen from '../../src/screens/Auth/LandingScreen';
@@ -167,6 +167,15 @@ describe('LandingScreen', () => {
       expect(queryByTestId('server-url-input')).toBeNull();
       expect(queryByText(SERVER)).toBeNull();
       expect(queryByText(/Config Service URL/i)).toBeNull();
+    });
+
+    it('keeps the address field above the keyboard: the screen sits in a padding KeyboardAvoidingView', () => {
+      const { UNSAFE_getByType } = renderLanding();
+      const kav = UNSAFE_getByType(KeyboardAvoidingView);
+
+      // padding on both platforms; iOS's default in KeyboardSafeView is none
+      expect(kav.props.behavior).toBe('padding');
+      expect(kav.findByType(ScrollView).props.keyboardShouldPersistTaps).toBe('handled');
     });
 
     it('opens by default when an address was set by hand', () => {

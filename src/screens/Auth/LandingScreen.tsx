@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../../auth/AuthContext';
+import KeyboardSafeView from '../../components/KeyboardSafeView';
 import { useConfig } from '../../contexts/ConfigContext';
 import { AuthStackParamList } from '../../navigation/types';
 import { useThemePreference } from '../../theme/ThemeProvider';
@@ -83,106 +84,109 @@ const LandingScreen = ({ navigation }: Props) => {
   };
 
   return (
-    <ScrollView
-      contentContainerStyle={[styles.container, { paddingTop: insets.top + 48 }]}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={[styles.topBar, { top: insets.top + 8 }]}>
-        <IconButton
-          icon={isDark ? 'weather-sunny' : 'weather-night'}
-          onPress={toggleTheme}
-          accessibilityLabel="Toggle dark mode"
-        />
-      </View>
+    // Advanced's server address is at the bottom of the page: keep it above the keyboard.
+    <KeyboardSafeView iosBehavior="padding">
+      <ScrollView
+        contentContainerStyle={[styles.container, { paddingTop: insets.top + 48 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[styles.topBar, { top: insets.top + 8 }]}>
+          <IconButton
+            icon={isDark ? 'weather-sunny' : 'weather-night'}
+            onPress={toggleTheme}
+            accessibilityLabel="Toggle dark mode"
+          />
+        </View>
 
-      <View style={styles.content}>
-        <Text variant="displaySmall" style={styles.title}>
-          Jarvis
-        </Text>
-        <Text variant="bodyLarge" style={styles.subtitle}>
-          Connect this phone to your home's Jarvis.
-        </Text>
-      </View>
+        <View style={styles.content}>
+          <Text variant="displaySmall" style={styles.title}>
+            Jarvis
+          </Text>
+          <Text variant="bodyLarge" style={styles.subtitle}>
+            Connect this phone to your home's Jarvis.
+          </Text>
+        </View>
 
-      {fallbackMessage && (
-        <HelperText testID="landing-unreachable" type="error" visible style={styles.centered}>
-          This phone can't reach your Jarvis right now. Check that it's on your home Wi-Fi.
-        </HelperText>
-      )}
-
-      <View style={styles.buttons}>
-        <Button
-          testID="landing-scan-button"
-          mode="contained"
-          icon="qrcode-scan"
-          onPress={() => navigation.navigate('QrSignIn')}
-        >
-          Scan the code
-        </Button>
-        <Text variant="bodySmall" style={[styles.centered, { color: theme.colors.onSurfaceVariant }]}>
-          Open Jarvis on your computer: it shows a code to scan.
-        </Text>
-        <Button testID="landing-register-button" mode="outlined" onPress={() => goTo('Register')}>
-          I have an invite
-        </Button>
-        <Button testID="landing-login-button" mode="text" onPress={() => goTo('Login')}>
-          Sign in with email
-        </Button>
-        {needsServer && !displayUrl && (
-          <HelperText testID="landing-needs-server" type="error" visible style={styles.centered}>
-            Scan the code on your computer first, or enter your server under Advanced.
+        {fallbackMessage && (
+          <HelperText testID="landing-unreachable" type="error" visible style={styles.centered}>
+            This phone can't reach your Jarvis right now. Check that it's on your home Wi-Fi.
           </HelperText>
         )}
-      </View>
 
-      <List.Accordion
-        testID="landing-advanced"
-        title="Advanced"
-        expanded={advancedOpen}
-        onPress={() => setAdvancedOpen((open) => !open)}
-        style={styles.advanced}
-      >
-        <View style={styles.advancedBody}>
-          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
-            The address of your Jarvis server's config service, if you can't scan the code.
+        <View style={styles.buttons}>
+          <Button
+            testID="landing-scan-button"
+            mode="contained"
+            icon="qrcode-scan"
+            onPress={() => navigation.navigate('QrSignIn')}
+          >
+            Scan the code
+          </Button>
+          <Text variant="bodySmall" style={[styles.centered, { color: theme.colors.onSurfaceVariant }]}>
+            Open Jarvis on your computer: it shows a code to scan.
           </Text>
-          <TextInput
-            testID="server-url-input"
-            mode="outlined"
-            label="Server address"
-            value={urlInput}
-            onChangeText={(text) => {
-              setUrlInput(text);
-              setUrlError(null);
-            }}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            placeholder="http://192.168.1.100:7700"
-          />
-          {urlError && (
-            <HelperText testID="server-url-error" type="error" visible>
-              {urlError}
+          <Button testID="landing-register-button" mode="outlined" onPress={() => goTo('Register')}>
+            I have an invite
+          </Button>
+          <Button testID="landing-login-button" mode="text" onPress={() => goTo('Login')}>
+            Sign in with email
+          </Button>
+          {needsServer && !displayUrl && (
+            <HelperText testID="landing-needs-server" type="error" visible style={styles.centered}>
+              Scan the code on your computer first, or enter your server under Advanced.
             </HelperText>
           )}
-          {fallbackMessage && (
-            <HelperText type="error" visible>
-              {fallbackMessage}
-            </HelperText>
-          )}
-          <View style={styles.advancedActions}>
-            {manualUrl && (
-              <Button testID="server-url-clear" onPress={handleClearUrl} textColor={theme.colors.error}>
-                Clear
-              </Button>
-            )}
-            <Button testID="server-url-save" mode="contained-tonal" onPress={handleSaveUrl}>
-              Save
-            </Button>
-          </View>
         </View>
-      </List.Accordion>
-    </ScrollView>
+
+        <List.Accordion
+          testID="landing-advanced"
+          title="Advanced"
+          expanded={advancedOpen}
+          onPress={() => setAdvancedOpen((open) => !open)}
+          style={styles.advanced}
+        >
+          <View style={styles.advancedBody}>
+            <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+              The address of your Jarvis server's config service, if you can't scan the code.
+            </Text>
+            <TextInput
+              testID="server-url-input"
+              mode="outlined"
+              label="Server address"
+              value={urlInput}
+              onChangeText={(text) => {
+                setUrlInput(text);
+                setUrlError(null);
+              }}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              placeholder="http://192.168.1.100:7700"
+            />
+            {urlError && (
+              <HelperText testID="server-url-error" type="error" visible>
+                {urlError}
+              </HelperText>
+            )}
+            {fallbackMessage && (
+              <HelperText type="error" visible>
+                {fallbackMessage}
+              </HelperText>
+            )}
+            <View style={styles.advancedActions}>
+              {manualUrl && (
+                <Button testID="server-url-clear" onPress={handleClearUrl} textColor={theme.colors.error}>
+                  Clear
+                </Button>
+              )}
+              <Button testID="server-url-save" mode="contained-tonal" onPress={handleSaveUrl}>
+                Save
+              </Button>
+            </View>
+          </View>
+        </List.Accordion>
+      </ScrollView>
+    </KeyboardSafeView>
   );
 };
 

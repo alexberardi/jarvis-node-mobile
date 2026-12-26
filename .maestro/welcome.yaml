@@ -37,6 +37,19 @@ tags:
 - copyTextFrom:
     id: "server-url-input"
 - evalScript: ${output.server = maestro.copiedText}
+# The field is at the bottom of the page: with the keyboard up it and Save stay on
+# screen (LandingScreen's KeyboardSafeView). Types the same address back in.
+- runFlow:
+    file: subflows/clear-field.yaml
+    env:
+      FIELD_ID: "server-url-input"
+- inputText: ${output.server}
+- assertVisible:
+    id: "server-url-input"
+- assertVisible:
+    id: "server-url-save"
+- takeScreenshot: welcome-server-url-keyboard
+- hideKeyboard
 
 # A sign-in link with a code the server doesn't know
 - openLink: "jarvis://signin?server=${output.server}&code=E2E-UNKNOWN-CODE-0000000000"
