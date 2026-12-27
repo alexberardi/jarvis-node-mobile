@@ -92,7 +92,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockSuper = false;
   api.listAccounts.mockResolvedValue([
-    acct({ signed_in: true, email: 'sam@gmail.com', package_scopes: ['gmail.modify'] }),
+    acct({ signed_in: true, email: 'sam@gmail.com', package_scopes: [{ scope: 'gmail.modify', package: 'gmail' }] }),
     acct({ provider: 'microsoft', label: 'Microsoft' }),
   ]);
   api.lookupMailSettings.mockResolvedValue(FASTMAIL);

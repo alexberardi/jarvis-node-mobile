@@ -32,6 +32,8 @@ export function useAccountSignIn(hh: string, setError: (msg: string) => void, re
   const [signingIn, setSigningIn] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
   const [linking, setLinking] = useState(false);
+  /** The provider just linked, for Accounts to offer the add-ons that use it; null once dismissed. */
+  const [offer, setOffer] = useState<string | null>(null);
 
   const signIn = async (a: Pick<Account, 'provider' | 'label'>) => {
     setSigningIn(a.provider);
@@ -70,6 +72,7 @@ export function useAccountSignIn(hh: string, setError: (msg: string) => void, re
     setError('');
     try {
       await (yes ? confirmAccount(p.hh, p.confirm) : cancelAccount(p.hh, p.confirm));
+      if (yes) setOffer(p.provider);
     } catch (err) {
       setError(settingErrorMessage(err, yes ? "Couldn't link the sign-in." : "Couldn't cancel the sign-in."));
     } finally {
@@ -96,5 +99,5 @@ export function useAccountSignIn(hh: string, setError: (msg: string) => void, re
     </Dialog>
   );
 
-  return { signIn, signingIn, linkDialog };
+  return { signIn, signingIn, linkDialog, offer, setOffer };
 }

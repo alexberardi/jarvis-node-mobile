@@ -13,6 +13,8 @@ export interface PackageSummary {
   icon_url: string;
   package_type: 'command' | 'bundle';
   components: PackageComponent[];
+  /** The account sign-ins the package uses (jarvis_package.yaml sign_ins); missing from older stores. */
+  sign_ins?: { provider: string; setting?: { key: string; value: string } }[];
 }
 
 export interface PackageComponent {

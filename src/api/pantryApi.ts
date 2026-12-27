@@ -43,6 +43,8 @@ export const browsePackages = async (params?: {
   sort?: 'popular' | 'newest' | 'name';
   page?: number;
   per_page?: number;
+  /** Only the packages whose sign_ins name this provider (jarvis-server #212). */
+  provider?: string;
 }): Promise<BrowseResponse> => {
   const res = await axios.get<BrowseResponse>(`${getBaseUrl()}/v1/commands`, {
     params,
