@@ -1,16 +1,19 @@
 import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Appbar, Avatar, Button, Card, Dialog, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Appbar, Avatar, Button, Card, Dialog, HelperText, List, Portal, Text, TextInput, useTheme } from 'react-native-paper';
 
 import { listAccounts, setAccountApp, setAccountHome, signOutAccount, type Account } from '../../api/accountsApi';
 import { settingErrorMessage } from '../../api/householdSettingsApi';
+import { browsePackages } from '../../api/pantryApi';
 import { useAuth } from '../../auth/AuthContext';
 import ScreenAdvanced from '../../components/ScreenAdvanced';
 import StatusTag from '../../components/StatusTag';
 import { useAccountSignIn } from '../../hooks/useAccountSignIn';
+import type { RootStackParamList } from '../../navigation/types';
 
 const PROVIDER_ICON: Record<string, string> = { google: 'google', microsoft: 'microsoft', spotify: 'spotify' };
 
@@ -36,7 +39,7 @@ const status = (a: Account, isAdmin: boolean): string => {
  * tokens, never the phone.
  */
 const AccountsScreen = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const theme = useTheme();
   const qc = useQueryClient();
   const { state } = useAuth();
@@ -49,7 +52,7 @@ const AccountsScreen = () => {
   const [signingOut, setSigningOut] = useState<Account | null>(null);
   const [settingUp, setSettingUp] = useState<Account | null>(null);
   const reload = () => qc.invalidateQueries({ queryKey: key });
-  const { signIn, signingIn, linkDialog } = useAccountSignIn(hh, setError, reload);
+  const { signIn, signingIn, linkDialog, offer, setOffer } = useAccountSignIn(hh, setError, reload);
 
   const signOut = async () => {
     const a = signingOut;
@@ -83,6 +86,8 @@ const AccountsScreen = () => {
   const busy = ownBusy ?? signingIn;
   const items = q.data ?? [];
   const spotify = items.find((a) => a.provider === 'spotify');
+  const offered = offer ? items.find((a) => a.provider === offer) : undefined;
+  const role = state.households.find((h) => h.id === hh)?.role;
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
@@ -146,6 +151,11 @@ const AccountsScreen = () => {
             </Card.Actions>
           </Card>
         ))}
+        {offered && (
+          <UseWithOffer account={offered} canInstall={role === 'admin' || role === 'power_user'} onClose={() => setOffer(null)}
+            onInstall={(commandName) =>
+              navigation.navigate('Main', { screen: 'StoreTab', params: { screen: 'StoreDetail', params: { commandName } } })} />
+        )}
         {spotify?.ready && !spotify.signed_in && (
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} testID="accounts-spotify-limit">
             Spotify lets in only the people your home has added to its Spotify app, up to 25. If Spotify turns you away,
@@ -203,6 +213,51 @@ const AccountsScreen = () => {
         )}
       </Portal>
     </View>
+  );
+};
+
+/**
+ * UseWithOffer lists the Pantry add-ons that use a sign-in just linked (jarvis-server #212's list), each
+ * with Install (the store's own page installs it), or On when this member's add-ons already use it.
+ * Installing is for admins and power users, as in the store; a member is told to ask an admin.
+ * Nothing shows when there are none or the Pantry can't be read: the sign-in itself went through.
+ */
+const UseWithOffer = ({ account, canInstall, onClose, onInstall }: {
+  account: Account; canInstall: boolean; onClose: () => void; onInstall: (commandName: string) => void;
+}) => {
+  const theme = useTheme();
+  const list = useQuery({
+    queryKey: ['store', 'provider', account.provider],
+    queryFn: () => browsePackages({ provider: account.provider }),
+    retry: false,
+  });
+  // Pantry filters by ?provider=; checked again here in case a store ignores it.
+  const pkgs = (list.data?.commands ?? []).filter((p) => p.sign_ins?.some((s) => s.provider === account.provider));
+  if (pkgs.length === 0) return null;
+  const on = new Set((account.package_scopes ?? []).map((s) => s.package));
+  return (
+    <Card mode="outlined" style={styles.card} testID="account-offer">
+      <Card.Title title={`Use your ${account.label} account with:`} titleVariant="titleSmall" />
+      {pkgs.map((p) => (
+        <List.Item key={p.command_name} title={p.display_name} description={p.description} descriptionNumberOfLines={2}
+          right={() => on.has(p.command_name) ? (
+            <View style={styles.offerEnd} testID={`account-offer-${p.command_name}-on`}><StatusTag label="On" tone="ok" /></View>
+          ) : canInstall ? (
+            <Button mode="contained" compact style={styles.offerEnd} onPress={() => onInstall(p.command_name)}
+              accessibilityLabel={`Install ${p.display_name}`} testID={`account-offer-${p.command_name}-install`}>
+              Install
+            </Button>
+          ) : (
+            <Text variant="bodySmall" style={[styles.offerEnd, { color: theme.colors.onSurfaceVariant }]}
+              testID={`account-offer-${p.command_name}-ask`}>
+              Ask an admin
+            </Text>
+          )} />
+      ))}
+      <Card.Actions>
+        <Button onPress={onClose} testID="account-offer-not-now">Not now</Button>
+      </Card.Actions>
+    </Card>
   );
 };
 
@@ -310,6 +365,7 @@ const styles = StyleSheet.create({
   setup: { paddingVertical: 12 },
   step: { marginBottom: 8 },
   input: { marginTop: 8 },
+  offerEnd: { alignSelf: 'center' },
 });
 
 export default AccountsScreen;

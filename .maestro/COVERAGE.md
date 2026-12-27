@@ -51,6 +51,7 @@ reason is in its `properties.skip_reason`).
 | Settings/AccountsScreen: list | flow | simple-setup-screens.yaml |
 | Settings/AccountsScreen: Google/Microsoft "coming soon" row, Advanced > Use your own Microsoft app (admin), then "Continue with Microsoft" | flow | accounts-set-up.yaml (the built-in "Continue with" state and the member view: Jest AccountsScreen.test.tsx) |
 | Settings/AccountsScreen: a real Google or Microsoft sign-in | not tested | needs the user's own account (real_account) |
+| Settings/AccountsScreen: after Link, "Use your <account> account with:" (Install, On, Ask an admin, Not now) | not tested | needs a finished Google or Microsoft sign-in, which the emulator can't fake (no stubbed provider page); Jest AccountsScreen.test.tsx covers it |
 | Connect/ConnectScreens: ConnectPick, ConnectAccount (Google), ConnectApple, ConnectOther (lookup, Advanced) | flow | connect-inbox.yaml, household-checklist.yaml |
 | Connect/ConnectScreens: a real sign-in, a real app password and saving to the add-ons | not tested | needs the user's own account (real_account); saving: Jest flow connectFlow |
 | Settings/UpdatesHealthScreen | flow | simple-setup-screens.yaml |

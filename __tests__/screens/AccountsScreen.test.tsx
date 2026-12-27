@@ -9,8 +9,11 @@ import { Linking } from 'react-native';
 import AccountsScreen from '../../src/screens/Settings/AccountsScreen';
 import { lightTheme } from '../../src/theme';
 import * as api from '../../src/api/accountsApi';
+import { browsePackages } from '../../src/api/pantryApi';
 
-jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: jest.fn(), goBack: jest.fn() }) }));
+const mockNavigate = jest.fn();
+jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }) }));
+jest.mock('../../src/api/pantryApi', () => ({ browsePackages: jest.fn() }));
 let mockRole = 'member';
 jest.mock('../../src/auth/AuthContext', () => ({
   useAuth: () => ({ state: { activeHouseholdId: 'hh', households: [{ id: 'hh', role: mockRole }] } }),
@@ -29,6 +32,7 @@ jest.mock('../../src/api/accountsApi', () => ({
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 const mocked = api as jest.Mocked<typeof api>;
 const browser = WebBrowser.openAuthSessionAsync as jest.Mock;
+const browse = browsePackages as jest.Mock;
 // What jarvisd's callback ends on after a finished sign-in (jarvis-server #989).
 const DONE = 'jarvis://auth-complete?provider=google&confirm=abc';
 const LINK_Q = 'Link sam@gmail.com to Sam in Home?';
@@ -73,6 +77,7 @@ beforeEach(() => {
   mocked.cancelAccount.mockResolvedValue(undefined);
   mocked.setAccountApp.mockResolvedValue(undefined);
   jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  browse.mockResolvedValue({ commands: [], total: 0, page: 1, per_page: 20 });
 });
 
 it('lists the accounts with who is signed in', async () => {
@@ -345,4 +350,90 @@ it("explains Spotify's own app and its redirect URL under Advanced", async () =>
   expect(s.getByText(/Spotify needs your home's own app \(developer\.spotify\.com\)/)).toBeTruthy();
   expect(s.getByText(/add each person's Spotify email under its Users and Access, up to 25/)).toBeTruthy();
   expect(s.getAllByText('http://10.0.0.5:7700/cc/spotify/cb')).toHaveLength(1);
+});
+
+// Item 213 (the phone half of jarvis-server #212): a linked sign-in offers the add-ons that use it.
+describe('the add-ons offer after linking', () => {
+  const pkg = (command_name: string, display_name: string, provider: string) => ({
+    command_name, display_name, description: `${display_name} for Jarvis`, sign_ins: [{ provider }],
+  });
+  const linkGoogle = async () => {
+    const s = await signInGoogle();
+    fireEvent.press(await s.findByTestId('account-link-confirm'));
+    await waitFor(() => expect(mocked.confirmAccount).toHaveBeenCalled());
+    return s;
+  };
+  beforeEach(() => {
+    mockRole = 'admin';
+    browse.mockResolvedValue({
+      commands: [pkg('gmail', 'Gmail', 'google'), pkg('gcal', 'Google Calendar', 'google'), pkg('outlook', 'Outlook', 'microsoft')],
+      total: 3, page: 1, per_page: 20,
+    });
+    // Once linked, Google is signed in and Gmail already uses it.
+    mocked.listAccounts.mockImplementation(async () => [
+      mocked.confirmAccount.mock.calls.length
+        ? acct({ signed_in: true, email: 'sam@gmail.com', package_scopes: [{ scope: 'gmail.modify', package: 'gmail' }] })
+        : acct({}),
+    ]);
+  });
+
+  it("lists only that provider's add-ons: On for an installed one, Install opens the store's page", async () => {
+    const s = await linkGoogle();
+    expect(await s.findByText('Use your Google account with:')).toBeTruthy();
+    expect(browse).toHaveBeenCalledWith({ provider: 'google' });
+    expect(s.getByText('Google Calendar')).toBeTruthy();
+    expect(s.queryByText('Outlook')).toBeNull(); // a store that ignores ?provider= is filtered here
+    expect(s.getByTestId('account-offer-gmail-on')).toBeTruthy();
+    expect(s.queryByTestId('account-offer-gmail-install')).toBeNull();
+    fireEvent.press(s.getByTestId('account-offer-gcal-install'));
+    expect(mockNavigate).toHaveBeenCalledWith('Main', {
+      screen: 'StoreTab', params: { screen: 'StoreDetail', params: { commandName: 'gcal' } },
+    });
+  });
+
+  it('shows a member the add-ons too, asking an admin to install them', async () => {
+    mockRole = 'member';
+    const s = await linkGoogle();
+    expect(await s.findByText('Use your Google account with:')).toBeTruthy();
+    expect(s.queryByTestId('account-offer-gcal-install')).toBeNull();
+    expect(s.getByTestId('account-offer-gcal-ask')).toBeTruthy();
+    expect(s.getByTestId('account-offer-gmail-on')).toBeTruthy();
+  });
+
+  it('Not now hides the offer', async () => {
+    const s = await linkGoogle();
+    fireEvent.press(await s.findByTestId('account-offer-not-now'));
+    await waitFor(() => expect(s.queryByText('Use your Google account with:')).toBeNull());
+  });
+
+  it('shows nothing when no add-on uses the sign-in', async () => {
+    browse.mockResolvedValue({ commands: [pkg('outlook', 'Outlook', 'microsoft')], total: 1, page: 1, per_page: 20 });
+    const s = await linkGoogle();
+    await waitFor(() => expect(browse).toHaveBeenCalled());
+    expect(s.queryByTestId('account-offer')).toBeNull();
+  });
+
+  it("shows nothing, and no error, when the store can't be read", async () => {
+    browse.mockRejectedValue(new Error('offline'));
+    const s = await linkGoogle();
+    await waitFor(() => expect(browse).toHaveBeenCalled());
+    expect(s.queryByTestId('account-offer')).toBeNull();
+    expect(s.queryByTestId('accounts-error')).toBeNull();
+  });
+
+  it('Cancel offers nothing', async () => {
+    const s = await signInGoogle();
+    fireEvent.press(await s.findByTestId('account-link-cancel'));
+    await waitFor(() => expect(mocked.cancelAccount).toHaveBeenCalled());
+    expect(browse).not.toHaveBeenCalled();
+    expect(s.queryByTestId('account-offer')).toBeNull();
+  });
+
+  it('a link that fails offers nothing', async () => {
+    mocked.confirmAccount.mockRejectedValue(EXPIRED);
+    const s = await linkGoogle();
+    await s.findByTestId('accounts-error');
+    expect(browse).not.toHaveBeenCalled();
+    expect(s.queryByTestId('account-offer')).toBeNull();
+  });
 });

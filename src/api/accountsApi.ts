@@ -29,7 +29,7 @@ export interface Account {
   /** The household has a home sign-in for this provider. */
   home_set?: boolean;
   /** Scopes the installed add-ons ask of this provider; empty when none needs it (no Email or Calendar add-on). */
-  package_scopes?: string[];
+  package_scopes?: { scope: string; package: string }[];
   /** The provider's app has no client secret (Spotify, PKCE). */
   public?: boolean;
 }
