@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Avatar, Button, Card, Dialog, HelperText, List, Portal, Text, TextInput, useTheme } from 'react-native-paper';
 
@@ -14,6 +14,7 @@ import ScreenAdvanced from '../../components/ScreenAdvanced';
 import StatusTag from '../../components/StatusTag';
 import { useAccountSignIn } from '../../hooks/useAccountSignIn';
 import type { RootStackParamList } from '../../navigation/types';
+import { loadPantryStores, usePantryStores } from '../../services/pantryStores';
 
 const PROVIDER_ICON: Record<string, string> = { google: 'google', microsoft: 'microsoft', spotify: 'spotify' };
 
@@ -152,7 +153,7 @@ const AccountsScreen = () => {
           </Card>
         ))}
         {offered && (
-          <UseWithOffer account={offered} canInstall={role === 'admin' || role === 'power_user'} onClose={() => setOffer(null)}
+          <UseWithOffer account={offered} hh={hh} canInstall={role === 'admin' || role === 'power_user'} onClose={() => setOffer(null)}
             onInstall={(commandName) =>
               navigation.navigate('Main', { screen: 'StoreTab', params: { screen: 'StoreDetail', params: { commandName } } })} />
         )}
@@ -222,13 +223,20 @@ const AccountsScreen = () => {
  * Installing is for admins and power users, as in the store; a member is told to ask an admin.
  * Nothing shows when there are none or the Pantry can't be read: the sign-in itself went through.
  */
-const UseWithOffer = ({ account, canInstall, onClose, onInstall }: {
-  account: Account; canInstall: boolean; onClose: () => void; onInstall: (commandName: string) => void;
+const UseWithOffer = ({ account, hh, canInstall, onClose, onInstall }: {
+  account: Account; hh: string; canInstall: boolean; onClose: () => void; onInstall: (commandName: string) => void;
 }) => {
   const theme = useTheme();
+  // The household's store list is read by the Pantry tab; on a fresh launch straight to Accounts
+  // it isn't yet, and browsePackages would ask the fallback Pantry (item 219).
+  const { store, loaded } = usePantryStores();
+  useEffect(() => {
+    if (!loaded && hh) void loadPantryStores(hh);
+  }, [loaded, hh]);
   const list = useQuery({
-    queryKey: ['store', 'provider', account.provider],
+    queryKey: ['store', 'provider', account.provider, store?.url],
     queryFn: () => browsePackages({ provider: account.provider }),
+    enabled: loaded,
     retry: false,
   });
   // Pantry filters by ?provider=; checked again here in case a store ignores it.

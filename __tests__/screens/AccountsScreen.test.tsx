@@ -10,10 +10,16 @@ import AccountsScreen from '../../src/screens/Settings/AccountsScreen';
 import { lightTheme } from '../../src/theme';
 import * as api from '../../src/api/accountsApi';
 import { browsePackages } from '../../src/api/pantryApi';
+import { getHouseholdSettings } from '../../src/api/householdSettingsApi';
+import { activeStore, resetPantryStores } from '../../src/services/pantryStores';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({ useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }) }));
 jest.mock('../../src/api/pantryApi', () => ({ browsePackages: jest.fn() }));
+jest.mock('../../src/api/householdSettingsApi', () => ({
+  ...jest.requireActual('../../src/api/householdSettingsApi'),
+  getHouseholdSettings: jest.fn(),
+}));
 let mockRole = 'member';
 jest.mock('../../src/auth/AuthContext', () => ({
   useAuth: () => ({ state: { activeHouseholdId: 'hh', households: [{ id: 'hh', role: mockRole }] } }),
@@ -78,6 +84,8 @@ beforeEach(() => {
   mocked.setAccountApp.mockResolvedValue(undefined);
   jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
   browse.mockResolvedValue({ commands: [], total: 0, page: 1, per_page: 20 });
+  resetPantryStores();
+  (getHouseholdSettings as jest.Mock).mockResolvedValue({});
 });
 
 it('lists the accounts with who is signed in', async () => {
@@ -389,6 +397,23 @@ describe('the add-ons offer after linking', () => {
     expect(mockNavigate).toHaveBeenCalledWith('Main', {
       screen: 'StoreTab', params: { screen: 'StoreDetail', params: { commandName: 'gcal' } },
     });
+  });
+
+  // Item 219: on a fresh launch the Pantry tab never ran, so the household's store list was empty
+  // and the offer asked the fallback Pantry, which has none of the household's add-ons.
+  it("asks the household's own Pantry store, even before the Pantry tab was opened", async () => {
+    (getHouseholdSettings as jest.Mock).mockResolvedValue({
+      'pantry.stores': [{ id: 'p', name: 'Pantry', url: 'http://pantry.test' }],
+    });
+    let askedUrl: string | undefined;
+    browse.mockImplementation(async () => {
+      askedUrl = activeStore()?.url;
+      return { commands: [pkg('gcal', 'Google Calendar', 'google')], total: 1, page: 1, per_page: 20 };
+    });
+    const s = await linkGoogle();
+    expect(await s.findByTestId('account-offer')).toBeTruthy();
+    expect(getHouseholdSettings).toHaveBeenCalledWith('hh');
+    expect(askedUrl).toBe('http://pantry.test');
   });
 
   it('shows a member the add-ons too, asking an admin to install them', async () => {
