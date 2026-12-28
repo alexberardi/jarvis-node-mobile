@@ -262,6 +262,9 @@ export type RootStackParamList = {
   ConnectApple: undefined;
   ConnectOther: undefined;
   Errands: undefined;
+  /** Past chat conversations, newest first, and one of them read-only. */
+  ChatHistory: undefined;
+  Conversation: { id: string; nodeId?: string | null };
   /** The alarms on every speaker (PhoneAlarm). */
   Alarms: undefined;
 };

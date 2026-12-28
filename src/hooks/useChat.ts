@@ -19,6 +19,7 @@ import {
   sendChatMessage,
   warmupChat,
 } from '../api/chatApi';
+import type { ToolsChanged } from '../api/conversationsApi';
 import { useToolsVersion } from '../contexts/ToolsContext';
 
 function generateId(): string {
@@ -101,6 +102,11 @@ interface UseChatReturn {
   connectionError: string | null;
   sendMessage: (text: string, images?: OutgoingChatImages) => void;
   clearConversation: () => void;
+  /** Show a past, still-open conversation and send the next message into it (History's Continue).
+   * `onNodeId`: its node, when the caller is switching the selected node to it in the same update. */
+  continueConversation: (id: string, messages: ChatMessage[], toolsChanged?: ToolsChanged | null, onNodeId?: string | null) => void;
+  /** The node's tools changed since this conversation started: suggest a new one. */
+  toolsChanged: ToolsChanged | null;
   /** Manually re-run the tool fetch + warmup (wired to pull-to-refresh). */
   refreshTools: () => void;
 }
@@ -122,6 +128,7 @@ export function useChat({
   const [toolInfos, setToolInfos] = useState<ToolInfo[]>([]);
   const [toolsPending, setToolsPending] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [toolsChanged, setToolsChanged] = useState<ToolsChanged | null>(null);
   // Manual refresh trigger (pull-to-refresh) — bumping it re-runs the startup
   // effect, reusing its cancellation/teardown machinery.
   const [refreshNonce, setRefreshNonce] = useState(0);
@@ -402,6 +409,7 @@ export function useChat({
             if (event.conversation_id) {
               setConversationId(event.conversation_id);
             }
+            if (event.tools_changed) setToolsChanged(event.tools_changed);
             setMessages((prev) =>
               prev.map((msg) => {
                 if (msg.id === assistantIdRef.current) {
@@ -529,10 +537,25 @@ export function useChat({
     messagesStartedRef.current = false;
     setMessages([]);
     setConversationId(null);
+    setToolsChanged(null);
     setIsLoading(false);
     setWarmupState('idle');
     doWarmup();
   }, [doWarmup]);
+
+  const continueConversation = useCallback(
+    (id: string, past: ChatMessage[], changed?: ToolsChanged | null, onNodeId?: string | null) => {
+      abortRef.current?.abort();
+      // Started, so a warmup (incl. a re-run for this same node) keeps it instead of minting a new one.
+      messagesStartedRef.current = true;
+      conversationIdentityRef.current = `${onNodeId ?? nodeId}|${householdId}`;
+      setMessages(past);
+      setConversationId(id);
+      setToolsChanged(changed ?? null);
+      setIsLoading(false);
+    },
+    [nodeId, householdId],
+  );
 
   return {
     messages,
@@ -546,6 +569,8 @@ export function useChat({
     connectionError,
     sendMessage,
     clearConversation,
+    continueConversation,
+    toolsChanged,
     refreshTools,
   };
 }
