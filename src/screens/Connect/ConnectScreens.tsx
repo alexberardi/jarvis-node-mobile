@@ -18,7 +18,8 @@ import { joinNames, snapshotQueryKey, useCredentials } from '../Household/useCre
 /*
  * Connect your inbox and calendar (jarvis-server docs/SIMPLE-SETUP.md, Connect 1–4), the phone's
  * twin of the web's `pages/ConnectPage.tsx`, with its wording. Google and Microsoft are one shared
- * sign-in (N1). Apple and other inboxes need an app password, which is only ever typed here: it is
+ * sign-in (N1). The Google one covers only the calendar: Gmail needs Google's CASA audit, so the
+ * Email add-on keeps its own Connect Gmail sign-in. Apple and other inboxes need an app password, which is only ever typed here: it is
  * sealed for the nodes on this phone (decision 2026-10-14), so these screens finish what the web
  * can only explain.
  */
@@ -27,7 +28,7 @@ type Props<K extends keyof RootStackParamList> = NativeStackScreenProps<RootStac
 type Nav = Pick<NativeStackNavigationProp<RootStackParamList>, 'navigate' | 'popToTop'>;
 
 const OPTIONS = [
-  { to: 'google', mark: 'G', name: 'Google', sub: 'Gmail and Google Calendar' },
+  { to: 'google', mark: 'G', name: 'Google', sub: 'Google Calendar' },
   { to: 'apple', mark: 'A', name: 'Apple iCloud', sub: 'iCloud Mail and Calendar' },
   { to: 'microsoft', mark: 'M', name: 'Microsoft', sub: 'Outlook, Hotmail and Microsoft 365' },
   { to: 'other', mark: '@', name: 'Something else', sub: 'Yahoo, Proton, your work email and others' },
@@ -50,7 +51,7 @@ export const ConnectPickScreen = ({ navigation }: Props<'ConnectPick'>) => {
   const theme = useTheme();
   const accounts = useAccounts().data ?? [];
   return (
-    <SetupScreen title="Connect your inbox and calendar" intro="Where is your inbox? One sign-in connects your inbox and your calendar." testID="connect-pick">
+    <SetupScreen title="Connect your inbox and calendar" intro="Where is your inbox? Microsoft connects your mail and calendar with one sign-in. Google connects your calendar; Gmail connects through the Email add-on." testID="connect-pick">
       <Card mode="outlined">
         {OPTIONS.map((o) => {
           const a = accounts.find((x) => x.provider === o.to && x.signed_in);
@@ -69,11 +70,15 @@ export const ConnectPickScreen = ({ navigation }: Props<'ConnectPick'>) => {
   );
 };
 
-const USES = [
-  { name: 'Email', sub: 'Read and sort your email, and draft replies. Asks before sending.' },
-  { name: 'Calendar', sub: 'Tell you what’s on, and add events when you ask.' },
-  { name: 'Morning briefing', sub: 'Include today’s email and events in your briefing.' },
-];
+const CALENDAR = { name: 'Calendar', sub: 'Tell you what’s on, and add events when you ask.' };
+const USES = {
+  microsoft: [
+    { name: 'Email', sub: 'Read and sort your email, and draft replies. Asks before sending.' },
+    CALENDAR,
+    { name: 'Morning briefing', sub: 'Include today’s email and events in your briefing.' },
+  ],
+  google: [CALENDAR, { name: 'Morning briefing', sub: 'Include today’s events in your briefing.' }],
+};
 
 /** ConnectAccount is ConnectGoogle, and the same for Microsoft: one sign-in through Accounts (N1). */
 export const ConnectAccountScreen = ({ navigation, route }: Props<'ConnectAccount'>) => {
@@ -88,6 +93,7 @@ export const ConnectAccountScreen = ({ navigation, route }: Props<'ConnectAccoun
   const { signIn, signingIn, linkDialog } = useAccountSignIn(hh, setError, () => qc.invalidateQueries({ queryKey: ['accounts', hh] }));
   const name = provider === 'google' ? 'Google' : 'Microsoft';
   const a = list.data?.find((x) => x.provider === provider);
+  const google = provider === 'google';
 
   let action: React.ReactNode;
   if (list.isError) {
@@ -102,7 +108,9 @@ export const ConnectAccountScreen = ({ navigation, route }: Props<'ConnectAccoun
           <Card.Content style={styles.gap}>
             <Text variant="bodyMedium">
               {a.email ? `Signed in as ${a.email}.` : 'You’re signed in.'}{' '}
-              {a.package_scopes?.length ? 'Jarvis can now help with your email and calendar.' : 'Jarvis needs the Email and Calendar add-ons to help with them.'}
+              {a.package_scopes?.length
+                ? google ? 'Jarvis can now help with your calendar.' : 'Jarvis can now help with your email and calendar.'
+                : google ? 'Jarvis needs the Calendar add-on to help with it.' : 'Jarvis needs the Email and Calendar add-ons to help with them.'}
             </Text>
             {!a.package_scopes?.length && (
               <Button mode="outlined" testID="connect-account-addons" onPress={() => findAddons(navigation)}>Get them in Add-ons</Button>
@@ -137,10 +145,16 @@ export const ConnectAccountScreen = ({ navigation, route }: Props<'ConnectAccoun
   return (
     <SetupScreen title={`Connect ${name}`} intro="What Jarvis can help with once you sign in." testID="connect-account">
       <Card mode="outlined">
-        {USES.map((u) => <List.Item key={u.name} title={u.name} description={u.sub} descriptionNumberOfLines={3} />)}
+        {USES[provider].map((u) => <List.Item key={u.name} title={u.name} description={u.sub} descriptionNumberOfLines={3} />)}
       </Card>
-      <Text variant="bodySmall" style={muted}>These come from the Email and Calendar add-ons.</Text>
+      <Text variant="bodySmall" style={muted}>These come from the {google ? 'Calendar add-on' : 'Email and Calendar add-ons'}.</Text>
       <Button mode="text" compact style={styles.start} onPress={() => findAddons(navigation)}>See add-ons</Button>
+      {google && (
+        <>
+          <Text variant="bodySmall" style={muted}>Gmail connects separately through the Email add-on.</Text>
+          <Button mode="text" compact style={styles.start} testID="connect-account-email-addon" onPress={() => findAddons(navigation)}>Get the Email add-on</Button>
+        </>
+      )}
       {action}
       {!!error && <HelperText type="error" visible testID="connect-account-sign-in-error">{error}</HelperText>}
       <Portal>{linkDialog}</Portal>
@@ -357,8 +371,18 @@ export const ConnectOtherScreen = ({ navigation }: Props<'ConnectOther'>) => {
         <Card mode="outlined" testID="connect-other-provider">
           <Card.Title title={`That’s a ${name} address`} titleVariant="titleMedium" />
           <Card.Content style={styles.gap}>
-            <Text variant="bodyMedium">It connects with one sign-in.</Text>
-            <Button mode="outlined" testID="connect-other-use-provider" onPress={() => go(navigation, s.provider as Provider)}>Use {name} instead</Button>
+            {s.provider === 'google' ? (
+              <>
+                <Text variant="bodyMedium">Gmail connects through the Email add-on. Signing in with Google connects only your calendar.</Text>
+                <Button mode="contained-tonal" testID="connect-other-email-addon" onPress={() => findAddons(navigation)}>Get the Email add-on</Button>
+                <Button mode="outlined" testID="connect-other-use-provider" onPress={() => go(navigation, 'google')}>Connect Google Calendar</Button>
+              </>
+            ) : (
+              <>
+                <Text variant="bodyMedium">It connects with one sign-in.</Text>
+                <Button mode="outlined" testID="connect-other-use-provider" onPress={() => go(navigation, s.provider as Provider)}>Use {name} instead</Button>
+              </>
+            )}
           </Card.Content>
         </Card>
       ) : s && saved ? <Saved what="inbox" navigation={navigation} /> : s ? (
