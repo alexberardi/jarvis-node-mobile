@@ -203,7 +203,7 @@ describe('SecretEditDialog — "user" value type', () => {
 
   it('selecting a member and saving sends the member id as the value', async () => {
     const onSaved = jest.fn();
-    const { getByText, getByDisplayValue } = render(
+    const { getByText } = render(
       <SecretEditDialog {...userProps} householdMembers={members} onSaved={onSaved} />,
       { wrapper },
     );
