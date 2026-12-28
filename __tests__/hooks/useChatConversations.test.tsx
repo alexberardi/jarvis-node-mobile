@@ -69,3 +69,14 @@ it("a switch to the conversation's node does not swap in a freshly warmed one", 
   expect(result.current.conversationId).toBe('c-old');
   expect(result.current.messages).toEqual(PAST);
 });
+
+it("a New conversation's warmup that lands after Continue does not replace the continued one", async () => {
+  const { result } = await ready();
+  let land: (v: unknown) => void = () => {};
+  (warmupChat as jest.Mock).mockReturnValueOnce(new Promise((r) => (land = r)));
+  act(() => result.current.clearConversation());
+  act(() => result.current.continueConversation('c-old', PAST));
+  await act(async () => land({ conversation_id: 'warm-late', tools_loaded: 1 }));
+  expect(result.current.conversationId).toBe('c-old');
+  expect(result.current.warmupState).toBe('ready');
+});

@@ -523,7 +523,8 @@ export function useChat({
     // CC fetches tools from node via MQTT — no caching
     warmupChat(nodeId, householdId, undefined, undefined, timezone)
       .then((result) => {
-        setConversationId(result.conversation_id);
+        // A conversation continued (or started) meanwhile keeps its own id.
+        if (!messagesStartedRef.current) setConversationId(result.conversation_id);
         setToolCount(result.tools_loaded);
         setWarmupState('ready');
       })
