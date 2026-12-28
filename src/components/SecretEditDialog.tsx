@@ -86,6 +86,11 @@ const SecretEditDialog: React.FC<SecretEditDialogProps> = ({
   const [enumMenuVisible, setEnumMenuVisible] = useState(false);
   const [userMenuVisible, setUserMenuVisible] = useState(false);
 
+  const getPayload = (v: string) => ({
+    [secretKey]: v,
+    ...(scope === 'user' && authState.user?.id ? { __user_id__: String(authState.user.id) } : {}),
+  });
+
   const handleSave = async () => {
     setSaving(true);
     setError(null);
@@ -104,11 +109,7 @@ const SecretEditDialog: React.FC<SecretEditDialogProps> = ({
     }
 
     try {
-      const configData: Record<string, string> = { [secretKey]: finalValue };
-      if (scope === 'user' && authState.user?.id) {
-        configData.__user_id__ = String(authState.user.id);
-      }
-      await pushToTargets(configData);
+      await pushToTargets(getPayload(finalValue));
       onSaved();
 
       if (presets && presets[finalValue] && onPresetsAvailable) {
@@ -126,7 +127,7 @@ const SecretEditDialog: React.FC<SecretEditDialogProps> = ({
     setError(null);
 
     try {
-      await pushToTargets({ [secretKey]: '' });
+      await pushToTargets(getPayload(''));
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete');
