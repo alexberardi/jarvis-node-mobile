@@ -108,9 +108,10 @@ env:
 - assertVisible: "Connect Google Calendar"
 - assertNotVisible: "It connects with one sign-in."
 - takeScreenshot: connect-other-gmail
-- tapOn:
-    id: "connect-other-email"
-- eraseText: 20
+- runFlow:
+    file: subflows/clear-field.yaml
+    env:
+      FIELD_ID: "connect-other-email"
 - inputText: "sam@yahoo.com"
 - hideKeyboard
 - tapOn:
