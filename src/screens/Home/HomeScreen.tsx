@@ -621,6 +621,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
           <IconButton
             icon="plus-circle-outline"
             size={22}
+            style={styles.headerIcon}
             onPress={startNewConversation}
             iconColor={theme.colors.onSurface}
             accessibilityLabel="New conversation"
@@ -629,6 +630,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
           <IconButton
             icon="history"
             size={22}
+            style={styles.headerIcon}
             onPress={() => navigation.navigate('ChatHistory')}
             iconColor={theme.colors.onSurface}
             accessibilityLabel="Past conversations"
@@ -637,6 +639,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
           <IconButton
             icon="format-list-checks"
             size={22}
+            style={styles.headerIcon}
             onPress={() => navigation.navigate('Tasks')}
             iconColor={theme.colors.onSurface}
             accessibilityLabel="Jobs Jarvis does on its own"
@@ -645,6 +648,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
           <IconButton
             icon="web"
             size={22}
+            style={styles.headerIcon}
             onPress={() => navigation.navigate('Errands')}
             iconColor={theme.colors.onSurface}
             accessibilityLabel="Errands"
@@ -653,6 +657,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
           <IconButton
             icon="alarm"
             size={22}
+            style={styles.headerIcon}
             onPress={() => navigation.navigate('Alarms')}
             iconColor={theme.colors.onSurface}
             accessibilityLabel="Alarms"
@@ -662,6 +667,7 @@ const HomeScreen = ({ onBack }: { onBack?: () => void }) => {
             <IconButton
               icon="bell-outline"
               size={22}
+              style={styles.headerIcon}
               onPress={() => navigation.navigate('Inbox', { screen: 'InboxList' })}
               iconColor={theme.colors.onSurface}
               testID="inbox-button"
@@ -971,6 +977,8 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
+  // Six actions and the title share one row on a ~400 dp phone: no margins between them.
+  headerIcon: { margin: 0 },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
