@@ -22,6 +22,9 @@
  * auth-gated Auth->Main navigator swap.
  */
 
+import type { ChatMessage } from '../api/chatApi';
+import type { ToolsChanged } from '../api/conversationsApi';
+
 export type QuickOpenIntent = 'stt' | 'chat';
 
 /**
@@ -128,4 +131,28 @@ export const consumeChatDraft = (): string | null => {
   const d = draft;
   draft = null;
   return d;
+};
+
+// ── Continue a past conversation ─────────────────────────────────────────
+// History's Continue: the chat shows that conversation and sends into it. Rides the 'chat' intent
+// like the draft above.
+
+export interface ContinueChat {
+  id: string;
+  nodeId: string | null;
+  messages: ChatMessage[];
+  toolsChanged?: ToolsChanged | null;
+}
+
+let continuing: ContinueChat | null = null;
+
+export const openChatContinuing = (c: ContinueChat): void => {
+  continuing = c;
+  setPendingIntent('chat');
+};
+
+export const consumeContinueChat = (): ContinueChat | null => {
+  const c = continuing;
+  continuing = null;
+  return c;
 };

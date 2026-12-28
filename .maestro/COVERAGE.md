@@ -95,7 +95,8 @@ reason is in its `properties.skip_reason`).
 | Tasks/TasksScreen (Jobs Jarvis does on its own) | flow | tasks.yaml |
 | Errands/ErrandsScreen: empty state, the box drafts in chat (rows: ErrandsScreen.test.tsx) | flow | errands.yaml |
 | Alarms/AlarmsScreen: opens from Home, an unreachable speaker's line, + New, Or just say it (rows, switch, edit, delete, + New's speaker pick: AlarmsScreen.test.tsx) | flow | alarms.yaml |
-| Home/HomeScreen: thread history, Tasks' Edit draft | flow | tasks.yaml |
+| Home/HomeScreen: New conversation empties the chat, History button, Tasks' Edit draft | flow | tasks.yaml |
+| Chat/ChatHistoryScreen, Chat/ConversationScreen: History list, read-only conversation, Continue | flow | tasks.yaml |
 | Provisioning/*, ImportKey/ImportKeyScreen | skip | provisioning-devmode-happy-path.yaml, k2-crypto-roundtrip.yaml: need a dev-client build and the fake node (piece 7) |
 | SmartHome/*, CommandData/* | later | not in piece 6 |
 | Camera (Devices/CameraViewScreen, QR scan) | not tested | camera stays manual (user, 2026-10-17) |

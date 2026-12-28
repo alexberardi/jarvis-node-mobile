@@ -15,6 +15,8 @@ import SmartHomeSetupNavigator from './SmartHomeSetupNavigator';
 import NowPlayingScreen from '../screens/NowPlaying/NowPlayingScreen';
 import TasksScreen from '../screens/Tasks/TasksScreen';
 import ErrandsScreen from '../screens/Errands/ErrandsScreen';
+import ChatHistoryScreen from '../screens/Chat/ChatHistoryScreen';
+import ConversationScreen from '../screens/Chat/ConversationScreen';
 import AlarmsScreen from '../screens/Alarms/AlarmsScreen';
 import HouseholdEditScreen from '../screens/Settings/HouseholdEditScreen';
 import AccountsScreen from '../screens/Settings/AccountsScreen';
@@ -103,6 +105,8 @@ const RootNavigator = () => {
       <Stack.Screen name="ConnectApple" component={ConnectAppleScreen} />
       <Stack.Screen name="ConnectOther" component={ConnectOtherScreen} />
       <Stack.Screen name="Errands" component={ErrandsScreen} />
+      <Stack.Screen name="ChatHistory" component={ChatHistoryScreen} />
+      <Stack.Screen name="Conversation" component={ConversationScreen} />
       <Stack.Screen name="Alarms" component={AlarmsScreen} />
     </Stack.Navigator>
   );

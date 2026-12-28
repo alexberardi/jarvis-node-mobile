@@ -7,7 +7,6 @@
 
 import { getCommandCenterUrl } from '../config/serviceConfig';
 import apiClient, { refreshAuthToken } from './apiClient';
-import type { ThreadMessage } from './threadApi';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -51,8 +50,6 @@ export interface ChatMessage {
   traceSummary?: TraceSummary;
   /** Images the user attached (local URIs — the server does not persist them). */
   images?: ChatImageRef[];
-  /** Set on a message from the stored thread, shown above the open conversation. */
-  thread?: ThreadMessage;
 }
 
 /** A locally-held image shown in a chat bubble. */
@@ -127,6 +124,8 @@ export interface ChatStreamEvent {
   action_preview?: string;
   reasoning?: string;
   trace_summary?: TraceSummary;
+  /** On a continued conversation: the node's tools changed since it started. */
+  tools_changed?: { added: string[]; removed: string[] };
 }
 
 export interface SendChatRequest {
