@@ -203,7 +203,7 @@ describe('SecretEditDialog — "user" value type', () => {
 
   it('selecting a member and saving sends the member id as the value', async () => {
     const onSaved = jest.fn();
-    const { getByText } = render(
+    const { getByText, getByDisplayValue } = render(
       <SecretEditDialog {...userProps} householdMembers={members} onSaved={onSaved} />,
       { wrapper },
     );
@@ -251,5 +251,45 @@ describe('SecretEditDialog — "user" value type', () => {
         { EMAIL_AGENT_USER: '42' },
       );
     });
+  });
+});
+
+describe('SecretEditDialog — Clear functionality', () => {
+  it('calls encryptAndPushConfig with __user_id__ when scope is user', async () => {
+    const onSaved = jest.fn();
+    const { getByText } = render(
+      <SecretEditDialog {...baseProps} scope="user" isSet={true} onSaved={onSaved} />,
+      { wrapper },
+    );
+
+    fireEvent.press(getByText('Clear'));
+
+    await waitFor(() => {
+      expect(mockedEncrypt).toHaveBeenCalledWith(
+        'node-1',
+        'settings:secrets',
+        { WEATHER_API_KEY: '', __user_id__: '1' },
+      );
+    });
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  });
+
+  it('calls encryptAndPushConfig without __user_id__ when scope is integration', async () => {
+    const onSaved = jest.fn();
+    const { getByText } = render(
+      <SecretEditDialog {...baseProps} scope="integration" isSet={true} onSaved={onSaved} />,
+      { wrapper },
+    );
+
+    fireEvent.press(getByText('Clear'));
+
+    await waitFor(() => {
+      expect(mockedEncrypt).toHaveBeenCalledWith(
+        'node-1',
+        'settings:secrets',
+        { WEATHER_API_KEY: '' },
+      );
+    });
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 });
