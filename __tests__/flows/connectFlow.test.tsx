@@ -114,8 +114,17 @@ it('ConnectPick lists where an inbox can be, and says which account is connected
   expect(screen.getByText('Connect your inbox and calendar')).toBeTruthy();
   for (const t of ['Google', 'Apple iCloud', 'Microsoft', 'Something else']) expect(screen.getByText(t)).toBeTruthy();
   expect(screen.getByText('Outlook, Hotmail and Microsoft 365')).toBeTruthy();
+  expect(screen.queryByText(/Gmail and Google Calendar|One sign-in connects your inbox/)).toBeNull();
+  expect(screen.getByText(/Google connects your calendar; Gmail connects through the Email add-on/)).toBeTruthy();
   await press('connect-pick-apple');
   expect(await screen.findByText('Connect iCloud')).toBeTruthy();
+});
+
+it('ConnectPick: Google is the calendar only, not Gmail', async () => {
+  api.listAccounts.mockResolvedValue([]);
+  open();
+  expect(await screen.findByText('Google Calendar')).toBeTruthy();
+  expect(screen.queryByText(/Gmail and/)).toBeNull();
 });
 
 it('Microsoft signs in through the shared sign-in and links it after asking', async () => {
@@ -133,11 +142,24 @@ it('Microsoft signs in through the shared sign-in and links it after asking', as
 it('a connected Google account says so; without the add-ons it points to them', async () => {
   open('ConnectAccount', { provider: 'google' });
   expect(await screen.findByText('Google is connected')).toBeTruthy();
-  expect(screen.getByText(/Jarvis can now help with your email and calendar/)).toBeTruthy();
+  expect(screen.getByText(/Jarvis can now help with your calendar\./)).toBeTruthy();
+  expect(screen.queryByText('Email')).toBeNull();
+  expect(screen.getByText('These come from the Calendar add-on.')).toBeTruthy();
+  expect(screen.getByText('Gmail connects separately through the Email add-on.')).toBeTruthy();
   api.listAccounts.mockResolvedValue([acct({ signed_in: true, email: 'sam@gmail.com', package_scopes: [] })]);
   await act(async () => { await client.invalidateQueries(); });
   await press('connect-account-addons');
   expect(JSON.parse((await screen.findByTestId('at-Main')).props.children)).toEqual({ screen: 'StoreTab', params: { screen: 'StoreBrowse', params: { q: 'email' } } });
+});
+
+it('a connected Microsoft account helps with email and calendar', async () => {
+  api.listAccounts.mockResolvedValue([acct({ provider: 'microsoft', label: 'Microsoft', signed_in: true, email: 'sam@outlook.com', package_scopes: [{ scope: 'Mail.Read', package: 'email' }] })]);
+  open('ConnectAccount', { provider: 'microsoft' });
+  expect(await screen.findByText('Microsoft is connected')).toBeTruthy();
+  expect(screen.getByText(/Jarvis can now help with your email and calendar/)).toBeTruthy();
+  expect(screen.getByText('Email')).toBeTruthy();
+  expect(screen.getByText('These come from the Email and Calendar add-ons.')).toBeTruthy();
+  expect(screen.queryByText(/Gmail connects/)).toBeNull();
 });
 
 it('a sign-in that is not set up asks whoever set up Jarvis (a member) or opens Accounts (the owner)', async () => {
@@ -224,13 +246,25 @@ it('Other: an address it cannot find opens Advanced to type the servers in', asy
   await ready('connect-other-save');
 });
 
-it('Other: a Google address points to the Google card', async () => {
+it('Other: a Google address points to the Email add-on, and Google only for the calendar', async () => {
   api.lookupMailSettings.mockResolvedValue({ ...FASTMAIL, domain: 'gmail.com', provider: 'google', provider_name: 'Google' });
   open('ConnectOther');
   type('connect-other-email', 'sam@gmail.com');
   await press('connect-other-find');
   expect(await screen.findByText('That’s a Google address')).toBeTruthy();
   expect(screen.queryByTestId('connect-other-password')).toBeNull();
+  expect(screen.getByText(/Gmail connects through the Email add-on/)).toBeTruthy();
+  expect(screen.queryByText(/one sign-in|Use Google instead/)).toBeNull();
+  await press('connect-other-email-addon');
+  expect(JSON.parse((await screen.findByTestId('at-Main')).props.children)).toEqual({ screen: 'StoreTab', params: { screen: 'StoreBrowse', params: { q: 'email' } } });
+});
+
+it('Other: Connect Google Calendar opens Connect Google', async () => {
+  api.lookupMailSettings.mockResolvedValue({ ...FASTMAIL, domain: 'gmail.com', provider: 'google', provider_name: 'Google' });
+  open('ConnectOther');
+  type('connect-other-email', 'sam@gmail.com');
+  await press('connect-other-find');
+  expect(await screen.findByText('Connect Google Calendar')).toBeTruthy();
   await press('connect-other-use-provider');
   expect(await screen.findByText('Connect Google')).toBeTruthy();
 });

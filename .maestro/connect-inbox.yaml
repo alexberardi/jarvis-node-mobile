@@ -2,8 +2,8 @@ appId: com.jarvis.nodemobile
 name: Connect your inbox and calendar
 # Connect 1–4 (jarvis-server docs/SIMPLE-SETUP.md; src/screens/Connect/ConnectScreens.tsx): the
 # checklist's Connect opens ConnectPick with the four places an inbox can be; Google shows what
-# Jarvis can help with and its sign-in state; Apple shows the three steps and the app-password
-# form; Something else looks up yahoo.com (in jarvisd's own table, so no outside lookup) and keeps
+# Jarvis can help with (the calendar: Gmail connects through the Email add-on) and its sign-in state; Apple shows the three steps and the app-password
+# form; Something else points a gmail.com address to the Email add-on, then looks up yahoo.com (in jarvisd's own table, so no outside lookup) and keeps
 # the servers it found under Advanced. Nothing is signed in or saved: a real sign-in and a real
 # app password need the user's own account, and saving is the Jest flow connectFlow.
 tags:
@@ -41,6 +41,8 @@ env:
 - assertVisible:
     id: "connect-pick-other"
 - assertVisible: "Jarvis always asks you before it sends an email or changes your calendar."
+- assertVisible: ".*Google connects your calendar; Gmail connects through the Email add-on.*"
+- assertNotVisible: "Gmail and Google Calendar"
 - takeScreenshot: connect-pick
 
 # ConnectGoogle: what Jarvis can help with, then the sign-in's state
@@ -50,6 +52,9 @@ env:
     visible: "Connect Google"
     timeout: 15000
 - assertVisible: "Morning briefing"
+- assertNotVisible: "Email"
+- assertVisible: "These come from the Calendar add-on."
+- assertVisible: "Gmail connects separately through the Email add-on."
 - extendedWaitUntil:
     visible: "(Continue with Google|Google is connected|.*isn.t set up yet.*)"
     timeout: 15000
@@ -91,6 +96,21 @@ env:
 - assertVisible: ".*only the part after the @ to Mozilla.s public list.*"
 - tapOn:
     id: "connect-other-email"
+- inputText: "sam@gmail.com"
+- hideKeyboard
+- tapOn:
+    id: "connect-other-find"
+- extendedWaitUntil:
+    visible: "That.s a Google address"
+    timeout: 15000
+- assertVisible: "Gmail connects through the Email add-on. Signing in with Google connects only your calendar."
+- assertVisible: "Get the Email add-on"
+- assertVisible: "Connect Google Calendar"
+- assertNotVisible: "It connects with one sign-in."
+- takeScreenshot: connect-other-gmail
+- tapOn:
+    id: "connect-other-email"
+- eraseText: 20
 - inputText: "sam@yahoo.com"
 - hideKeyboard
 - tapOn:
