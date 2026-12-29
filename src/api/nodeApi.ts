@@ -37,6 +37,12 @@ export interface NodeInfo {
   // Null when registered without one; missing on older servers. Label nodes
   // with nodeDisplayName (utils/nodeKind), which uses it for computers only.
   name?: string | null;
+  // The node's X25519 key (base64) and its four-word fingerprint (SETUP-PARITY item 1): add-on
+  // values are sealed to it. Null for a node that has none yet; missing on older servers.
+  public_key?: string | null;
+  key_fingerprint?: string | null;
+  // A request to the node would be answered now (jarvisd: online only means heard from lately).
+  connected?: boolean;
 }
 
 export const listNodes = async (householdId?: string): Promise<NodeInfo[]> => {

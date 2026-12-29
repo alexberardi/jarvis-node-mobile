@@ -35,12 +35,13 @@ export function useAccountSignIn(hh: string, setError: (msg: string) => void, re
   /** The provider just linked, for Accounts to offer the add-ons that use it; null once dismissed. */
   const [offer, setOffer] = useState<string | null>(null);
 
-  const signIn = async (a: Pick<Account, 'provider' | 'label'>) => {
+  /** pkg 'email' (Connect Gmail on an add-on's page) also asks the Gmail permissions the Email add-on uses. */
+  const signIn = async (a: Pick<Account, 'provider' | 'label'>, pkg?: 'email') => {
     setSigningIn(a.provider);
     setError('');
     let res: WebBrowser.WebBrowserAuthSessionResult;
     try {
-      const url = await startAccountSignIn(hh, a.provider);
+      const url = await (pkg ? startAccountSignIn(hh, a.provider, pkg) : startAccountSignIn(hh, a.provider));
       res = await WebBrowser.openAuthSessionAsync(url, 'jarvis://auth-complete');
     } catch (err) {
       setError(settingErrorMessage(err, `Couldn't start the ${a.label} sign-in.`));

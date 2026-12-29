@@ -256,6 +256,8 @@ export type RootStackParamList = {
   YourHome: undefined;
   UpdatesHealth: undefined;
   Accounts: undefined;
+  /** An add-on's Secrets page: its package name on one node (SETUP-PARITY item 8). */
+  AddonSetup: { nodeId: string; pkg: string };
   /** Connect your inbox and calendar (Connect 1–4): pick, then Google/Microsoft, Apple or another inbox. */
   ConnectPick: undefined;
   ConnectAccount: { provider: 'google' | 'microsoft' };
