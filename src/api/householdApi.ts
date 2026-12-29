@@ -22,6 +22,8 @@ export interface InviteCode {
   expires_at: string;
   revoked: boolean;
   created_at: string;
+  /** The link a phone scans to join (jarvis://join?server=…&code=…): on the create answer only. */
+  url?: string;
 }
 
 /** A role change; a guest also needs an end date (ISO) and scopes, any other role must omit them. */
