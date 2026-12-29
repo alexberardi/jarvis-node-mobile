@@ -7,12 +7,13 @@ import { Card, Divider, Icon, List, Text, useTheme } from 'react-native-paper';
 import Menu from '../../components/Menu';
 
 import authApi from '../../api/authApi';
+import { getSetupChecklist } from '../../api/householdSettingsApi';
 import { listNodes } from '../../api/nodeApi';
 import { useAuth } from '../../auth/AuthContext';
 import ChecklistCard from '../../components/ChecklistCard';
 import YouAvatar from '../../components/YouAvatar';
 import type { HouseholdSection, NodesStackParamList, RootStackParamList } from '../../navigation/types';
-import { checklist, type ChecklistId } from '../../utils/checklist';
+import { checklist, type ChecklistId, type ChecklistState } from '../../utils/checklist';
 
 type Nav = NativeStackNavigationProp<NodesStackParamList & RootStackParamList>;
 
@@ -35,8 +36,7 @@ const HouseholdHomeScreen = () => {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [memberCount, setMemberCount] = useState<number | null>(null);
   const [nodes, setNodes] = useState<{ online: number; total: number } | null>(null);
-  const [nodeKinds, setNodeKinds] = useState<(string | null | undefined)[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [steps, setSteps] = useState<ChecklistState | null>(null);
   const [checklistHidden, setChecklistHidden] = useState<boolean | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -45,7 +45,7 @@ const HouseholdHomeScreen = () => {
 
   const load = useCallback(async () => {
     if (!householdId) return;
-    const [members, nodeList] = await Promise.all([
+    const [members, nodeList, setup] = await Promise.all([
       authApi
         .get<unknown[]>(`/households/${householdId}/members`, {
           headers: { Authorization: `Bearer ${state.accessToken}` },
@@ -53,12 +53,12 @@ const HouseholdHomeScreen = () => {
         .then((r) => r.data.length)
         .catch(() => null),
       listNodes(householdId).catch(() => null),
+      getSetupChecklist(householdId).catch(() => null),
     ]);
     setMemberCount(members);
     setNodes(nodeList ? { online: nodeList.filter((n) => n.online).length, total: nodeList.length } : null);
-    // A failed load leaves its items not done, as the web card does.
-    setNodeKinds(nodeList ? nodeList.map((n) => n.node_kind) : []);
-    setLoaded(true);
+    // A failed load shows no card: only jarvisd knows each step's state.
+    setSteps(setup);
   }, [householdId, state.accessToken]);
 
   const hiddenKey = CHECKLIST_HIDDEN_KEY + (state.user?.id ?? '');
@@ -95,9 +95,9 @@ const HouseholdHomeScreen = () => {
     }
   };
 
-  const list = household ? checklist({ householdName: household.name, nodeKinds, members: memberCount ?? 1 }) : null;
-  // Wait for the first load and the hidden flag, so the card neither flashes nor shows a wrong count.
-  const showChecklist = !!list && loaded && checklistHidden === false && list.done < list.total;
+  const list = household && steps ? checklist(steps, household.name) : null;
+  // Wait for the hidden flag, so the card doesn't flash.
+  const showChecklist = !!list && checklistHidden === false && list.done < list.total;
   const openChecklist = (id: ChecklistId) => {
     if (id === 'family') navigation.navigate('People');
     else if (id === 'inbox') navigation.navigate('ConnectPick');
