@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import React, { useState } from 'react';
 import { Alert, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import {
   ActivityIndicator,
   Appbar,
@@ -312,6 +313,13 @@ const PeopleScreen = () => {
           <Card style={styles.card} testID="invite-fresh">
             <Card.Content>
               <Text variant="titleMedium" style={styles.title}>Invite: send this code</Text>
+              {!!fresh.url && (
+                // White behind the code in both themes: phone cameras read dark on light (as the web's People page).
+                <View style={styles.qr} testID="invite-qr" accessibilityLabel={`Invite code ${fresh.code} for the Jarvis app`}>
+                  <QRCode value={fresh.url} size={160} backgroundColor="#ffffff" color="#000000" />
+                </View>
+              )}
+              {!!fresh.url && <Text variant="bodySmall" style={muted}>Scan with the Jarvis app to join, or type the code.</Text>}
               <Text testID={`invite-code-${fresh.id}`} variant="headlineSmall" style={styles.code}>{fresh.code}</Text>
               <Text variant="bodySmall" style={muted}>{inviteSummary(fresh)}</Text>
               <View style={styles.actions}>
@@ -524,6 +532,7 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 },
   code: { fontFamily: 'monospace', letterSpacing: 3, marginVertical: 8 },
+  qr: { alignSelf: 'flex-start', backgroundColor: '#ffffff', padding: 8, borderRadius: 8, marginVertical: 8 },
   mono: { fontFamily: 'monospace', letterSpacing: 2 },
   row: {
     flexDirection: 'row',

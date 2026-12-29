@@ -6,7 +6,7 @@ import React, { useEffect, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Appbar, Avatar, Button, Card, Dialog, HelperText, List, Portal, Text, TextInput, useTheme } from 'react-native-paper';
 
-import { listAccounts, setAccountApp, setAccountHome, signOutAccount, type Account } from '../../api/accountsApi';
+import { describeAccount, listAccounts, setAccountApp, signOutAccount, type Account } from '../../api/accountsApi';
 import { settingErrorMessage } from '../../api/householdSettingsApi';
 import { browsePackages } from '../../api/pantryApi';
 import { useAuth } from '../../auth/AuthContext';
@@ -16,28 +16,16 @@ import { useAccountSignIn } from '../../hooks/useAccountSignIn';
 import type { RootStackParamList } from '../../navigation/types';
 import { loadPantryStores, usePantryStores } from '../../services/pantryStores';
 
-const PROVIDER_ICON: Record<string, string> = { google: 'google', microsoft: 'microsoft', spotify: 'spotify' };
-
-const status = (a: Account, isAdmin: boolean): string => {
-  if (a.signed_in) {
-    const who = a.email ? `Signed in as ${a.email}` : 'Signed in';
-    return a.home ? `${who} · the home's account` : who;
-  }
-  if (!a.ready) {
-    // Google and Microsoft come with Jarvis's own app when the server has one; nobody sets them up here.
-    if (a.provider !== 'spotify') return `${a.label} sign-in is coming soon`;
-    return isAdmin ? 'Not set up yet' : `Ask an admin to set up ${a.label} sign-in`;
-  }
-  return a.home_set ? "Not signed in · speakers use the home's account for you" : 'Not signed in';
-};
+const PROVIDER_ICON: Record<string, string> = { google: 'google', microsoft: 'microsoft' };
 
 /**
  * AccountsScreen is Accounts (jarvis-server docs/SIMPLE-SETUP.md S6, N1): the caller's own
- * sign-ins (Google, Microsoft, Spotify) in this household, shared by every add-on that needs one.
+ * sign-ins (Google, Microsoft) in this household, shared by every add-on that needs one.
  * Signing in opens the provider in the browser; jarvisd's callback stores nothing and ends on
  * jarvis://auth-complete?confirm=<id>, which closes it. The member then links the sign-in here
  * (asking is the login-CSRF protection, so it is never confirmed unasked). jarvisd keeps the
- * tokens, never the phone.
+ * tokens, never the phone. The same actions and words as the web's AccountsPage (Sign in, Sign in
+ * again, Sign out, "Used for"); Spotify signs in on its add-on's page instead (SETUP-PARITY.md).
  */
 const AccountsScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -45,7 +33,8 @@ const AccountsScreen = () => {
   const qc = useQueryClient();
   const { state } = useAuth();
   const hh = state.activeHouseholdId ?? '';
-  const isAdmin = state.households.find((h) => h.id === hh)?.role === 'admin';
+  const role = state.households.find((h) => h.id === hh)?.role;
+  const isAdmin = role === 'admin';
   const key = ['accounts', hh];
   const q = useQuery({ queryKey: key, queryFn: () => listAccounts(hh), enabled: !!hh });
   const [ownBusy, setBusy] = useState<string | null>(null);
@@ -71,24 +60,9 @@ const AccountsScreen = () => {
     }
   };
 
-  const setHome = async (a: Account) => {
-    setBusy(a.provider);
-    setError('');
-    try {
-      await setAccountHome(hh, a.provider, !a.home);
-    } catch (err) {
-      setError(settingErrorMessage(err, "Couldn't change the home account."));
-    } finally {
-      setBusy(null);
-      await reload();
-    }
-  };
-
   const busy = ownBusy ?? signingIn;
   const items = q.data ?? [];
-  const spotify = items.find((a) => a.provider === 'spotify');
   const offered = offer ? items.find((a) => a.provider === offer) : undefined;
-  const role = state.households.find((h) => h.id === hh)?.role;
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <Appbar.Header>
@@ -116,37 +90,20 @@ const AccountsScreen = () => {
           <Card key={a.provider} mode="outlined" style={styles.card} testID={`account-${a.provider}`}>
             <Card.Title
               title={a.label}
-              subtitle={status(a, isAdmin)}
+              subtitle={describeAccount(a)}
               subtitleNumberOfLines={2}
               left={(props) => <Avatar.Icon {...props} icon={PROVIDER_ICON[a.provider] ?? 'account-key-outline'} />}
             />
-            {a.signed_in && a.needs_more && (
-              <Card.Content style={styles.tags}>
-                <StatusTag label="An add-on needs more: sign in again" tone="need" />
-              </Card.Content>
-            )}
             <Card.Actions>
-              {/* Signed in only: jarvisd answers 409 "Sign in with Spotify first" otherwise. */}
-              {isAdmin && a.home_account && a.signed_in && (
-                <Button onPress={() => void setHome(a)} disabled={busy !== null} testID={`account-${a.provider}-home`}>
-                  {a.home ? 'Stop using for the home' : 'Use for the home'}
-                </Button>
-              )}
               {a.signed_in && (
                 <Button onPress={() => setSigningOut(a)} disabled={busy !== null} testID={`account-${a.provider}-sign-out`}>
                   Sign out
                 </Button>
               )}
-              {isAdmin && !a.ready && !a.signed_in && a.provider === 'spotify' && (
-                <Button mode="contained" icon="cog-outline" onPress={() => setSettingUp(a)} disabled={busy !== null}
-                  testID={`account-${a.provider}-set-up`}>
-                  Set up
-                </Button>
-              )}
-              {(a.signed_in ? a.needs_more : a.ready) && (
+              {(a.signed_in ? a.needs_more && a.ready : a.ready) && (
                 <Button mode="contained" icon="login" onPress={() => void signIn(a)} loading={busy === a.provider}
                   disabled={busy !== null || !a.ready} testID={`account-${a.provider}-sign-in`}>
-                  {a.signed_in ? 'Sign in again' : a.provider === 'spotify' ? 'Sign in' : `Continue with ${a.label}`}
+                  {a.signed_in ? 'Sign in again' : `Continue with ${a.label}`}
                 </Button>
               )}
             </Card.Actions>
@@ -157,12 +114,6 @@ const AccountsScreen = () => {
             onInstall={(commandName) =>
               navigation.navigate('Main', { screen: 'StoreTab', params: { screen: 'StoreDetail', params: { commandName } } })} />
         )}
-        {spotify?.ready && !spotify.signed_in && (
-          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} testID="accounts-spotify-limit">
-            Spotify lets in only the people your home has added to its Spotify app, up to 25. If Spotify turns you away,
-            ask an admin to add you.
-          </Text>
-        )}
         <ScreenAdvanced id="accounts">
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
             A household can use its own sign-in app for any of these instead of Jarvis Automation's, registered with
@@ -171,17 +122,8 @@ const AccountsScreen = () => {
           {items.map((a) => (
             <View key={a.provider} style={styles.gap}>
               <Text variant="labelMedium">{a.label}</Text>
-              {a.provider === 'spotify' ? (
-                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }} testID="accounts-spotify-advanced">
-                  Spotify needs your home's own app (developer.spotify.com): an admin enters its client ID, no secret, on
-                  Jarvis on your computer. Register this redirect URL in it:{' '}
-                  <Text selectable style={{ color: theme.colors.onSurface }} testID="account-spotify-callback">{a.callback_url}</Text>
-                  . Until Spotify approves the app, add each person's Spotify email under its Users and Access, up to 25.
-                </Text>
-              ) : (
-                <Text variant="bodySmall" selectable testID={`account-${a.provider}-callback`}>{a.callback_url}</Text>
-              )}
-              {isAdmin && a.provider !== 'spotify' && (
+              <Text variant="bodySmall" selectable testID={`account-${a.provider}-callback`}>{a.callback_url}</Text>
+              {isAdmin && (
                 <Button compact icon="cog-outline" style={{ alignSelf: 'flex-start' }} onPress={() => setSettingUp(a)}
                   disabled={busy !== null} testID={`account-${a.provider}-own-app`}>
                   {`Use your own ${a.label} app`}
@@ -281,14 +223,9 @@ const SETUP: Record<string, { console: string; where: string; make: string }> = 
     where: 'Microsoft Entra app registrations',
     make: 'Register a new app for personal and work accounts, then add a client secret under "Certificates & secrets".',
   },
-  spotify: {
-    console: 'https://developer.spotify.com/dashboard',
-    where: 'the Spotify developer dashboard',
-    make: 'Create an app that uses the Web API. Then add each person\'s Spotify email under "User Management", up to 25.',
-  },
 };
 
-/** An admin sets up the household's own app for a sign-in (Spotify's row, or Advanced for Google and Microsoft), in three steps. */
+/** An admin sets up the household's own app for a sign-in (Advanced, Google and Microsoft), in three steps. */
 const SetUpDialog = ({ account: a, hh, onClose, onSaved }: {
   account: Account; hh: string; onClose: () => void; onSaved: () => void;
 }) => {
@@ -299,16 +236,14 @@ const SetUpDialog = ({ account: a, hh, onClose, onSaved }: {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
   const how = SETUP[a.provider];
-  // Servers before jarvis-server #190 don't send `public`; Spotify is the one without a secret.
-  const isPublic = a.public ?? a.provider === 'spotify';
-  const valid = id.trim() !== '' && (isPublic || secret.trim() !== '');
+  const valid = id.trim() !== '' && secret.trim() !== '';
 
   const save = async () => {
     setSaving(true);
     setError('');
     try {
       // The secret first: the client ID is what makes the sign-in ready.
-      if (!isPublic) await setAccountApp(hh, a.provider, 'client_secret', secret.trim());
+      await setAccountApp(hh, a.provider, 'client_secret', secret.trim());
       await setAccountApp(hh, a.provider, 'client_id', id.trim());
       onSaved();
     } catch (err) {
@@ -341,14 +276,12 @@ const SetUpDialog = ({ account: a, hh, onClose, onSaved }: {
             {copied ? 'Copied' : 'Copy'}
           </Button>
           <Text variant="bodyMedium">
-            3. {isPublic ? 'Paste its client ID here.' : 'Paste its client ID and client secret here.'}
+            3. Paste its client ID and client secret here.
           </Text>
           <TextInput mode="outlined" label="Client ID" value={id} onChangeText={setId} autoCapitalize="none"
             autoCorrect={false} style={styles.input} testID="account-setup-id" />
-          {!isPublic && (
-            <TextInput mode="outlined" label="Client secret" value={secret} onChangeText={setSecret} secureTextEntry
-              autoCapitalize="none" autoCorrect={false} style={styles.input} testID="account-setup-secret" />
-          )}
+          <TextInput mode="outlined" label="Client secret" value={secret} onChangeText={setSecret} secureTextEntry
+            autoCapitalize="none" autoCorrect={false} style={styles.input} testID="account-setup-secret" />
           {!!error && <HelperText type="error" visible testID="account-setup-error">{error}</HelperText>}
         </ScrollView>
       </Dialog.ScrollArea>
@@ -365,7 +298,6 @@ const styles = StyleSheet.create({
   content: { padding: 16, paddingBottom: 32 },
   intro: { marginBottom: 12 },
   card: { marginBottom: 12, overflow: 'hidden' },
-  tags: { flexDirection: 'row' },
   loading: { marginTop: 32 },
   empty: { alignItems: 'center', gap: 8, marginTop: 32 },
   gap: { gap: 2 },

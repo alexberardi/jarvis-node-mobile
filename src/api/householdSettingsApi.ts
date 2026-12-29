@@ -8,6 +8,7 @@
  */
 import { getCommandCenterUrl } from '../config/serviceConfig';
 import apiClient from './apiClient';
+import type { ChecklistState } from '../utils/checklist';
 
 /** The household-controllable settings the backend allowlists. */
 export interface HouseholdSettings {
@@ -276,3 +277,7 @@ export const getHouseholdTimezone = async (
   );
   return res.data;
 };
+
+/** The member's setup checklist as jarvisd keeps it (GET …/setup-checklist, SETUP-PARITY item 5): ids and states, no words. */
+export const getSetupChecklist = async (householdId: string): Promise<ChecklistState> =>
+  (await apiClient.get<ChecklistState>(`${getCommandCenterUrl()}/api/v0/mobile/household/${encodeURIComponent(householdId)}/setup-checklist`)).data;

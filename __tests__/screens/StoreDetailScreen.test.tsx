@@ -425,3 +425,16 @@ describe('StoreDetailScreen — Pi-only packages and computers', () => {
     expect(result.getByText('Install on Laptop \u00b7 Update Kitchen')).toBeTruthy();
   });
 });
+
+// Item 267: an installed add-on opens its Secrets page on that node.
+it("offers Set up on a node it is installed on, opening the add-on's Secrets page", async () => {
+  mockApiClientGet.mockResolvedValue({ data: [{ node_id: 'pi1', room: 'Kitchen', household_id: 'h1', node_kind: null }, { node_id: 'pi2', room: 'Den', household_id: 'h1', node_kind: null }] });
+  mockFetchNodeTools.mockImplementation(async (id: string) => ({
+    client_tools: [],
+    installed_packages: id === 'pi1' ? [{ name: 'mpv-play', version: '1.0.0' }] : [],
+  }));
+  const s = render(<StoreDetailScreen />, { wrapper });
+  fireEvent.press(await s.findByTestId('package-node-pi1-setup'));
+  expect(mockNavigate).toHaveBeenCalledWith('AddonSetup', { nodeId: 'pi1', pkg: 'mpv-play' });
+  expect(s.queryByTestId('package-node-pi2-setup')).toBeNull();
+});

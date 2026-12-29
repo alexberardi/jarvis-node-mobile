@@ -32,7 +32,7 @@ import {
 import { getServiceConfig } from '../../config/serviceConfig';
 import { helpCopy } from '../../copy/help';
 import { usePantryGate } from '../../components/PantryGate';
-import { StoreStackParamList } from '../../navigation/types';
+import { StoreStackParamList, type RootStackParamList } from '../../navigation/types';
 import type { PackageDetail } from '../../types/Package';
 import { anyHealthFailed, getRevertTarget, isTerminalInstallStatus } from '../../utils/packageStatus';
 import { computerCanRun, isDesktopAgent, nodeDisplayName } from '../../utils/nodeKind';
@@ -41,7 +41,7 @@ import { categoryIcon, categoryLabel, COMPONENT_LABELS, friendlyCommand } from '
 import { installLabel, manifestNeedsSetup, nodePackageState } from '../../utils/packageNodes';
 import StatusTag from '../../components/StatusTag';
 
-type Nav = NativeStackNavigationProp<StoreStackParamList>;
+type Nav = NativeStackNavigationProp<StoreStackParamList & RootStackParamList>;
 type Route = RouteProp<StoreStackParamList, 'StoreDetail'>;
 
 interface NodeInfo {
@@ -497,7 +497,14 @@ const StoreDetailScreen = () => {
                           ) : null
                         }
                         right={() => (
-                          <View style={styles.check}>
+                          <View style={[styles.check, { flexDirection: 'row', gap: 4 }]}>
+                            {/* Installed: its Secrets page (SETUP-PARITY item 8). */}
+                            {nodeVersions[n.node_id] != null && !failed && (
+                              <Button compact onPress={() => navigation.navigate('AddonSetup', { nodeId: n.node_id, pkg: commandName })}
+                                accessibilityLabel={`Set up on ${nodeDisplayName(n)}`} testID={`package-node-${n.node_id}-setup`}>
+                                Set up
+                              </Button>
+                            )}
                             <StatusTag label={tag.label} tone={tag.tone} />
                           </View>
                         )}

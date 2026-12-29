@@ -309,3 +309,47 @@ describe('Node packages list, the store each package came from', () => {
     expect(queryByText(/From /)).toBeNull();
   });
 });
+
+// Item 267 (SETUP-PARITY item 8): the node's key, and its add-ons' Secrets pages.
+describe('the node key and its add-ons', () => {
+  const SecureStore = require('expo-secure-store');
+  const KEY = 'B6N8vBQgk8i3VdwbEOhstCY3StFqqFPtC9/AsrhtHHw=';
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuth = { user: { id: 7 }, accessToken: 'tok', activeHouseholdId: 'hh-1', households: [{ id: 'hh-1', role: 'member' }] };
+    (hasK2 as jest.Mock).mockResolvedValue(true);
+    (listHouseholdMembers as jest.Mock).mockResolvedValue([]);
+    (getHouseholdSettings as jest.Mock).mockResolvedValue({});
+  });
+
+  it("shows the node's key fingerprint in the web's words", async () => {
+    (getNode as jest.Mock).mockResolvedValue({ ...DESKTOP, public_key: KEY, key_fingerprint: 'apple banana cherry delta' });
+    const s = renderScreen();
+    expect(await s.findByText('apple banana cherry delta')).toBeTruthy();
+    expect(s.getByText('The key this device was enrolled with. The same four words show wherever its secrets are set.')).toBeTruthy();
+    expect(s.queryByTestId('node-key-changed')).toBeNull();
+  });
+
+  it('says so when this phone pinned another key for it', async () => {
+    SecureStore.getItemAsync.mockImplementation(async (k: string) =>
+      k === 'jarvis_nodekey_node-1' ? JSON.stringify({ public_key: 'other', fingerprint: 'old words' }) : null);
+    (getNode as jest.Mock).mockResolvedValue({ ...DESKTOP, public_key: KEY, key_fingerprint: 'apple banana cherry delta' });
+    const s = renderScreen();
+    expect(await s.findByTestId('node-key-changed')).toBeTruthy();
+    SecureStore.getItemAsync.mockResolvedValue(null);
+  });
+
+  it("lists the node's add-ons, each opening its Secrets page", async () => {
+    (fetchNodeTools as jest.Mock).mockResolvedValue({
+      client_tools: [{ function: { name: 'read_email', description: 'Mail' } }],
+      installed_packages: [{ name: 'email', version: '1.9.0' }],
+    });
+    const s = render(
+      <PaperProvider theme={lightTheme}>
+        <PackagesTab nodeId="node-1" householdId="hh-1" />
+      </PaperProvider>,
+    );
+    fireEvent.press(await s.findByTestId('node-addon-email'));
+    expect(mockNavigate).toHaveBeenCalledWith('AddonSetup', { nodeId: 'node-1', pkg: 'email' });
+  });
+});

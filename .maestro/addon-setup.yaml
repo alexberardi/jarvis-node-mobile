@@ -1,0 +1,115 @@
+appId: com.jarvis.nodemobile
+name: Add-on Secrets page, sealed Save on a real node
+# Addons/AddonSetupScreen (SETUP-PARITY item 8, item 267): a computer with the Email add-on
+# (jarvis-server's e2e/web/fixtures/addon-node: the agent's own node key, sealed-write store and
+# check). The page opens from the node's Packages tab, shows the node key's words, seals the
+# password to that key on Save, and only says "ready" once the node's own check passes. Opened
+# again, the password reads "(Set)" and is never shown back.
+# Needs ADDON_NODE_ID: the fixture running, enrolled in the superuser's household. The mobile
+# lane does not start one yet, so it is tagged skip until it does (skip_reason).
+tags:
+  - addons
+  - e2e
+  - skip
+properties:
+  skip_reason: "needs an add-on node (e2e/web/fixtures/addon-node) in the superuser's household and ADDON_NODE_ID in the flow env; scripts/e2e mobile does not start one yet"
+env:
+  EMAIL: "test@jarvisautomation.io"
+  PASSWORD: "DevPass123!"
+---
+- launchApp:
+    clearState: true
+- runFlow: subflows/login.yaml
+- tapOn:
+    id: "tab-household"
+- tapOn:
+    id: "household-tile-nodes"
+- extendedWaitUntil:
+    visible:
+      id: "node-card-${ADDON_NODE_ID}"
+    timeout: 20000
+- tapOn:
+    id: "node-card-${ADDON_NODE_ID}"
+- extendedWaitUntil:
+    visible:
+      id: "node-card-packages"
+    timeout: 15000
+- tapOn:
+    id: "node-card-packages"
+- extendedWaitUntil:
+    visible:
+      id: "node-addon-email"
+    timeout: 20000
+- tapOn:
+    id: "node-addon-email"
+
+# The Secrets page: the node key's four words under Save.
+- extendedWaitUntil:
+    visible:
+      id: "addon-save"
+    timeout: 20000
+- assertVisible:
+    id: "addon-status"
+    text: "Only .* can open what you save\\. Its key: \\S+ \\S+ \\S+ \\S+\\."
+- tapOn:
+    id: "addon-option-EMAIL_PROVIDER-imap"
+- extendedWaitUntil:
+    visible:
+      id: "addon-input-IMAP_PASSWORD"
+    timeout: 15000
+- tapOn:
+    id: "addon-input-IMAP_USERNAME"
+- inputText: "sam@example.com"
+- hideKeyboard
+- tapOn:
+    id: "addon-input-IMAP_PASSWORD"
+- inputText: "wrong-password"
+- hideKeyboard
+- takeScreenshot: addon-setup
+
+# A wrong password: saved (sealed), but the node's check says it doesn't work.
+# Save sits in the footer; what it found shows under the fields.
+- tapOn:
+    id: "addon-save"
+- scrollUntilVisible:
+    element:
+      text: "Email isn.t working yet\\."
+    direction: DOWN
+    timeout: 30000
+- assertVisible: "The mail server refused the sign-in.*"
+- assertNotVisible: "Email is ready\\."
+- takeScreenshot: addon-setup-failed
+
+# Saved, so the password reads Set; the right one makes the check pass.
+- scrollUntilVisible:
+    element:
+      text: "Mail password \\(Set\\)"
+    direction: UP
+- tapOn:
+    id: "addon-input-IMAP_PASSWORD"
+- inputText: "right-password"
+- hideKeyboard
+- tapOn:
+    id: "addon-save"
+- scrollUntilVisible:
+    element:
+      text: "Email is ready\\."
+    direction: DOWN
+    timeout: 30000
+- assertVisible: "Try: .check my email.\\."
+- takeScreenshot: addon-setup-ready
+
+# Opened again: what the node keeps reads back, the password only as "(Set)".
+- back
+- extendedWaitUntil:
+    visible:
+      id: "node-addon-email"
+    timeout: 15000
+- tapOn:
+    id: "node-addon-email"
+- extendedWaitUntil:
+    visible:
+      id: "addon-input-IMAP_PASSWORD"
+    timeout: 20000
+- assertVisible: "Mail password \\(Set\\)"
+- takeScreenshot: addon-setup-reopened

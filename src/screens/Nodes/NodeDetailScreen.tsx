@@ -31,7 +31,8 @@ import {
 import type { NodeTaskState } from '../../api/nodeUpdateApi';
 import { NodeUpdateSection } from '../../components/NodeUpdateSection';
 import { helpCopy } from '../../copy/help';
-import { NodeHardwarePart, NodeSettingsTab, NodesStackParamList } from '../../navigation/types';
+import { NodeHardwarePart, NodeSettingsTab, NodesStackParamList, type RootStackParamList } from '../../navigation/types';
+import { pinnedNodeKey } from '../../services/nodeKeyPin';
 import { deleteK2, getK2, hasK2, type K2KeyPair } from '../../services/k2Service';
 import { K2BackupCard } from '../../components/K2QRCode';
 import { formatLastSeen } from '../../utils/serverTime';
@@ -508,6 +509,7 @@ export const OverviewTab = ({
 
 export const PackagesTab = ({ nodeId, householdId }: { nodeId: string; householdId?: string | null }) => {
   const theme = useTheme();
+  const rootNav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [commands, setCommands] = useState<CommandInfo[]>([]);
   // Which Pantry store each installed package came from (several pantries), by package name.
   const [installed, setInstalled] = useState<Record<string, InstalledPackage>>({});
@@ -556,7 +558,23 @@ export const PackagesTab = ({ nodeId, householdId }: { nodeId: string; household
     );
   }
 
-  if (commands.length === 0) {
+  // Each add-on opens its Secrets page (SETUP-PARITY item 8): sign-ins, passwords and keys, choices.
+  const addons = Object.values(installed).sort((a, b) => a.name.localeCompare(b.name));
+  const addonRows = addons.length > 0 && (
+    <View testID="node-addons">
+      <List.Subheader>Your add-ons</List.Subheader>
+      {addons.map((p) => (
+        <List.Item key={p.name} title={p.name} description="Sign-ins, passwords and keys, choices"
+          left={(props) => <List.Icon {...props} icon="key-chain-variant" />}
+          right={(props) => <List.Icon {...props} icon="chevron-right" />}
+          onPress={() => rootNav.navigate('AddonSetup', { nodeId, pkg: p.name })}
+          accessibilityLabel={`Set up ${p.name}`} testID={`node-addon-${p.name}`} />
+      ))}
+      <List.Subheader>Commands</List.Subheader>
+    </View>
+  );
+
+  if (commands.length === 0 && !addonRows) {
     return (
       <View style={styles.tabCenter}>
         <Icon source="package-variant" size={48} color={theme.colors.outlineVariant} />
@@ -573,6 +591,7 @@ export const PackagesTab = ({ nodeId, householdId }: { nodeId: string; household
   return (
     <FlatList
       data={commands}
+      ListHeaderComponent={addonRows || null}
       keyExtractor={(c) => c.name}
       contentContainerStyle={{ paddingVertical: 8 }}
       renderItem={({ item }) => {
@@ -651,6 +670,11 @@ const NodeDetailScreen = () => {
   // (node was set up on another device: the settings-backed cards are off).
   const [hasSettingsAccess, setHasSettingsAccess] = useState<boolean | null>(null);
   const speaksAs = useSpeaksAs(node);
+  // The key this phone pinned for the node (nodeKeyPin), to say when jarvisd now gives another.
+  const [pinned, setPinned] = useState<string | null>(null);
+  useEffect(() => {
+    pinnedNodeKey(nodeId).then((k) => setPinned(k?.public_key ?? null), () => {});
+  }, [nodeId]);
 
   // Re-checked on every focus: a key made or imported on another screen changes what the
   // cards open.
@@ -825,6 +849,20 @@ const NodeDetailScreen = () => {
               </Button>
             </Surface>
           )}
+          {!!node.key_fingerprint && (
+            <View style={styles.keyRow} testID="node-key-fingerprint">
+              <Text variant="labelLarge" style={{ color: theme.colors.onSurfaceVariant }}>Key fingerprint</Text>
+              <Text variant="bodyLarge" selectable>{node.key_fingerprint}</Text>
+              <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                The key this device was enrolled with. The same four words show wherever its secrets are set.
+              </Text>
+              {!!pinned && !!node.public_key && pinned !== node.public_key && (
+                <Text variant="bodySmall" style={{ color: theme.colors.error }} testID="node-key-changed">
+                  This phone knew another key for it. Nothing is saved to it from this phone until you trust the new one on an add-on's page.
+                </Text>
+              )}
+            </View>
+          )}
           <CardGrid label="What it can do" cards={capabilities} />
           {device.length > 0 && <CardGrid label="Device" cards={device} />}
           <CardGrid label="Tools" cards={tools} />
@@ -857,6 +895,7 @@ const NodeDetailScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  keyRow: { gap: 2, marginTop: 12, marginHorizontal: 20 },
   container: { flex: 1, paddingTop: 48 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: {

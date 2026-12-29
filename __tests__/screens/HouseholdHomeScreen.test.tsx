@@ -7,6 +7,8 @@ import HouseholdHomeScreen from '../../src/screens/Household/HouseholdHomeScreen
 import { lightTheme } from '../../src/theme';
 import authApi from '../../src/api/authApi';
 import { listNodes } from '../../src/api/nodeApi';
+import { getSetupChecklist } from '../../src/api/householdSettingsApi';
+import type { ChecklistStep } from '../../src/utils/checklist';
 
 const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -18,6 +20,15 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('../../src/api/authApi', () => ({ __esModule: true, default: { get: jest.fn() } }));
 jest.mock('../../src/api/nodeApi', () => ({ listNodes: jest.fn() }));
+jest.mock('../../src/api/householdSettingsApi', () => ({ getSetupChecklist: jest.fn() }));
+
+// jarvisd's GET …/setup-checklist answer: each step's id and state.
+const setup = (over: Partial<Record<ChecklistStep['id'], Partial<ChecklistStep>>> = {}) => {
+  const items: ChecklistStep[] = (['phone', 'family', 'inbox', 'speaker', 'computer', 'voice'] as const).map((id) => ({
+    id, state: id === 'voice' ? 'locked' : 'todo', ...(id === 'family' ? { count: 1 } : {}), ...over[id],
+  }));
+  return { items, done: items.filter((i) => i.state === 'done').length, total: items.length };
+};
 
 const mockSwitchHousehold = jest.fn();
 let mockAuthState: any;
@@ -46,6 +57,7 @@ describe('HouseholdHomeScreen', () => {
     };
     (authApi.get as jest.Mock).mockResolvedValue({ data: [{}, {}, {}] });
     (listNodes as jest.Mock).mockResolvedValue([{ online: true }, { online: false }]);
+    (getSetupChecklist as jest.Mock).mockResolvedValue(setup());
   });
 
   it('shows the active household and live tile counts', async () => {
@@ -135,8 +147,10 @@ describe('HouseholdHomeScreen', () => {
       await AsyncStorage.clear();
     });
 
-    it('greets the member and shows the checklist with its count and the open voice item', async () => {
-      (listNodes as jest.Mock).mockResolvedValue([{ online: true, node_kind: 'desktop' }]);
+    it("greets the member and shows jarvisd's checklist with its count and the open voice item", async () => {
+      (getSetupChecklist as jest.Mock).mockResolvedValue(
+        setup({ family: { state: 'done', count: 3 }, computer: { state: 'done' }, voice: { state: 'todo' } }),
+      );
       const utils = renderScreen();
       expect(utils.getByText('Hi, alex')).toBeTruthy();
       await waitFor(() => expect(utils.getByTestId('checklist-card')).toBeTruthy());
@@ -147,6 +161,7 @@ describe('HouseholdHomeScreen', () => {
       expect(utils.getByText('3 people in your home')).toBeTruthy();
       expect(utils.getByTestId('checklist-cta-voice')).toBeTruthy();
       expect(utils.queryByTestId('checklist-cta-computer')).toBeNull();
+      expect(getSetupChecklist).toHaveBeenCalledWith('hh-1');
     });
 
     it('each button opens its screen', async () => {
@@ -168,19 +183,24 @@ describe('HouseholdHomeScreen', () => {
     });
 
     it('the voice item opens Your voice once a speaker exists', async () => {
-      (listNodes as jest.Mock).mockResolvedValue([{ online: true, node_kind: null }]);
+      (getSetupChecklist as jest.Mock).mockResolvedValue(setup({ speaker: { state: 'done' }, voice: { state: 'todo' } }));
       const utils = renderScreen();
       fireEvent.press(await utils.findByTestId('checklist-cta-voice'));
       expect(mockNavigate).toHaveBeenLastCalledWith('VoiceProfile');
     });
 
-    it('a failed load shows those items as not done', async () => {
-      (authApi.get as jest.Mock).mockRejectedValue(new Error('down'));
-      (listNodes as jest.Mock).mockRejectedValue(new Error('down'));
+    it('a failed checklist load shows no card: only jarvisd knows the states', async () => {
+      (getSetupChecklist as jest.Mock).mockRejectedValue(new Error('down'));
       const utils = renderScreen();
-      await waitFor(() => expect(utils.getByTestId('checklist-count')).toHaveTextContent('1 of 6'));
-      expect(utils.getByTestId('checklist-cta-family')).toBeTruthy();
-      expect(utils.getByTestId('checklist-cta-speaker')).toBeTruthy();
+      await waitFor(() => expect(utils.getByText('1 of 2 online')).toBeTruthy());
+      expect(utils.queryByTestId('checklist-card')).toBeNull();
+    });
+
+    it('a computer that is not online yet says it is waiting', async () => {
+      (getSetupChecklist as jest.Mock).mockResolvedValue(setup({ computer: { state: 'waiting', name: 'Study PC' } }));
+      const utils = renderScreen();
+      expect(await utils.findByText('Waiting for Study PC to come online')).toBeTruthy();
+      expect(utils.queryByTestId('checklist-cta-computer')).toBeNull();
     });
 
     it('Hide for now removes the card and remembers it for this user', async () => {

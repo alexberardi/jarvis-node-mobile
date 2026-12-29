@@ -2,8 +2,9 @@ appId: com.jarvis.nodemobile
 name: Get more out of Jarvis on the member home
 # PhoneHome (SIMPLE-SETUP, src/screens/Household/HouseholdHomeScreen.tsx): the member (EMAIL_MEMBER,
 # Sam) is greeted by name and sees the checklist card with the web card's items (voice last: locked
-# until a speaker or computer exists, then Open goes to Your voice). The phone item is always done; the inbox has no done signal yet, so its Connect
-# button is always there and opens Connect your inbox and calendar (connect-inbox.yaml). Hide for now removes the card and it stays hidden
+# until a speaker or computer exists, then Open goes to Your voice). jarvisd keeps each step's state (GET …/setup-checklist,
+# item 267); the phone item is always done on the phone. Sam has no inbox sign-in in the seed, so Connect is there and opens
+# Connect your inbox and calendar (connect-inbox.yaml). Hide for now removes the card and it stays hidden
 # after the app restarts (kept per user on the phone).
 tags:
   - household

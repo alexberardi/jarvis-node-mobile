@@ -20,6 +20,7 @@ import ConversationScreen from '../screens/Chat/ConversationScreen';
 import AlarmsScreen from '../screens/Alarms/AlarmsScreen';
 import HouseholdEditScreen from '../screens/Settings/HouseholdEditScreen';
 import AccountsScreen from '../screens/Settings/AccountsScreen';
+import AddonSetupScreen from '../screens/Addons/AddonSetupScreen';
 import { ConnectAccountScreen, ConnectAppleScreen, ConnectOtherScreen, ConnectPickScreen } from '../screens/Connect/ConnectScreens';
 import PrivacyScreen from '../screens/Settings/PrivacyScreen';
 import UpdatesHealthScreen from '../screens/Settings/UpdatesHealthScreen';
@@ -100,6 +101,7 @@ const RootNavigator = () => {
       <Stack.Screen name="YourHome" component={YourHomeScreen} />
       <Stack.Screen name="UpdatesHealth" component={UpdatesHealthScreen} />
       <Stack.Screen name="Accounts" component={AccountsScreen} />
+      <Stack.Screen name="AddonSetup" component={AddonSetupScreen} />
       <Stack.Screen name="ConnectPick" component={ConnectPickScreen} />
       <Stack.Screen name="ConnectAccount" component={ConnectAccountScreen} />
       <Stack.Screen name="ConnectApple" component={ConnectAppleScreen} />

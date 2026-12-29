@@ -139,6 +139,23 @@ it('invites a child with a one-use, one-day code; Guest is not offered', async (
   );
   expect((await s.findByTestId('invite-code-9')).props.children).toBe('ABCD1234');
   expect(s.getByText('Whoever uses this code joins as a child. The code works once and expires in a day.')).toBeTruthy();
+  // No link on the answer (an older server): no QR.
+  expect(s.queryByTestId('invite-qr')).toBeNull();
+});
+
+it("shows the new invite as a QR of the create answer's join link (item 267, as the web's People page)", async () => {
+  const url = 'jarvis://join?server=http%3A%2F%2F10.0.0.5%3A7700&code=ABCD1234';
+  mocked.createInvite.mockResolvedValue({
+    id: 9, code: 'ABCD1234', default_role: 'member', max_uses: 1, use_count: 0,
+    expires_at: new Date(Date.now() + 86400000).toISOString(), revoked: false, created_at: '', url,
+  });
+  const s = renderScreen();
+  fireEvent.press(await s.findByTestId('invite-create-open'));
+  fireEvent.press(s.getByTestId('invite-create-submit'));
+  const qr = await s.findByTestId('invite-qr');
+  expect(qr.props.accessibilityLabel).toBe('Invite code ABCD1234 for the Jarvis app');
+  expect(s.getByText('Scan with the Jarvis app to join, or type the code.')).toBeTruthy();
+  expect(s.UNSAFE_getByProps({ value: url })).toBeTruthy();
 });
 
 it('lists invite codes under Advanced and revokes one after confirming', async () => {
