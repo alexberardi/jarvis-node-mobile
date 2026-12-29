@@ -26,6 +26,7 @@ reason is in its `properties.skip_reason`).
 | Settings/SettingsScreen: Delete Account | flow | subflows/delete-account.yaml (throwaway accounts only) |
 | Settings/HouseholdEditScreen: name, place, voice, web search, memory sections (no longer linked: Your home and Privacy replace them) | not tested | unreachable from the Household tab since simple setup 4d |
 | Household/PeopleScreen: people in plain words, Edit (Guest end date and scopes, Child, Power User), invite, Advanced fold | flow | household-members.yaml, household-member-view.yaml, household-edit.yaml |
+| Household/PeopleScreen: the new invite's QR (jarvis://join) | flow | household-members.yaml (subflows/register-invited.yaml) |
 | Settings/YourHomeScreen: house rules watches and errand-autonomy switches | flow | household-watches-errands.yaml (admin toggles), household-member-view.yaml (read only) |
 | Settings/PrivacyScreen: pantry switch | not tested | packages (user, 2026-10-17) |
 | Settings/HouseholdEditScreen: home presence (location) | not tested | needs a location fix; not in this piece |
@@ -33,7 +34,7 @@ reason is in its `properties.skip_reason`).
 | Settings/VoiceProfileScreen: Your voice (Sentence 1 of 3, Recording on, Advanced: samples; no recording) | flow | voice-profile.yaml; recording is the voice lane's |
 | Settings/IntegrationAuthScreen | later | not in piece 6 |
 | Nodes/NodeListScreen | flow | nodes.yaml |
-| Nodes/NodeDetailScreen: status, cards, key banner | flow | nodes.yaml |
+| Nodes/NodeDetailScreen: status, cards, key banner, key fingerprint | flow | nodes.yaml |
 | Nodes/NodeSubScreens: NodeHardware (Hardware & upkeep) | flow | nodes.yaml |
 | Nodes/NodeSubScreens: NodePackages | not tested | packages (user, 2026-10-17) |
 | Nodes/NodeDetailScreen: rename | not tested | the app has no node rename |
@@ -49,6 +50,8 @@ reason is in its `properties.skip_reason`).
 | Settings/YourHomeScreen: the house rules list (components/HouseRules) | flow | household-house-rules.yaml (add, edit, remove), household-member-view.yaml (read only) |
 | Settings/YourHomeScreen: name, place, voice, house rules, Notifications | flow | simple-setup-screens.yaml, household-edit.yaml, household-member-view.yaml, household-watches-errands.yaml |
 | Settings/AccountsScreen: list | flow | simple-setup-screens.yaml |
+| Settings/AccountsScreen: no Spotify row (it signs in on its add-on's page), "Used for" | flow | simple-setup-screens.yaml (no Spotify); "Used for" needs an installed add-on using a sign-in: Jest AccountsScreen.test.tsx |
+| Addons/AddonSetupScreen: an add-on's Secrets page (Sign in, Passwords and keys, Choices, sealed Save, check, a changed node key) | not tested | needs a connected node with an add-on installed, which the seeded sandbox has none of (its nodes are registered records, no agent runs); Jest AddonSetupScreen.test.tsx and api/addonSetupApi.test.ts (sealed to the golden key) |
 | Settings/AccountsScreen: Google/Microsoft "coming soon" row, Advanced > Use your own Microsoft app (admin), then "Continue with Microsoft" | flow | accounts-set-up.yaml (the built-in "Continue with" state and the member view: Jest AccountsScreen.test.tsx) |
 | Settings/AccountsScreen: a real Google or Microsoft sign-in | not tested | needs the user's own account (real_account) |
 | Settings/AccountsScreen: after Link, "Use your <account> account with:" (Install, On, Ask an admin, Not now) | not tested | needs a finished Google or Microsoft sign-in, which the emulator can't fake (no stubbed provider page); Jest AccountsScreen.test.tsx covers it |

@@ -29,6 +29,14 @@ name: register-invited
     id: "invite-create-submit"
 # The new code shows in its own card under Invite someone: scroll to it instead of waiting
 # in place (the scroll also rides out the dialog closing after the create).
+# The new invite shows as a QR of its join link too (item 267), above its code.
+- scrollUntilVisible:
+    element:
+      id: "invite-qr"
+    direction: DOWN
+    centerElement: true
+- assertVisible: "Scan with the Jarvis app to join, or type the code."
+- takeScreenshot: invite-qr
 - scrollUntilVisible:
     element:
       id: "invite-code-.*"

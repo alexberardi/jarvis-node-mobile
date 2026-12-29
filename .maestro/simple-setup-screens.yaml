@@ -89,6 +89,9 @@ env:
 - assertVisible:
     id: "account-microsoft"
 - takeScreenshot: simple-accounts
+# Spotify signs in on its add-on's page now: Accounts has no Spotify (SETUP-PARITY, item 267).
+- assertNotVisible:
+    text: ".*Spotify.*"
 - scrollUntilVisible:
     element:
       id: "advanced-accounts-toggle"

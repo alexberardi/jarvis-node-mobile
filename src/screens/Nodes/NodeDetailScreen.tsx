@@ -574,7 +574,7 @@ export const PackagesTab = ({ nodeId, householdId }: { nodeId: string; household
     </View>
   );
 
-  if (commands.length === 0) {
+  if (commands.length === 0 && !addonRows) {
     return (
       <View style={styles.tabCenter}>
         <Icon source="package-variant" size={48} color={theme.colors.outlineVariant} />

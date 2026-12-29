@@ -41,6 +41,13 @@ env:
     timeout: 15000
 - assertVisible:
     id: "node-kind-icon"
+# The node key (SETUP-PARITY item 8, item 267): the seed pins one per node, so its four words show.
+- scrollUntilVisible:
+    element:
+      id: "node-key-fingerprint"
+    direction: DOWN
+- assertVisible: "The key this device was enrolled with. The same four words show wherever its secrets are set."
+- takeScreenshot: node-key-fingerprint
 - scrollUntilVisible:
     element:
       id: "node-card-forge-test"
