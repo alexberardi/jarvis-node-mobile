@@ -26,10 +26,10 @@ jest.mock('../../src/auth/AuthContext', () => ({
 }));
 jest.mock('expo-web-browser', () => ({ openAuthSessionAsync: jest.fn() }));
 jest.mock('../../src/api/accountsApi', () => ({
+  ...jest.requireActual('../../src/api/accountsApi'),
   listAccounts: jest.fn(),
   startAccountSignIn: jest.fn(),
   signOutAccount: jest.fn(),
-  setAccountHome: jest.fn(),
   getPendingAccount: jest.fn(),
   confirmAccount: jest.fn(),
   cancelAccount: jest.fn(),
@@ -68,7 +68,6 @@ const signInGoogle = async () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockRole = 'member';
-  mocked.setAccountHome.mockResolvedValue(undefined);
   mocked.listAccounts.mockResolvedValue([
     acct({}),
     acct({ provider: 'microsoft', label: 'Microsoft', signed_in: true, email: 'sam@example.com', scopes: ['openid', 'Mail.Read'] }),
@@ -90,7 +89,8 @@ beforeEach(() => {
 
 it('lists the accounts with who is signed in', async () => {
   const s = renderScreen();
-  expect(await s.findByText('Signed in as sam@example.com')).toBeTruthy();
+  // The web's words (AccountsPage): who, then what it's used for, else what it allows.
+  expect(await s.findByText('sam@example.com · email')).toBeTruthy();
   expect(s.getByText('Not signed in')).toBeTruthy();
   expect(s.getByTestId('account-google-sign-in')).toBeTruthy();
   expect(s.getByTestId('account-microsoft-sign-out')).toBeTruthy();
@@ -228,20 +228,6 @@ it('an admin uses their own Google app from Advanced: the console, the redirect 
   expect(s.queryByText('Set up Google sign-in')).toBeNull();
 });
 
-it('a Spotify set-up (public) asks for the client ID only', async () => {
-  mockRole = 'admin';
-  mocked.listAccounts.mockResolvedValue([spotify({ ready: false, public: true })]);
-  const s = renderScreen();
-  fireEvent.press(await s.findByTestId('account-spotify-set-up'));
-  fireEvent.press(await s.findByTestId('account-setup-console'));
-  expect(Linking.openURL).toHaveBeenCalledWith('https://developer.spotify.com/dashboard');
-  expect(s.queryByTestId('account-setup-secret')).toBeNull();
-  fireEvent.changeText(s.getByTestId('account-setup-id'), 'spot-id');
-  fireEvent.press(s.getByTestId('account-setup-save'));
-  await waitFor(() => expect(mocked.setAccountApp).toHaveBeenCalledWith('hh', 'spotify', 'client_id', 'spot-id'));
-  expect(mocked.setAccountApp).toHaveBeenCalledTimes(1);
-});
-
 it('a failed save says so and keeps the set-up open', async () => {
   mockRole = 'admin';
   mocked.listAccounts.mockResolvedValue([acct({ provider: 'microsoft', label: 'Microsoft', ready: false })]);
@@ -271,7 +257,7 @@ it('signs out after confirming', async () => {
 it('asks to sign in again when an add-on needs more', async () => {
   mocked.listAccounts.mockResolvedValue([acct({ signed_in: true, email: 'a@b.c', needs_more: true })]);
   const s = renderScreen();
-  expect(await s.findByText('An add-on needs more: sign in again')).toBeTruthy();
+  expect(await s.findByText('a@b.c · an add-on needs more access')).toBeTruthy();
   expect(s.getByText('Sign in again')).toBeTruthy();
 });
 
@@ -285,79 +271,29 @@ it('keeps the redirect address under a folded Advanced', async () => {
   );
 });
 
-const spotify = (over: Partial<api.Account>): api.Account =>
-  acct({ provider: 'spotify', label: 'Spotify', home_account: true, callback_url: 'http://10.0.0.5:7700/cc/spotify/cb', ...over });
-const LIMIT = /Spotify lets in only the people your home has added to its Spotify app, up to 25/;
-
-it("tells a signed-out member about Spotify's 25-person limit, and no one else", async () => {
-  mocked.listAccounts.mockResolvedValue([spotify({})]);
+it('says what each sign-in is used for, as the web does (item 254)', async () => {
+  mocked.listAccounts.mockResolvedValue([
+    acct({ used_for: ['Calendar'] }),
+    acct({ provider: 'microsoft', label: 'Microsoft', signed_in: true, email: 'sam@x.com', used_for: ['Calendar', 'Email'] }),
+    acct({ provider: 'apple', label: 'Apple', ready: false }),
+  ]);
   const s = renderScreen();
-  expect(await s.findByTestId('accounts-spotify-limit')).toBeTruthy();
-  expect(s.getByText(LIMIT)).toBeTruthy();
-  mocked.listAccounts.mockResolvedValue([spotify({ signed_in: true })]);
-  await client.refetchQueries();
-  await waitFor(() => expect(s.queryByTestId('accounts-spotify-limit')).toBeNull());
-  mocked.listAccounts.mockResolvedValue([spotify({ ready: false })]);
-  await client.refetchQueries();
-  await s.findByText('Ask an admin to set up Spotify sign-in');
-  expect(s.queryByTestId('accounts-spotify-limit')).toBeNull();
+  expect(await s.findByText('Not signed in · Used for: Calendar')).toBeTruthy();
+  expect(s.getByText('sam@x.com · Used for: Calendar, Email')).toBeTruthy();
+  // Not set up on the server: nothing to press.
+  expect(s.getByText('Apple sign-in is coming soon')).toBeTruthy();
+  expect(s.queryByTestId('account-apple-sign-in')).toBeNull();
+  expect(s.getByText('Continue with Google')).toBeTruthy();
 });
 
-it("an admin makes their Spotify sign-in the home's, and stops", async () => {
+it('has no Spotify: it signs in on its add-on page (SETUP-PARITY Spotify, option 2)', async () => {
   mockRole = 'admin';
-  mocked.listAccounts.mockResolvedValue([spotify({ signed_in: true, email: 'sam@x.com' })]);
   const s = renderScreen();
-  fireEvent.press(await s.findByText('Use for the home'));
-  await waitFor(() => expect(mocked.setAccountHome).toHaveBeenCalledWith('hh', 'spotify', true));
-  await waitFor(() => expect(mocked.listAccounts).toHaveBeenCalledTimes(2));
-
-  mocked.listAccounts.mockResolvedValue([spotify({ signed_in: true, email: 'sam@x.com', home: true, home_set: true })]);
-  await client.refetchQueries();
-  expect(await s.findByText("Signed in as sam@x.com · the home's account")).toBeTruthy();
-  expect(s.getByText('Stop using for the home')).toBeTruthy();
-  fireEvent.press(s.getByTestId('account-spotify-home'));
-  await waitFor(() => expect(mocked.setAccountHome).toHaveBeenCalledWith('hh', 'spotify', false));
-});
-
-it('shows the server detail when the home account cannot change', async () => {
-  mockRole = 'admin';
-  mocked.setAccountHome.mockRejectedValue({ response: { status: 409, data: { detail: 'Sign in with Spotify first' } } });
-  mocked.listAccounts.mockResolvedValue([spotify({ signed_in: true })]);
-  const s = renderScreen();
-  fireEvent.press(await s.findByTestId('account-spotify-home'));
-  expect(await s.findByText('Sign in with Spotify first')).toBeTruthy();
-});
-
-it('a member, or an admin not signed in, gets no home button', async () => {
-  mocked.listAccounts.mockResolvedValue([spotify({ signed_in: true })]);
-  const s = renderScreen();
-  await s.findByTestId('account-spotify-sign-out');
-  expect(s.queryByTestId('account-spotify-home')).toBeNull();
-  s.unmount();
-  mockRole = 'admin';
-  mocked.listAccounts.mockResolvedValue([spotify({}), acct({ signed_in: true })]);
-  const t = renderScreen();
-  await t.findByTestId('account-google-sign-out');
-  expect(t.queryByTestId('account-spotify-home')).toBeNull();
-  expect(t.queryByTestId('account-google-home')).toBeNull();
-});
-
-it("says speakers use the home's account for someone not signed in", async () => {
-  mocked.listAccounts.mockResolvedValue([spotify({ home_set: true })]);
-  const s = renderScreen();
-  expect(await s.findByText("Not signed in · speakers use the home's account for you")).toBeTruthy();
-});
-
-it("explains Spotify's own app and its redirect URL under Advanced", async () => {
-  mocked.listAccounts.mockResolvedValue([acct({}), spotify({})]);
-  const s = renderScreen();
-  await s.findByTestId('accounts-spotify-limit');
-  expect(s.queryByTestId('accounts-spotify-advanced')).toBeNull();
+  await s.findByText('Not signed in');
   fireEvent.press(s.getByTestId('advanced-accounts-toggle'));
-  expect(await s.findByTestId('accounts-spotify-advanced')).toBeTruthy();
-  expect(s.getByText(/Spotify needs your home's own app \(developer\.spotify\.com\)/)).toBeTruthy();
-  expect(s.getByText(/add each person's Spotify email under its Users and Access, up to 25/)).toBeTruthy();
-  expect(s.getAllByText('http://10.0.0.5:7700/cc/spotify/cb')).toHaveLength(1);
+  await s.findByTestId('account-google-callback');
+  expect(s.queryByText(/Spotify/)).toBeNull();
+  expect(s.queryByText('Use for the home')).toBeNull();
 });
 
 // Item 213 (the phone half of jarvis-server #212): a linked sign-in offers the add-ons that use it.

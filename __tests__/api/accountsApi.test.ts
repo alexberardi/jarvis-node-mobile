@@ -1,6 +1,6 @@
 import apiClient from '../../src/api/apiClient';
 import {
-  cancelAccount, confirmAccount, getPendingAccount, listAccounts, lookupMailSettings, setAccountHome, signOutAccount, startAccountSignIn,
+  cancelAccount, confirmAccount, getPendingAccount, listAccounts, lookupMailSettings, signOutAccount, startAccountSignIn,
 } from '../../src/api/accountsApi';
 
 // Shared sign-ins (jarvis-server N1): `app: true` makes jarvisd's callback end on
@@ -50,15 +50,6 @@ it('loads, confirms and cancels a pending sign-in, the id URL-encoded', async ()
   expect(apiClient.post).toHaveBeenCalledWith(`${BASE}/pending/a%20b%2Fc/confirm`);
   await cancelAccount('hh/1', 'a b/c');
   expect(apiClient.delete).toHaveBeenCalledWith(`${BASE}/pending/a%20b%2Fc`);
-});
-
-it("makes the sign-in the home's with PUT, and stops with DELETE", async () => {
-  (apiClient.put as jest.Mock).mockResolvedValue({});
-  (apiClient.delete as jest.Mock).mockResolvedValue({});
-  await setAccountHome('hh/1', 'spotify', true);
-  expect(apiClient.put).toHaveBeenCalledWith(`${BASE}/spotify/home`);
-  await setAccountHome('hh/1', 'spotify', false);
-  expect(apiClient.delete).toHaveBeenCalledWith(`${BASE}/spotify/home`);
 });
 
 it('looks up an address\'s mail settings (N9)', async () => {
