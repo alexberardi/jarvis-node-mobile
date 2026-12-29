@@ -17,13 +17,13 @@ import { pollCCInstallStatus, pollInstallStatus, requestInstall } from '../../ap
 import { pollTestInstallStatus } from '../../api/testInstallApi';
 import { useToolsVersion } from '../../contexts/ToolsContext';
 import { usePantryGate } from '../../components/PantryGate';
-import { StoreStackParamList } from '../../navigation/types';
+import { StoreStackParamList, type RootStackParamList } from '../../navigation/types';
 import type { InstallStatus, InstallStatusValue } from '../../types/Package';
 import { installStatusLabel, isTerminalInstallStatus } from '../../utils/packageStatus';
 import { safeJsonParse } from '../../utils/safeJson';
 import SendToForgeCard from './SendToForgeCard';
 
-type Nav = NativeStackNavigationProp<StoreStackParamList>;
+type Nav = NativeStackNavigationProp<StoreStackParamList & RootStackParamList>;
 type Route = RouteProp<StoreStackParamList, 'InstallProgress'>;
 
 interface InstallEntry {
@@ -233,9 +233,13 @@ const InstallProgressScreen = () => {
                 icon="key-chain-variant"
                 style={{ alignSelf: 'flex-start' }}
                 testID="install-open-credentials"
-                onPress={() => navigation.getParent()?.navigate('HouseholdTab', { screen: 'Credentials' })}
+                onPress={() => {
+                  // The add-on's Secrets page on the first computer it installed on (SETUP-PARITY item 8).
+                  const done = installs.find((e) => statuses.get(e.requestId)?.status === 'completed');
+                  if (done) navigation.navigate('AddonSetup', { nodeId: done.nodeId, pkg: commandName });
+                }}
               >
-                Set up credentials
+                Set it up
               </Button>
             </Card.Content>
           </Card>
