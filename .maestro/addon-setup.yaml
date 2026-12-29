@@ -16,7 +16,6 @@ properties:
 env:
   EMAIL: "test@jarvisautomation.io"
   PASSWORD: "DevPass123!"
-  ADDON_NODE_ID: ""
 ---
 - launchApp:
     clearState: true
