@@ -68,14 +68,13 @@ env:
 - takeScreenshot: addon-setup
 
 # A wrong password: saved (sealed), but the node's check says it doesn't work.
-- scrollUntilVisible:
-    element:
-      id: "addon-save"
-    direction: DOWN
+# Save sits in the footer; what it found shows under the fields.
 - tapOn:
     id: "addon-save"
-- extendedWaitUntil:
-    visible: "Email isn.t working yet\\."
+- scrollUntilVisible:
+    element:
+      text: "Email isn.t working yet\\."
+    direction: DOWN
     timeout: 30000
 - assertVisible: "The mail server refused the sign-in.*"
 - assertNotVisible: "Email is ready\\."
@@ -90,14 +89,12 @@ env:
     id: "addon-input-IMAP_PASSWORD"
 - inputText: "right-password"
 - hideKeyboard
-- scrollUntilVisible:
-    element:
-      id: "addon-save"
-    direction: DOWN
 - tapOn:
     id: "addon-save"
-- extendedWaitUntil:
-    visible: "Email is ready\\."
+- scrollUntilVisible:
+    element:
+      text: "Email is ready\\."
+    direction: DOWN
     timeout: 30000
 - assertVisible: "Try: .check my email.\\."
 - takeScreenshot: addon-setup-ready
