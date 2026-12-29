@@ -895,7 +895,7 @@ const NodeDetailScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  keyRow: { gap: 2, marginBottom: 16 },
+  keyRow: { gap: 2, marginTop: 12, marginHorizontal: 20 },
   container: { flex: 1, paddingTop: 48 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: {
